@@ -21,12 +21,13 @@
   };
 
   const query = new URLSearchParams(location.search);
-  const pointLayout = query.get('layout') === 'row' ? 'row' : 'stack';
+  let pointLayout = query.get('layout') === 'row' ? 'row' : 'stack';
   const screen = document.querySelector('#prototype');
   const header = document.querySelector('#board-head');
   const board = document.querySelector('#board');
   const review = document.querySelector('#review');
   const reviewBody = document.querySelector('#review-body');
+  const reviewPicker = document.querySelector('#review-sports');
   const announcement = document.querySelector('#announcement');
   const sheet = document.querySelector('#sheet');
   const bare = query.get('bare') === '1';
@@ -241,7 +242,7 @@
     reviewBody.innerHTML = `<div class="three">${availableScenes().map((value) =>
       key(sceneNames[value], `scene-${value}`, { pressed: scene === value }),
     ).join('')}</div>
-    ${sport === 'basketball' ? `<div class="two"><a class="key" href="?sport=basketball&state=${scene}">Full-panel zones</a><a class="key" href="?sport=basketball&state=${scene}&layout=row">Horizontal keys</a></div>` : ''}
+    ${sport === 'basketball' ? `<div class="two">${key('Full-panel zones', 'layout-stack', { pressed: pointLayout === 'stack' })}${key('Horizontal keys', 'layout-row', { pressed: pointLayout === 'row' })}</div>` : ''}
     <p>${isPlayable() ? 'Choose a state to reset the scoring preview.' : 'Choose a match snapshot.'}</p>`;
   }
 
@@ -256,6 +257,11 @@
     board.className = `board ${sport}`;
     paintHeader();
     board.innerHTML = isSet() ? setsBoard() : drawnBoard();
+    if (reviewPicker) {
+      for (const button of reviewPicker.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button.dataset.action === `sport-${sport}`));
+      }
+    }
     review.hidden = bare;
     if (!bare) paintReview();
     if (action) {
@@ -408,18 +414,29 @@
     screen.style.setProperty(key, value);
     sheet.style.setProperty(key, value);
   }
-  screen.addEventListener('change', (event) => {
-    if (event.target.id !== 'sport-picker') return;
-    sport = event.target.value;
+  function selectSport(next) {
+    sport = next;
     selectScene('mid');
     render();
+  }
+
+  if (reviewPicker) {
+    reviewPicker.innerHTML = Object.entries(sportNames).map(([id, label]) => key(label, `sport-${id}`)).join('');
+  }
+  screen.addEventListener('change', (event) => {
+    if (event.target.id === 'sport-picker') selectSport(event.target.value);
   });
   screen.addEventListener('click', (event) => {
     const opener = event.target.closest('[data-action]');
     if (!opener) return;
     const action = opener.dataset.action;
     if (handlePreviewAction(action, opener)) return;
-    if (action.startsWith('scene-')) {
+    if (action.startsWith('sport-')) {
+      selectSport(action.slice(6));
+    } else if (action.startsWith('layout-')) {
+      pointLayout = action.slice(7);
+      render();
+    } else if (action.startsWith('scene-')) {
       selectScene(action.slice(6));
       render();
     } else if (['finish', 'scorecard', 'more'].includes(action)) {

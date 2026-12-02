@@ -1,6 +1,8 @@
 # Scoring board polish
 
-Open [review.html](review.html) to go through all nine sports. **Review states** below each board loads its starting states. [index.html](index.html) opens the board on its own.
+Open [review.html](review.html) to go through all nine sports. It is self-contained for the T3 file preview. **Review states** below each board loads its starting states. [index.html](index.html) opens the board on its own.
+
+Run `node build-review.cjs` from this directory after changing the prototype assets to regenerate the review.
 
 - Volleyball, badminton, and table tennis use the [November sets engine](../2026-11-22-scoring-screens/sets-engine.js). Tap a team panel to score. The middle of the bottom bar shows set or game progress, and the scorecard is in More. The sport artwork follows the server. Finish ends the local preview. Loading another state or refreshing resets it.
 - **Basketball:** each team panel is split into three full-width scoring zones for +1, +2, and +3. Open **Review states** to compare the horizontal keys. Both layouts start at 54–49. Basketball, football, and hockey support direct team scoring and undo in the mid-match example. To try optional player credit, score first and select **More → Credit last score**.
