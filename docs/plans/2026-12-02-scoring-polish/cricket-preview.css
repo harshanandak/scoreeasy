@@ -235,6 +235,10 @@
   grid-auto-rows: 1fr;
 }
 
+.cricket-pad .key.danger {
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+}
+
 .cricket-runs .key {
   min-height: clamp(63px, 8.75svh, 86px);
   font: 800 2.25rem/.95 var(--num);

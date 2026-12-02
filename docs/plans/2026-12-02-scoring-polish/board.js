@@ -89,8 +89,8 @@
     }
   }
 
-  function key(label, action, { css = '', disabled = false, pressed, drawing = false, graphic, title } = {}) {
-    return `<button type="button" class="key ${css}${drawing ? ' sample' : ''}"${action ? ` data-action="${action}"` : ''}
+  function key(label, action, { css = '', disabled = false, pressed, drawing = false, graphic, title, team } = {}) {
+    return `<button type="button" class="key ${css}${drawing ? ' sample' : ''}"${team ? ` data-team="${team}"` : ''}${action ? ` data-action="${action}"` : ''}
       ${disabled || drawing ? ' disabled' : ''}${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}
       ${title ? ` title="${esc(title)}"` : ''}>${graphic ? icon(graphic) : ''}<span>${esc(label)}</span></button>`;
   }

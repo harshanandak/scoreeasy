@@ -94,8 +94,8 @@ const kabaddiPreview = (() => {
             <h3 id="kb-other-outcome">Other outcomes</h3>
             <div class="three" role="group" aria-labelledby="kb-other-outcome">
               ${key('Empty raid', 'kabaddi-result-safe')}
-              ${key('Tackled', 'kabaddi-result-tackled')}
-              ${key('Raider out', 'kabaddi-result-out')}
+              ${key('Tackled', 'kabaddi-result-tackled', { css: 'scoring-accent', team: opposite(state.raider) })}
+              ${key('Raider out', 'kabaddi-result-out', { css: 'scoring-accent', team: opposite(state.raider) })}
             </div>
           </div>
           <button type="button" class="key kb-preview-roster-link" data-action="kabaddi-roster">
@@ -130,9 +130,11 @@ const kabaddiPreview = (() => {
         </div>
         <h3 id="kb-roster-outcome">How did the raid end?</h3>
         <div class="three" role="group" aria-labelledby="kb-roster-outcome">
-          ${key(draft.marks.length || draft.bonus ? 'Back safe' : 'Empty raid', 'kabaddi-roster-result-safe')}
-          ${key('Tackled', 'kabaddi-roster-result-tackled')}
-          ${key('Raider out', 'kabaddi-roster-result-out')}
+          ${draft.marks.length || draft.bonus
+            ? key('Back safe', 'kabaddi-roster-result-safe', { css: 'scoring-accent', team: state.raider })
+            : key('Empty raid', 'kabaddi-roster-result-safe')}
+          ${key('Tackled', 'kabaddi-roster-result-tackled', { css: 'scoring-accent', team: defending })}
+          ${key('Raider out', 'kabaddi-roster-result-out', { css: 'scoring-accent', team: defending })}
         </div>
       </div>`,
     };

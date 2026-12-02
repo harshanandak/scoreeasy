@@ -105,6 +105,13 @@
   font: 800 .74rem/1 var(--sans);
 }
 
+.kabaddi .kb-preview-raid-head {
+  border-color: color-mix(in srgb, var(--team-line) 42%, var(--line));
+  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
+}
+
+.kabaddi .kb-preview-raid-clock { background: var(--surface); }
+
 .kabaddi .kb-preview-controls {
   display: grid;
   gap: 12px;
@@ -115,7 +122,13 @@
   gap: 8px;
 }
 
-.kabaddi .kb-preview-control-group h3, .kb-preview-sheet h3 {
+.kabaddi .kb-preview-control-group h3 {
+  margin: 0;
+  padding-inline: 2px;
+  font: 800 .94rem/1.1 var(--display);
+}
+
+.kb-preview-sheet h3 {
   margin: 0;
   padding-inline: 2px;
   font: 800 .85rem/1.25 var(--sans);
@@ -126,7 +139,7 @@
 }
 
 .kabaddi .kb-preview-control-group .key {
-  min-height: 56px;
+  min-height: 52px;
 }
 
 .kabaddi .kb-preview-touch {
@@ -134,13 +147,13 @@
   letter-spacing: -.02em;
 }
 
-.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: clamp(72px, 12svh, 104px); }
+.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: clamp(63px, 8.75svh, 86px); }
 
 .kabaddi .kb-preview-counts .kb-preview-touch { min-height: 52px; }
 
 .kabaddi .kb-preview-roster-link {
   justify-content: space-between;
-  min-height: 54px;
+  min-height: 52px;
   padding-inline: 11px;
   background: var(--surface);
   text-align: start;
