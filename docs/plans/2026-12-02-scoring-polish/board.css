@@ -55,28 +55,17 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
 .text-key.underlined { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .text-key:active { background: var(--warm); }
 
-.panel, .context, .key, .review { border: 1px solid var(--line); background: var(--surface); }
+.panel, .key, .review { border: 1px solid var(--line); background: var(--surface); }
 .panel { overflow: hidden; border-radius: 18px; }
-.context { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 12px; row-gap: 4px; min-height: 51px; padding: 8px 13px; border-radius: var(--radius); }
-.context h2, .panel-title { font: 800 1rem/1.15 var(--display); letter-spacing: -.012em; }
-.context small { color: var(--soft); font-size: .77rem; font-weight: 700; }
+.panel-title { font: 800 1rem/1.15 var(--display); letter-spacing: -.012em; }
 .label { font: 700 .67rem/1.2 var(--mono); letter-spacing: .075em; text-transform: uppercase; }
-.clock { display: inline-flex; gap: 6px; align-items: baseline; }
-.clock strong { font: 800 1.75rem/.9 var(--num); font-variant-numeric: tabular-nums; }
 .flag { border-radius: 99px; padding: 5px 8px; background: var(--gold-soft); color: var(--gold-ink); font-weight: 800; font-size: .72rem; }
 .dot { display: inline-block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
-.set-progress {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  min-height: 58px;
-  text-align: center;
-}
-.set-progress-heading { grid-column: 2; display: grid; justify-items: center; gap: 3px; max-width: 140px; }
-.set-progress-heading h2 { font: 800 1rem/1.15 var(--display); }
-.set-progress-heading small { color: var(--soft); font-size: .75rem; font-weight: 700; }
+.utility { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr); gap: var(--gap); }
+.set-progress { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 48px; padding: 5px; text-align: center; }
+.set-progress h2 { font: 800 .95rem/1.1 var(--display); }
+.set-progress small { font-size: .75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.set-tally { display: flex; justify-content: center; flex-wrap: wrap; gap: 3px 8px; }
 .set-wins { font-size: .75rem; color: var(--soft); }
 .set-wins strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .set-wins .dot { background: var(--team-line); vertical-align: .12em; margin-right: 2px; }
@@ -104,6 +93,19 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
   color: var(--team-on);
   text-align: center;
 }
+.serve-mark {
+  position: absolute;
+  z-index: -1;
+  inset: auto -12% 8% auto;
+  width: 125%;
+  aspect-ratio: 1.4;
+  mask: var(--serve-mark) center / contain no-repeat;
+  background: var(--team-motif);
+  pointer-events: none;
+}
+.team:last-child .serve-mark { inset: auto auto 8% -12%; transform: scaleX(-1); }
+.team[data-team="A"] { --team-motif: var(--team-a-motif); }
+.team[data-team="B"] { --team-motif: var(--team-b-motif); }
 .team-name {
   display: grid;
   place-items: center;

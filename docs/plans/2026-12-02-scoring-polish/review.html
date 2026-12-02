@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review Score Easy scoring boards</title>
+  <link rel="stylesheet" href="board.css">
+  <style>
+    .review-page { max-width: 740px; margin: auto; padding: 16px; }
+    .review-page h1 { margin-bottom: 12px; }
+    .sport-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+    .sport-list a { min-height: 48px; color: var(--ink); text-decoration: none; font-size: .9rem; }
+    .review-page iframe { display: block; width: 100%; max-width: 390px; height: 844px; margin: auto; border: 1px solid var(--line); border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <main class="review-page">
+    <h1>Review scoring boards</h1>
+    <nav class="sport-list" aria-label="Choose a sport to review">
+      <a class="key" href="index.html?sport=vb" target="board-preview">Volleyball</a>
+      <a class="key" href="index.html?sport=bd" target="board-preview">Badminton</a>
+      <a class="key" href="index.html?sport=tt" target="board-preview">Table tennis</a>
+      <a class="key" href="index.html?sport=tennis" target="board-preview">Tennis</a>
+      <a class="key" href="index.html?sport=football" target="board-preview">Football</a>
+      <a class="key" href="index.html?sport=basketball" target="board-preview">Basketball</a>
+      <a class="key" href="index.html?sport=hockey" target="board-preview">Hockey</a>
+      <a class="key" href="index.html?sport=kabaddi" target="board-preview">Kabaddi</a>
+      <a class="key" href="index.html?sport=cricket" target="board-preview">Cricket</a>
+    </nav>
+    <iframe name="board-preview" title="Scoring board preview" src="index.html?sport=vb"></iframe>
+  </main>
+</body>
+</html>

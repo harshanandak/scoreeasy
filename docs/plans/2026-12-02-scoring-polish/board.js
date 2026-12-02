@@ -85,15 +85,7 @@
       ${title ? ` title="${esc(title)}"` : ''}>${graphic ? icon(graphic) : ''}<span>${esc(label)}</span></button>`;
   }
 
-  function context(title, { label = '', clock = '', flag = '', qualifier = 'left' } = {}) {
-    return `<header class="context"><h2>${esc(title)}</h2>${
-      clock ? `<span class="clock"><strong>${esc(clock)}</strong><small>${esc(qualifier)}</small></span>`
-        : flag ? `<span class="flag">${esc(flag)}</span>`
-          : label ? `<small>${esc(label)}</small>` : ''
-    }</header>`;
-  }
-
-  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed }) {
+  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, serving = false }) {
     const name = sideName(team);
     const tag = action || drawing ? 'button' : 'section';
     const statusId = `team-${team}-status`;
@@ -102,28 +94,34 @@
       ${action ? ` data-action="${action}"` : ''}${drawing ? ' disabled' : ''}
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
       ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
+      ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
-      <span class="team-cue">${cue ? `<i class="dot" aria-hidden="true"></i>${esc(cue)}` : esc(status)}</span>
+      <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
       <strong class="team-score">${esc(score)}</strong>
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
-        : points && !action ? `<div class="team-action keys"><div class="three">${[1, 2, 3].map((value) =>
+        : points && tag === 'section' ? `<div class="team-action keys"><div class="three">${[1, 2, 3].map((value) =>
           `<button class="team-key" type="button" aria-label="Add ${value} for ${esc(name)}" disabled>+${value}</button>`,
         ).join('')}</div></div>` : '<span class="team-action ghost"></span>'}
       ${tag === 'button' ? `<span class="sr-only" id="${statusId}">${esc([cue || status, meta, hint].filter(Boolean).join('. '))}</span>` : ''}
     </${tag}>`;
   }
 
-  function utility({ clock = false } = {}) {
-    return `<div class="three utility" role="group" aria-label="Match tools">
+  function utility(progress) {
+    return `<div class="utility" role="group" aria-label="Match tools">
       ${key('Undo', 'undo', {
         disabled: ended || !match?.ev.length, graphic: 'undo',
         title: match && undoInfo(match) ? `Undo ${undoInfo(match).sub}` : '',
       })}
-      ${key('Scorecard', 'scorecard', { graphic: 'scorecard' })}
-      ${clock ? key(scene === 'mid' ? 'Pause' : 'Resume', '', { drawing: true })
-        : key('More', 'more', { graphic: 'more' })}
+      ${progress}
+      ${key('More', 'more', { graphic: 'more' })}
     </div>`;
+  }
+
+  function matchProgress(title, detail) {
+    return `<section class="panel set-progress" aria-label="Match progress">
+      <h2>${esc(title)}</h2>${detail ? `<small>${esc(detail)}</small>` : ''}
+    </section>`;
   }
 
   function transition(title, detail, controls) {
@@ -168,6 +166,7 @@
       return teamCard({
         team, score: over ? count : team === 'A' ? a : b, meta: over ? `${rule.unit}s won` : '',
         cue: serve.who === team ? ['Serving', serve.sub.toLowerCase()].filter(Boolean).join(' · ') : '',
+        serving: serve.who === team,
         status: over && winner === team ? 'Winner' : '',
         action: playing ? `point-${team}` : first ? `first-${team}` : chooseServer ? `server-${team}` : '',
         actionText: first || chooseServer ? 'Serve first' : '',
@@ -179,14 +178,12 @@
       <i class="dot" aria-hidden="true"></i><span class="sr-only">${esc(sideName(team))}: </span>
       <strong>${wins[team]}</strong> ${unit}${wins[team] === 1 ? '' : 's'} won</span>`;
     const progress = `<section class="panel set-progress" aria-label="Match progress">
-      ${over ? '' : won(sides[0])}<div class="set-progress-heading">
-        <h2>${esc(title)}</h2>
-        ${flag ? `<span class="flag">${esc(flag.text[0] + flag.text.slice(1).toLowerCase())}</span>` : `<small>Best of ${bo}</small>`}
-      </div>${over ? '' : won(sides[1])}
+      <h2>${esc(title)}</h2>
+      ${over ? '' : `<div class="set-tally">${won(sides[0])}${won(sides[1])}</div>`}
+      ${flag ? `<span class="flag">${esc(flag.text[0] + flag.text.slice(1).toLowerCase())}</span>` : ''}
     </section>`;
     return `<div class="team-pair" role="group" aria-label="Match score">${cards}</div>
-      ${progress}
-      ${setTransition(rule)}${utility()}`;
+      ${setTransition(rule)}${utility(progress)}`;
   }
 
   function fixtureTeams(state) {
@@ -200,7 +197,7 @@
       return teamCard({
         team, score: state.score[index], meta, cue: state.server === team ? 'Serving' : '',
         status: state.winner === team ? 'Winner' : '',
-        actionText: pointTennis ? '+1 point' : goal ? '+1 goal' : '',
+        serving: state.server === team,
         points: pointTennis || basketball, goal, drawing: pointTennis || goal,
       });
     }).join('');
@@ -226,8 +223,7 @@
     const name = names()[batting];
     const heading = live ? `${name} batting` : name;
     const players = [['S. Iyer · Striker', '32 (24)'], ['A. Patel · Non-striker', '18 (12)'], ['R. Singh · Bowler', '2–24 (3)']];
-    return `${context(state.phase, { label: 'T20' })}
-      <section class="innings-hero" data-team="${state.batting}">
+    return `<section class="innings-hero" data-team="${state.batting}">
         <h2>${esc(heading)}</h2>
         <div class="score-line"><strong class="hero-score">${esc(state.score[batting])}</strong>
           <span class="hero-meta">${esc(state.overs[batting])} overs</span></div>
@@ -238,18 +234,16 @@
         <div class="four balls" role="group" aria-label="Delivery controls">${['0', '1', '2', '3', '4', '6', 'Wicket', 'Extras'].map((label) =>
           key(label, label === 'Extras' ? 'extras' : '', { drawing: label !== 'Extras', css: label === 'Wicket' ? 'danger' : '' }),
         ).join('')}</div>` : ''}
-      ${utility()}`;
+      ${utility(matchProgress(state.phase, 'T20'))}`;
   }
 
   function drawnBoard() {
     const state = fixture();
     if (sport === 'cricket') return cricketBoard(state);
-    const clock = sport === 'basketball' && scene !== 'over';
-    return `${context(state.phase, { clock: state.clock })}
-      <div class="team-pair" role="group" aria-label="Match score">${fixtureTeams(state)}</div>
+    return `<div class="team-pair" role="group" aria-label="Match score">${fixtureTeams(state)}</div>
       ${sport === 'kabaddi' && scene === 'mid' ? kabaddiPad(state) : ''}
       ${scene === 'pause' ? `<p class="detail-line">${esc(state.detail)}</p>` : ''}
-      ${utility({ clock })}`;
+      ${utility(matchProgress(state.phase, state.clock ? `${state.clock} left` : ''))}`;
   }
 
   function paintHeader() {
@@ -275,6 +269,7 @@
     const action = keepFocus && active?.dataset.action;
     const select = keepFocus && active?.id === 'sport-picker';
     screen.style.setProperty('--sport', identity[sport]);
+    screen.style.setProperty('--serve-mark', SERVE_MARKS[sport] || 'none');
     board.className = `board ${sport}`;
     paintHeader();
     board.innerHTML = isSet() ? setsBoard() : drawnBoard();
@@ -322,14 +317,18 @@
       ).join('')}</div>`;
     } else {
       title = 'Match options';
-      body = match ? `${key('Swap screen sides', 'flip', { disabled: ended || !valid(match, { k: 'flip' }) })}
-        ${key('Reload starting state', 'reload')}` : '<p>Use Review states to switch between match snapshots.</p>';
+      body = `${key('Scorecard', 'scorecard', { graphic: 'scorecard' })}` + (match ? `
+        ${key('Swap screen sides', 'flip', { disabled: ended || !valid(match, { k: 'flip' }) })}
+        ${key('Reload starting state', 'reload')}` : sport === 'basketball' && scene !== 'over'
+          ? key(scene === 'mid' ? 'Pause clock' : 'Resume clock', '', { drawing: true })
+          : '');
     }
     sheetOpener = opener;
     sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${title}</h2>
       <button type="button" class="text-key" data-action="close" autofocus>Done</button></div>
       <div class="sheet-body">${body}</div>`;
-    sheet.showModal();
+    if (sheet.open) sheet.querySelector('[autofocus]').focus();
+    else sheet.showModal();
   }
 
   function announce() {
@@ -385,6 +384,10 @@
   sheet.addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
+    if (action === 'scorecard') {
+      showSheet(action, sheetOpener);
+      return;
+    }
     sheet.close();
     if (action === 'reload') {
       selectScene(scene);
@@ -400,7 +403,7 @@
   sheet.addEventListener('close', () => {
     const action = sheetOpener?.dataset.action;
     if (!action) return;
-    const target = screen.querySelector(`[data-action="${action}"]:enabled`) || screen.querySelector('[data-action="scorecard"]');
+    const target = screen.querySelector(`[data-action="${action}"]:enabled`) || screen.querySelector('[data-action="more"]');
     target?.focus({ preventScroll: true });
   });
 
