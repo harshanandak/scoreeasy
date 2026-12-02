@@ -65,6 +65,21 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
 .clock strong { font: 800 1.75rem/.9 var(--num); font-variant-numeric: tabular-nums; }
 .flag { border-radius: 99px; padding: 5px 8px; background: var(--gold-soft); color: var(--gold-ink); font-weight: 800; font-size: .72rem; }
 .dot { display: inline-block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.set-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  min-height: 58px;
+  text-align: center;
+}
+.set-progress-heading { grid-column: 2; display: grid; justify-items: center; gap: 3px; max-width: 140px; }
+.set-progress-heading h2 { font: 800 1rem/1.15 var(--display); }
+.set-progress-heading small { color: var(--soft); font-size: .75rem; font-weight: 700; }
+.set-wins { font-size: .75rem; color: var(--soft); }
+.set-wins strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.set-wins .dot { background: var(--team-line); vertical-align: .12em; margin-right: 2px; }
 
 [data-team="A"] { --team-core: var(--team-a-core); --team-hi: var(--team-a-hi); --team-lo: var(--team-a-lo); --team-tint: var(--team-a-tint); --team-line: var(--team-a-line); --team-on: var(--team-a-on); }
 [data-team="B"] { --team-core: var(--team-b-core); --team-hi: var(--team-b-hi); --team-lo: var(--team-b-lo); --team-tint: var(--team-b-tint); --team-line: var(--team-b-line); --team-on: var(--team-b-on); }

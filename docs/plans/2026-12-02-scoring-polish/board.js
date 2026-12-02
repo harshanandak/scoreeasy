@@ -107,7 +107,7 @@
       <strong class="team-score">${esc(score)}</strong>
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
-        : points ? `<div class="team-action keys"><div class="three">${[1, 2, 3].map((value) =>
+        : points && !action ? `<div class="team-action keys"><div class="three">${[1, 2, 3].map((value) =>
           `<button class="team-key" type="button" aria-label="Add ${value} for ${esc(name)}" disabled>+${value}</button>`,
         ).join('')}</div></div>` : '<span class="team-action ghost"></span>'}
       ${tag === 'button' ? `<span class="sr-only" id="${statusId}">${esc([cue || status, meta, hint].filter(Boolean).join('. '))}</span>` : ''}
@@ -162,21 +162,30 @@
     const title = ended ? 'Scoring ended' : over ? 'Match complete' : first
       ? 'Choose first server' : `${rule.unit} ${g + 1}${phase === 'between' ? ' complete' : ''}`;
     const unit = rule.unit.toLowerCase();
-    const cards = [left, opp(left)].map((team) => {
+    const sides = [left, opp(left)];
+    const cards = sides.map((team) => {
       const count = wins[team];
-      const meta = over ? `${rule.unit}s won` : `${count} ${unit}${count === 1 ? '' : 's'} won`;
       return teamCard({
-        team, score: over ? count : team === 'A' ? a : b, meta,
+        team, score: over ? count : team === 'A' ? a : b, meta: over ? `${rule.unit}s won` : '',
         cue: serve.who === team ? ['Serving', serve.sub.toLowerCase()].filter(Boolean).join(' · ') : '',
         status: over && winner === team ? 'Winner' : '',
         action: playing ? `point-${team}` : first ? `first-${team}` : chooseServer ? `server-${team}` : '',
-        actionText: playing ? '+1 point' : first || chooseServer ? 'Serve first' : '',
+        actionText: first || chooseServer ? 'Serve first' : '',
         points: playing, hint: playing ? nextHint(match, team) : '',
         pressed: chooseServer ? between.srv === team : undefined,
       });
     }).join('');
-    return `${context(title, { label: `Best of ${bo}`, flag: flag ? flag.text[0] + flag.text.slice(1).toLowerCase() : '' })}
-      <div class="team-pair" role="group" aria-label="Match score">${cards}</div>
+    const won = (team) => `<span class="set-wins" data-team="${team}">
+      <i class="dot" aria-hidden="true"></i><span class="sr-only">${esc(sideName(team))}: </span>
+      <strong>${wins[team]}</strong> ${unit}${wins[team] === 1 ? '' : 's'} won</span>`;
+    const progress = `<section class="panel set-progress" aria-label="Match progress">
+      ${over ? '' : won(sides[0])}<div class="set-progress-heading">
+        <h2>${esc(title)}</h2>
+        ${flag ? `<span class="flag">${esc(flag.text[0] + flag.text.slice(1).toLowerCase())}</span>` : `<small>Best of ${bo}</small>`}
+      </div>${over ? '' : won(sides[1])}
+    </section>`;
+    return `<div class="team-pair" role="group" aria-label="Match score">${cards}</div>
+      ${progress}
       ${setTransition(rule)}${utility()}`;
   }
 
