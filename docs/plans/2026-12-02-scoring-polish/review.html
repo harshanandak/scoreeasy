@@ -159,11 +159,12 @@ button.team:enabled:active { filter: brightness(.86); }
 .team-point-head { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; text-align: start; gap: 4px; }
 .team-point-head h2 { padding-left: 4px; font: 800 .93rem/1.12 var(--display); overflow-wrap: anywhere; }
 .team-point-head strong { display: block; margin-top: 2px; font: 800 1.4rem/1 var(--num); font-variant-numeric: tabular-nums; }
-.team-point-head .text-key { border: 1px solid rgb(255 255 255 / 38%); font-size: 1.35rem; }
+.team-point-head .text-key { font-size: 1.35rem; }
 .team-point-head .text-key:active { background: rgb(0 0 0 / 24%); }
-.team-point-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); gap: 6px; }
-.team-point-keys .team-key { font-size: clamp(2.3rem, 12vw, 3.75rem); border-radius: var(--radius); }
-.team-point-picker button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+.team-point-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); margin: 0 -10px -10px; }
+.team-point-keys .team-key { font-size: clamp(4rem, 22vw, 7rem); color: color-mix(in srgb, var(--team-on) 72%, transparent); border: 0; border-top: 1px solid rgb(255 255 255 / 22%); border-radius: 0; background: transparent; }
+.team-point-keys .team-key:active { background: rgb(0 0 0 / 16%); }
+.team-point-picker button:focus-visible { outline-color: var(--team-on); outline-offset: -3px; }
 
 .inline-choice { display: grid; flex: none; gap: 8px; padding: 10px 12px 12px; }
 .inline-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -189,6 +190,8 @@ button.team:enabled:active { filter: brightness(.86); }
 }
 .key svg, .text-key svg { flex: none; width: 17px; height: 17px; }
 .key:enabled:active { background: var(--warm); }
+.key.scoring-accent { color: var(--team-lo); background: color-mix(in srgb, var(--team-core) 10%, var(--surface)); border-color: color-mix(in srgb, var(--team-line) 24%, var(--line)); }
+.key.scoring-accent:enabled:active { background: color-mix(in srgb, var(--team-core) 19%, var(--surface)); }
 .key:disabled { color: var(--muted); }
 .key[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .key.primary:not(:disabled) { background: var(--go); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); color: white; }
@@ -203,13 +206,13 @@ button.team:enabled:active { filter: brightness(.86); }
 .detail-line { margin: 0 2px; color: var(--soft); font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere; }
 
 .innings-hero { position: relative; isolation: isolate; display: grid; overflow: hidden; gap: 5px; padding: 14px; border-radius: 20px; background: linear-gradient(164deg, var(--team-hi), var(--team-core) 47%, var(--team-lo)); color: var(--team-on); }
-.innings-hero::before { content: ''; position: absolute; z-index: -1; inset: 12px -10% -38% 40%; border: 1px solid rgb(255 255 255 / 16%); border-radius: 50%; pointer-events: none; }
 .innings-hero h2 { font: 800 1.32rem/1.1 var(--display); overflow-wrap: anywhere; }
 .innings-hero .score-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 12px; }
 .innings-hero .hero-score { font: 800 4.9rem/.9 var(--num); letter-spacing: -.02em; }
 .innings-hero .hero-meta { margin-bottom: 5px; font-size: .85rem; font-weight: 800; }
-.innings-hero p { font-weight: 750; font-size: .85rem; }
-.innings-hero .chase { margin-top: 3px; padding: 8px 9px; border-radius: 10px; background: rgb(0 0 0 / 20%); }
+.scorer-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 7px 11px; }
+.scorer-status-label { min-width: 0; padding-inline-start: 8px; border-inline-start: 3px solid var(--team-line); overflow-wrap: anywhere; }
+.scorer-status-value { flex: none; padding: 4px 8px; border-radius: 9px; background: var(--warm); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 12px; font-size: .82rem; }
 .lines > div + div { border-top: 1px solid var(--line); }
 .lines dt { min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
@@ -282,7 +285,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   font-size: clamp(3.25rem, 14vw, 4rem);
 }
 
-.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over) {
+.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over, .cricket-chase) {
   min-height: 40px;
   padding-block: 5px;
 }
@@ -295,23 +298,14 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   font-size: .57em;
 }
 
-.board.cricket .cricket-hero .chase {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin-top: 0;
-  padding: 8px 9px;
+.cricket-chase {
+  font-size: .82rem;
+  line-height: 1.24;
 }
 
-.cricket-hero .chase strong {
-  font-weight: 800;
-}
-
-.cricket-hero .chase span {
+.cricket-chase .scorer-status-value {
   font-size: .75rem;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .cricket-opposition,
@@ -371,7 +365,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 }
 
 .cricket-players > div:first-child {
-  background: var(--team-tint);
+  background: color-mix(in srgb, var(--team-core) 10%, var(--surface));
 }
 
 .cricket-players dt {
@@ -493,12 +487,6 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   font-variant-numeric: tabular-nums;
 }
 
-.cricket-runs .cricket-boundary {
-  color: var(--team-lo);
-  border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
-  background: var(--team-tint);
-}
-
 .board.cricket > .utility {
   margin-top: 0;
 }
@@ -512,9 +500,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   gap: 8px;
 }
 
-.cricket-extras .cricket-extra-quick {
-  background: var(--team-tint);
-  color: var(--team-lo);
+.cricket-extras .scoring-accent {
   font-size: .94rem;
 }
 
@@ -526,6 +512,10 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   gap: 0 var(--gap);
   min-height: clamp(190px, calc(27 * var(--review-vh)), 236px);
+}
+
+.kabaddi:has(.kb-preview-controls) .kb-preview-scores {
+  flex: 1 0 auto;
 }
 
 .kabaddi .kb-preview-team {
@@ -599,48 +589,20 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 
 .kabaddi .kb-preview-pad {
   display: grid;
-  flex: 1 0 auto;
-  grid-template-rows: auto 1fr;
-  gap: 0;
+  gap: var(--gap);
 }
 
 .kabaddi .kb-preview-pad:has(> .inline-choice) {
-  flex: none;
-}
-
-.kabaddi .kb-preview-pad > .inline-choice {
-  border: 0;
-  border-radius: 0;
-  background: var(--surface);
-}
-
-.kabaddi .kb-preview-pad:has(> .inline-choice) .kb-preview-raid-head {
-  padding-block: 10px;
-}
-
-.kabaddi .kb-preview-raid-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 17px 14px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  gap: 6px;
 }
 
 .kabaddi .kb-preview-raid-head h2 {
-  padding-inline-start: 8px;
-  border-inline-start: 3px solid var(--team-line);
   font: 800 1.19rem/1.12 var(--display);
   letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
 
 .kabaddi .kb-preview-raid-clock {
-  flex: none;
-  padding: 2px 9px 6px;
-  border-radius: 10px;
-  background: var(--warm);
   font: 800 2rem/.96 var(--num);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -653,9 +615,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 
 .kabaddi .kb-preview-controls {
   display: grid;
-  align-content: space-evenly;
   gap: 12px;
-  padding: 14px 12px;
 }
 
 .kabaddi .kb-preview-control-group, .kb-preview-sheet {
@@ -674,24 +634,21 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 }
 
 .kabaddi .kb-preview-control-group .key {
-  min-height: 62px;
+  min-height: 56px;
 }
 
 .kabaddi .kb-preview-touch {
-  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
-  border-color: color-mix(in srgb, var(--team-line) 22%, var(--line));
-  color: var(--team-lo);
-  font: 800 1.8rem/1 var(--num);
+  font: 800 2.25rem/1 var(--num);
   letter-spacing: -.02em;
 }
 
-.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: 72px; }
+.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: clamp(72px, calc(12 * var(--review-vh)), 104px); }
 
 .kabaddi .kb-preview-counts .kb-preview-touch { min-height: 52px; }
 
 .kabaddi .kb-preview-roster-link {
   justify-content: space-between;
-  min-height: 64px;
+  min-height: 54px;
   padding-inline: 11px;
   background: var(--surface);
   text-align: start;
@@ -733,7 +690,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 
 .kb-preview-sheet { gap: 10px; }
 
-.inline-choice .kb-preview-sheet { gap: 8px; }
+.inline-choice .kb-preview-sheet { gap: 6px; }
 
 .kb-preview-sheet .key[aria-pressed="true"] {
   background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
@@ -1214,7 +1171,9 @@ const cricketPreview = (() => {
         <h2>${esc(names[batting])}${live ? ' batting' : ''}</h2>
         <div class="score-line"><strong class="hero-score">${esc(runs)}<span>/${esc(wickets)}</span></strong>
           <span class="hero-meta">${esc(inningsOvers[batting])} / 20 overs</span></div>
-        <p class="chase"><strong>${esc(detail)}</strong>${live ? `<span>Target ${target}</span>` : ''}</p>
+      </section>
+      <section class="panel scorer-status cricket-chase" data-team="${state.batting}" aria-label="Innings status">
+        <strong class="scorer-status-label">${esc(detail)}</strong>${live ? `<span class="scorer-status-value">Target ${target}</span>` : ''}
       </section>
       <section class="panel cricket-opposition" aria-label="Other innings" data-team="${other === 0 ? 'A' : 'B'}">
         <span><i class="dot" aria-hidden="true"></i>${esc(names[other])}</span>
@@ -1254,7 +1213,7 @@ const cricketPreview = (() => {
     return `<section class="cricket-pad" data-team="${batting}" aria-labelledby="cricket-pad-label">
       <div class="cricket-pad-head"><h2 id="cricket-pad-label">Score this ball</h2>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
       <div class="three cricket-runs" role="group" aria-label="Runs">${runValues.map((runs) => `<button type="button"
-        class="key${runs >= 4 ? ' cricket-boundary' : ''}" data-action="cricket-run-${runs}"
+        class="key${runs >= 4 ? ' scoring-accent' : ''}" data-action="cricket-run-${runs}"
         aria-label="${runs === 0 ? 'Dot ball' : `Score ${runLabel(runs)}`}">${runs}</button>`).join('')}</div>
       <div class="two">${key(current.freeHit ? 'Run out' : 'Wicket', 'cricket-wicket', { css: 'danger' })}${key('Extras', 'cricket-extras')}</div>
     </section>`;
@@ -1273,8 +1232,8 @@ const cricketPreview = (() => {
 
     if (step === 'extras') {
       return { title: 'Extras', body: `<div class="two cricket-extras" data-team="${state.batting}">
-        ${key('+1 Wide', 'cricket-commit-extra-wide-0', { css: 'cricket-extra-quick' })}
-        ${key('+1 No-ball', 'cricket-commit-extra-noball-0', { css: 'cricket-extra-quick' })}
+        ${key('+1 Wide', 'cricket-commit-extra-wide-0', { css: 'scoring-accent' })}
+        ${key('+1 No-ball', 'cricket-commit-extra-noball-0', { css: 'scoring-accent' })}
         ${key('Wide + more runs', 'cricket-extra-wide')}${key('No-ball + bat runs', 'cricket-extra-noball')}
         ${key('Byes', 'cricket-extra-bye')}${key('Leg-byes', 'cricket-extra-legbye')}
       </div>` };
@@ -1501,18 +1460,18 @@ const kabaddiPreview = (() => {
         <p role="status">${esc(awardLine(committed, ctx))}${committed.allOut ? ' · All out' : ''}</p>
         <p>${esc(sideName(opposite(state.raider)))} raid next. Use Undo to try another result.</p></section>`;
     } else {
-      controls = `<section class="panel kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
-        <header class="kb-preview-raid-head">
-          <h2>${esc(sideName(state.raider))} raid</h2>
-          <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
+      controls = `<section class="kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
+        <header class="panel scorer-status kb-preview-raid-head">
+          <h2 class="scorer-status-label">${esc(sideName(state.raider))} raid</h2>
+          <span class="scorer-status-value kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
         ${choice || `<div class="kb-preview-controls">
           <div class="kb-preview-control-group">
             <h3 id="kb-quick-touch">Quick touch · back safe</h3>
             <div class="three" role="group" aria-labelledby="kb-quick-touch">
-              ${key('+1', 'kabaddi-quick-1', { css: 'kb-preview-touch', title: 'One touch, back safe' })}
-              ${key('+2', 'kabaddi-quick-2', { css: 'kb-preview-touch', title: 'Two touches, back safe' })}
-              ${key('3+', 'kabaddi-counts', { css: 'kb-preview-touch', title: 'Three or more touches, back safe' })}
+              ${key('+1', 'kabaddi-quick-1', { css: 'kb-preview-touch scoring-accent', title: 'One touch, back safe' })}
+              ${key('+2', 'kabaddi-quick-2', { css: 'kb-preview-touch scoring-accent', title: 'Two touches, back safe' })}
+              ${key('3+', 'kabaddi-counts', { css: 'kb-preview-touch scoring-accent', title: 'Three or more touches, back safe' })}
             </div>
           </div>
           <div class="kb-preview-control-group">
@@ -1595,7 +1554,7 @@ const kabaddiPreview = (() => {
         body: `<div class="kb-preview-sheet" data-team="${state.raider}"><p>Touches · back safe</p>
           <div class="two kb-preview-counts" role="group" aria-label="Touch count">
             ${Array.from({ length: available - 3 }, (_, i) => i + 3).map((count) =>
-              key(`+${count}`, `kabaddi-count-${count}`, { css: 'kb-preview-touch', title: `${count} touches` })).join('')}
+            key(`+${count}`, `kabaddi-count-${count}`, { css: 'kb-preview-touch scoring-accent', title: `${count} touches` })).join('')}
           </div>
           ${key(`${available} touches · all out`, `kabaddi-count-${available}`)}
         </div>`,

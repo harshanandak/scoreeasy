@@ -6,6 +6,10 @@
   min-height: clamp(190px, 27svh, 236px);
 }
 
+.kabaddi:has(.kb-preview-controls) .kb-preview-scores {
+  flex: 1 0 auto;
+}
+
 .kabaddi .kb-preview-team {
   display: grid;
   grid-row: span 5;
@@ -77,48 +81,20 @@
 
 .kabaddi .kb-preview-pad {
   display: grid;
-  flex: 1 0 auto;
-  grid-template-rows: auto 1fr;
-  gap: 0;
+  gap: var(--gap);
 }
 
 .kabaddi .kb-preview-pad:has(> .inline-choice) {
-  flex: none;
-}
-
-.kabaddi .kb-preview-pad > .inline-choice {
-  border: 0;
-  border-radius: 0;
-  background: var(--surface);
-}
-
-.kabaddi .kb-preview-pad:has(> .inline-choice) .kb-preview-raid-head {
-  padding-block: 10px;
-}
-
-.kabaddi .kb-preview-raid-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 17px 14px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  gap: 6px;
 }
 
 .kabaddi .kb-preview-raid-head h2 {
-  padding-inline-start: 8px;
-  border-inline-start: 3px solid var(--team-line);
   font: 800 1.19rem/1.12 var(--display);
   letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
 
 .kabaddi .kb-preview-raid-clock {
-  flex: none;
-  padding: 2px 9px 6px;
-  border-radius: 10px;
-  background: var(--warm);
   font: 800 2rem/.96 var(--num);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -131,9 +107,7 @@
 
 .kabaddi .kb-preview-controls {
   display: grid;
-  align-content: space-evenly;
   gap: 12px;
-  padding: 14px 12px;
 }
 
 .kabaddi .kb-preview-control-group, .kb-preview-sheet {
@@ -152,24 +126,21 @@
 }
 
 .kabaddi .kb-preview-control-group .key {
-  min-height: 62px;
+  min-height: 56px;
 }
 
 .kabaddi .kb-preview-touch {
-  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
-  border-color: color-mix(in srgb, var(--team-line) 22%, var(--line));
-  color: var(--team-lo);
-  font: 800 1.8rem/1 var(--num);
+  font: 800 2.25rem/1 var(--num);
   letter-spacing: -.02em;
 }
 
-.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: 72px; }
+.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: clamp(72px, 12svh, 104px); }
 
 .kabaddi .kb-preview-counts .kb-preview-touch { min-height: 52px; }
 
 .kabaddi .kb-preview-roster-link {
   justify-content: space-between;
-  min-height: 64px;
+  min-height: 54px;
   padding-inline: 11px;
   background: var(--surface);
   text-align: start;
@@ -211,7 +182,7 @@
 
 .kb-preview-sheet { gap: 10px; }
 
-.inline-choice .kb-preview-sheet { gap: 8px; }
+.inline-choice .kb-preview-sheet { gap: 6px; }
 
 .kb-preview-sheet .key[aria-pressed="true"] {
   background: color-mix(in srgb, var(--team-core) 8%, var(--surface));

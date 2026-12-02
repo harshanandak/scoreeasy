@@ -76,7 +76,9 @@ const cricketPreview = (() => {
         <h2>${esc(names[batting])}${live ? ' batting' : ''}</h2>
         <div class="score-line"><strong class="hero-score">${esc(runs)}<span>/${esc(wickets)}</span></strong>
           <span class="hero-meta">${esc(inningsOvers[batting])} / 20 overs</span></div>
-        <p class="chase"><strong>${esc(detail)}</strong>${live ? `<span>Target ${target}</span>` : ''}</p>
+      </section>
+      <section class="panel scorer-status cricket-chase" data-team="${state.batting}" aria-label="Innings status">
+        <strong class="scorer-status-label">${esc(detail)}</strong>${live ? `<span class="scorer-status-value">Target ${target}</span>` : ''}
       </section>
       <section class="panel cricket-opposition" aria-label="Other innings" data-team="${other === 0 ? 'A' : 'B'}">
         <span><i class="dot" aria-hidden="true"></i>${esc(names[other])}</span>
@@ -116,7 +118,7 @@ const cricketPreview = (() => {
     return `<section class="cricket-pad" data-team="${batting}" aria-labelledby="cricket-pad-label">
       <div class="cricket-pad-head"><h2 id="cricket-pad-label">Score this ball</h2>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
       <div class="three cricket-runs" role="group" aria-label="Runs">${runValues.map((runs) => `<button type="button"
-        class="key${runs >= 4 ? ' cricket-boundary' : ''}" data-action="cricket-run-${runs}"
+        class="key${runs >= 4 ? ' scoring-accent' : ''}" data-action="cricket-run-${runs}"
         aria-label="${runs === 0 ? 'Dot ball' : `Score ${runLabel(runs)}`}">${runs}</button>`).join('')}</div>
       <div class="two">${key(current.freeHit ? 'Run out' : 'Wicket', 'cricket-wicket', { css: 'danger' })}${key('Extras', 'cricket-extras')}</div>
     </section>`;
@@ -135,8 +137,8 @@ const cricketPreview = (() => {
 
     if (step === 'extras') {
       return { title: 'Extras', body: `<div class="two cricket-extras" data-team="${state.batting}">
-        ${key('+1 Wide', 'cricket-commit-extra-wide-0', { css: 'cricket-extra-quick' })}
-        ${key('+1 No-ball', 'cricket-commit-extra-noball-0', { css: 'cricket-extra-quick' })}
+        ${key('+1 Wide', 'cricket-commit-extra-wide-0', { css: 'scoring-accent' })}
+        ${key('+1 No-ball', 'cricket-commit-extra-noball-0', { css: 'scoring-accent' })}
         ${key('Wide + more runs', 'cricket-extra-wide')}${key('No-ball + bat runs', 'cricket-extra-noball')}
         ${key('Byes', 'cricket-extra-bye')}${key('Leg-byes', 'cricket-extra-legbye')}
       </div>` };

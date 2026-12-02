@@ -76,18 +76,18 @@ const kabaddiPreview = (() => {
         <p role="status">${esc(awardLine(committed, ctx))}${committed.allOut ? ' · All out' : ''}</p>
         <p>${esc(sideName(opposite(state.raider)))} raid next. Use Undo to try another result.</p></section>`;
     } else {
-      controls = `<section class="panel kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
-        <header class="kb-preview-raid-head">
-          <h2>${esc(sideName(state.raider))} raid</h2>
-          <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
+      controls = `<section class="kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
+        <header class="panel scorer-status kb-preview-raid-head">
+          <h2 class="scorer-status-label">${esc(sideName(state.raider))} raid</h2>
+          <span class="scorer-status-value kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
         ${choice || `<div class="kb-preview-controls">
           <div class="kb-preview-control-group">
             <h3 id="kb-quick-touch">Quick touch · back safe</h3>
             <div class="three" role="group" aria-labelledby="kb-quick-touch">
-              ${key('+1', 'kabaddi-quick-1', { css: 'kb-preview-touch', title: 'One touch, back safe' })}
-              ${key('+2', 'kabaddi-quick-2', { css: 'kb-preview-touch', title: 'Two touches, back safe' })}
-              ${key('3+', 'kabaddi-counts', { css: 'kb-preview-touch', title: 'Three or more touches, back safe' })}
+              ${key('+1', 'kabaddi-quick-1', { css: 'kb-preview-touch scoring-accent', title: 'One touch, back safe' })}
+              ${key('+2', 'kabaddi-quick-2', { css: 'kb-preview-touch scoring-accent', title: 'Two touches, back safe' })}
+              ${key('3+', 'kabaddi-counts', { css: 'kb-preview-touch scoring-accent', title: 'Three or more touches, back safe' })}
             </div>
           </div>
           <div class="kb-preview-control-group">
@@ -170,7 +170,7 @@ const kabaddiPreview = (() => {
         body: `<div class="kb-preview-sheet" data-team="${state.raider}"><p>Touches · back safe</p>
           <div class="two kb-preview-counts" role="group" aria-label="Touch count">
             ${Array.from({ length: available - 3 }, (_, i) => i + 3).map((count) =>
-              key(`+${count}`, `kabaddi-count-${count}`, { css: 'kb-preview-touch', title: `${count} touches` })).join('')}
+            key(`+${count}`, `kabaddi-count-${count}`, { css: 'kb-preview-touch scoring-accent', title: `${count} touches` })).join('')}
           </div>
           ${key(`${available} touches · all out`, `kabaddi-count-${available}`)}
         </div>`,

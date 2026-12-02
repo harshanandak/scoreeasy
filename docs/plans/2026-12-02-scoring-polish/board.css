@@ -151,11 +151,12 @@ button.team:enabled:active { filter: brightness(.86); }
 .team-point-head { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; text-align: start; gap: 4px; }
 .team-point-head h2 { padding-left: 4px; font: 800 .93rem/1.12 var(--display); overflow-wrap: anywhere; }
 .team-point-head strong { display: block; margin-top: 2px; font: 800 1.4rem/1 var(--num); font-variant-numeric: tabular-nums; }
-.team-point-head .text-key { border: 1px solid rgb(255 255 255 / 38%); font-size: 1.35rem; }
+.team-point-head .text-key { font-size: 1.35rem; }
 .team-point-head .text-key:active { background: rgb(0 0 0 / 24%); }
-.team-point-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); gap: 6px; }
-.team-point-keys .team-key { font-size: clamp(2.3rem, 12vw, 3.75rem); border-radius: var(--radius); }
-.team-point-picker button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+.team-point-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); margin: 0 -10px -10px; }
+.team-point-keys .team-key { font-size: clamp(4rem, 22vw, 7rem); color: color-mix(in srgb, var(--team-on) 72%, transparent); border: 0; border-top: 1px solid rgb(255 255 255 / 22%); border-radius: 0; background: transparent; }
+.team-point-keys .team-key:active { background: rgb(0 0 0 / 16%); }
+.team-point-picker button:focus-visible { outline-color: var(--team-on); outline-offset: -3px; }
 
 .inline-choice { display: grid; flex: none; gap: 8px; padding: 10px 12px 12px; }
 .inline-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -181,6 +182,8 @@ button.team:enabled:active { filter: brightness(.86); }
 }
 .key svg, .text-key svg { flex: none; width: 17px; height: 17px; }
 .key:enabled:active { background: var(--warm); }
+.key.scoring-accent { color: var(--team-lo); background: color-mix(in srgb, var(--team-core) 10%, var(--surface)); border-color: color-mix(in srgb, var(--team-line) 24%, var(--line)); }
+.key.scoring-accent:enabled:active { background: color-mix(in srgb, var(--team-core) 19%, var(--surface)); }
 .key:disabled { color: var(--muted); }
 .key[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .key.primary:not(:disabled) { background: var(--go); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); color: white; }
@@ -195,13 +198,13 @@ button.team:enabled:active { filter: brightness(.86); }
 .detail-line { margin: 0 2px; color: var(--soft); font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere; }
 
 .innings-hero { position: relative; isolation: isolate; display: grid; overflow: hidden; gap: 5px; padding: 14px; border-radius: 20px; background: linear-gradient(164deg, var(--team-hi), var(--team-core) 47%, var(--team-lo)); color: var(--team-on); }
-.innings-hero::before { content: ''; position: absolute; z-index: -1; inset: 12px -10% -38% 40%; border: 1px solid rgb(255 255 255 / 16%); border-radius: 50%; pointer-events: none; }
 .innings-hero h2 { font: 800 1.32rem/1.1 var(--display); overflow-wrap: anywhere; }
 .innings-hero .score-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 12px; }
 .innings-hero .hero-score { font: 800 4.9rem/.9 var(--num); letter-spacing: -.02em; }
 .innings-hero .hero-meta { margin-bottom: 5px; font-size: .85rem; font-weight: 800; }
-.innings-hero p { font-weight: 750; font-size: .85rem; }
-.innings-hero .chase { margin-top: 3px; padding: 8px 9px; border-radius: 10px; background: rgb(0 0 0 / 20%); }
+.scorer-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 7px 11px; }
+.scorer-status-label { min-width: 0; padding-inline-start: 8px; border-inline-start: 3px solid var(--team-line); overflow-wrap: anywhere; }
+.scorer-status-value { flex: none; padding: 4px 8px; border-radius: 9px; background: var(--warm); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 12px; font-size: .82rem; }
 .lines > div + div { border-top: 1px solid var(--line); }
 .lines dt { min-width: 0; font-weight: 800; overflow-wrap: anywhere; }

@@ -39,7 +39,7 @@
   font-size: clamp(3.25rem, 14vw, 4rem);
 }
 
-.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over) {
+.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over, .cricket-chase) {
   min-height: 40px;
   padding-block: 5px;
 }
@@ -52,23 +52,14 @@
   font-size: .57em;
 }
 
-.board.cricket .cricket-hero .chase {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin-top: 0;
-  padding: 8px 9px;
+.cricket-chase {
+  font-size: .82rem;
+  line-height: 1.24;
 }
 
-.cricket-hero .chase strong {
-  font-weight: 800;
-}
-
-.cricket-hero .chase span {
+.cricket-chase .scorer-status-value {
   font-size: .75rem;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .cricket-opposition,
@@ -128,7 +119,7 @@
 }
 
 .cricket-players > div:first-child {
-  background: var(--team-tint);
+  background: color-mix(in srgb, var(--team-core) 10%, var(--surface));
 }
 
 .cricket-players dt {
@@ -250,12 +241,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cricket-runs .cricket-boundary {
-  color: var(--team-lo);
-  border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
-  background: var(--team-tint);
-}
-
 .board.cricket > .utility {
   margin-top: 0;
 }
@@ -269,8 +254,6 @@
   gap: 8px;
 }
 
-.cricket-extras .cricket-extra-quick {
-  background: var(--team-tint);
-  color: var(--team-lo);
+.cricket-extras .scoring-accent {
   font-size: .94rem;
 }
