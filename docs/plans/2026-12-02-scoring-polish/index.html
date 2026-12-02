@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Score Easy scoring boards</title>
+  <link rel="stylesheet" href="board.css">
+</head>
+<body>
+  <main class="screen" id="prototype">
+    <header class="board-head" id="board-head"></header>
+    <article class="board" id="board" aria-labelledby="sport-title"></article>
+    <details class="review" id="review">
+      <summary>Review states</summary>
+      <div class="review-body" id="review-body"></div>
+    </details>
+  </main>
+  <p class="sr-only" role="status" id="announcement"></p>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+
+  <script src="../2026-11-22-scoring-screens/fonts.js"></script>
+  <script src="../2026-11-22-scoring-screens/sets-engine.js"></script>
+  <script src="fixtures.js"></script>
+  <script src="board.js"></script>
+</body>
+</html>
