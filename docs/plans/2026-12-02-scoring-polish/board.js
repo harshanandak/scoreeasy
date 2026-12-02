@@ -108,7 +108,7 @@
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
         : points && tag === 'section' ? `<div class="team-action keys"><div class="point-keys ${pointLayout}" role="group" aria-label="Points for ${esc(name)}">${[1, 2, 3].map((value) =>
-          `<button class="team-key" type="button" data-action="score-${team}-${value}" aria-label="Add ${value} for ${esc(name)}"><span>+${value}</span></button>`,
+          `<button class="team-key" type="button" data-action="score-${team}-${value}" aria-label="Add ${value} for ${esc(name)}"><span>${pointLayout === 'row' ? '+' : ''}${value}</span></button>`,
         ).join('')}</div></div>` : '<span class="team-action ghost"></span>'}
       ${tag === 'button' ? `<span class="sr-only" id="${statusId}">${esc([cue || status, meta, hint].filter(Boolean).join('. '))}</span>` : ''}
     </${tag}>`;

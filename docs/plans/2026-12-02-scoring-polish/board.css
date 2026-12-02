@@ -128,15 +128,17 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
 .point-keys.row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .team-action.keys:has(.stack) { position: absolute; inset: 0; margin: 0; }
 .team:has(.point-keys.stack) :is(.team-name, .team-score) { z-index: 1; pointer-events: none; }
-.team:has(.point-keys.stack) .team-score { position: absolute; inset: 48% 0 auto; transform: translateY(-50%); }
+.team:has(.point-keys.stack) .team-score { position: absolute; inset: 45% 0 auto; transform: translateY(-50%); }
 .point-keys.stack { height: 100%; grid-template-rows: repeat(3, minmax(48px, 1fr)); gap: 0; }
 .team-key { min-width: 0; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 10px; background: rgb(0 0 0 / 20%); color: inherit; font: 800 1.3rem/1 var(--num); }
 .team-key:active { background: rgb(0 0 0 / 36%); }
-.point-keys.stack .team-key { display: grid; place-items: end center; padding-bottom: 9px; border: 0; border-radius: 0; background: transparent; }
+.point-keys.stack .team-key { position: relative; border: 0; border-radius: 0; background: transparent; }
 .point-keys.stack .team-key:first-child { background: linear-gradient(0deg, transparent, rgb(255 255 255 / 8%)); }
 .point-keys.stack .team-key:last-child { background: linear-gradient(180deg, transparent, rgb(0 0 0 / 16%)); }
 .point-keys.stack .team-key + .team-key { border-top: 1px solid rgb(255 255 255 / 24%); }
-.point-keys.stack .team-key span { min-width: 46px; padding: 4px 8px; border: 1px solid rgb(255 255 255 / 24%); border-radius: 8px; background: rgb(0 0 0 / 24%); }
+.point-keys.stack .team-key span { position: absolute; inset: 50% 10% auto auto; transform: translateY(-48%); font: 800 clamp(6.2rem, 28vw, 9rem)/1 var(--num); color: rgb(0 0 0 / 24%); pointer-events: none; }
+.team:first-child .point-keys.stack .team-key span { inset-inline: 10% auto; }
+.point-keys.stack .team-key:nth-child(2) span { inset-block: auto 2px; transform: none; }
 .point-keys.stack .team-key:active { background: rgb(0 0 0 / 16%); }
 .point-keys.stack .team-key:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .review-body a.key { min-height: 48px; color: var(--ink); text-decoration: none; }
