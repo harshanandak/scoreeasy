@@ -1,0 +1,244 @@
+.board.cricket {
+  gap: 9px;
+  min-height: 0;
+}
+
+.board.cricket:has(.cricket-pad) {
+  min-height: min(740px, calc(100svh - var(--header-height) - var(--bottom)));
+}
+
+.screen:has(.review:not([hidden])) .board.cricket:has(.cricket-pad) {
+  min-height: min(740px, calc(100svh - var(--header-height) - var(--bottom) - 66px));
+}
+
+.board.cricket .cricket-hero {
+  gap: 9px;
+  padding: 13px 14px;
+}
+
+.board.cricket .cricket-hero .score-line {
+  align-items: baseline;
+  gap: 3px 12px;
+}
+
+.board.cricket .cricket-hero .hero-score {
+  font-size: clamp(4.8rem, 21vw, 6.2rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.cricket-hero .hero-score span {
+  font-size: .57em;
+}
+
+.board.cricket .cricket-hero .chase {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 0;
+  padding: 8px 9px;
+}
+
+.cricket-hero .chase strong {
+  font-weight: 800;
+}
+
+.cricket-hero .chase span {
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.cricket-opposition,
+.cricket-over {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 7px 11px;
+}
+
+.cricket-opposition > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: .85rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.cricket-opposition > span:last-child {
+  flex: none;
+  gap: 8px;
+}
+
+.cricket-opposition .dot {
+  background: var(--team-line);
+}
+
+.cricket-opposition strong {
+  font: 800 1.55rem/1 var(--num);
+  font-variant-numeric: tabular-nums;
+}
+
+.cricket-opposition small,
+.cricket-over small {
+  color: var(--soft);
+  font-size: .74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cricket-players {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cricket-players > div {
+  min-width: 0;
+  padding: 9px 8px;
+}
+
+.cricket-players > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.cricket-players > div:first-child {
+  background: var(--go-soft);
+}
+
+.cricket-players dt {
+  color: var(--soft);
+  font-size: .7rem;
+  line-height: 1.15;
+  font-weight: 750;
+}
+
+.cricket-players > div:first-child dt {
+  color: var(--go);
+}
+
+.cricket-players dd {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: .91rem;
+  line-height: 1.15;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.cricket-players dd strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  font-size: .8rem;
+  font-weight: 750;
+}
+
+.cricket-untracked {
+  padding: 8px 11px;
+  color: var(--soft);
+  font-size: .79rem;
+  font-weight: 750;
+}
+
+.cricket-over > div {
+  flex: none;
+}
+
+.cricket-over h2,
+.cricket-pad h2,
+.cricket-sheet-group h3 {
+  margin: 0;
+  font: 800 .94rem/1.1 var(--display);
+}
+
+.cricket-over ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cricket-over li {
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  min-height: 27px;
+  padding-inline: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--warm);
+  font: 800 .73rem/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cricket-over li.cricket-pip-empty {
+  border-style: dashed;
+  background: var(--surface);
+}
+
+.cricket-over li.cricket-pip-boundary {
+  color: var(--go);
+  border-color: var(--go);
+  background: var(--go-soft);
+}
+
+.cricket-over li.cricket-pip-wicket {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.cricket-pad {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+}
+
+.cricket-pad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  padding-inline: 2px;
+}
+
+.cricket-pad .cricket-runs,
+.cricket-pad .two {
+  gap: 8px;
+}
+
+.cricket-pad .cricket-runs {
+  grid-auto-rows: 1fr;
+}
+
+.cricket-runs .key {
+  min-height: clamp(63px, 8.75svh, 86px);
+  font: 800 2.25rem/.95 var(--num);
+  font-variant-numeric: tabular-nums;
+}
+
+.cricket-runs .cricket-boundary {
+  color: var(--go);
+  border-color: color-mix(in srgb, var(--go) 29%, var(--line));
+  background: var(--go-soft);
+}
+
+.board.cricket > .utility {
+  margin-top: 0;
+}
+
+.cricket-sheet-group {
+  display: grid;
+  gap: 8px;
+}

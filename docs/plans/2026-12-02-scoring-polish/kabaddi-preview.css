@@ -1,0 +1,219 @@
+.kabaddi .kb-preview-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 0 var(--gap);
+  min-height: clamp(190px, 27svh, 236px);
+}
+
+.kabaddi .kb-preview-team {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  row-gap: 3px;
+  justify-items: center;
+  align-items: center;
+  min-width: 0;
+  padding: 17px 10px 16px;
+  border-radius: 20px;
+  background: linear-gradient(164deg, var(--team-hi), var(--team-core) 47%, var(--team-lo));
+  color: var(--team-on);
+  text-align: center;
+}
+
+.kabaddi .kb-preview-team h2 {
+  font: 800 clamp(1rem, 4.5vw, 1.2rem)/1.12 var(--display);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.kabaddi .kb-preview-team strong {
+  font: 800 clamp(5.4rem, min(27vw, 14svh), 7rem)/.92 var(--num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+
+.kabaddi .kb-preview-team p, .kabaddi .kb-preview-cue {
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.kabaddi .kb-preview-pips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  width: min(84%, 98px);
+  margin-top: 4px;
+}
+
+.kabaddi .kb-preview-pips i {
+  height: 5px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: .58;
+}
+
+.kabaddi .kb-preview-pips i.on {
+  background: currentColor;
+  opacity: 1;
+}
+
+.kabaddi .kb-preview-pad {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-rows: auto 1fr;
+  gap: 0;
+}
+
+.kabaddi .kb-preview-raid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--team-tint);
+}
+
+.kabaddi .kb-preview-raid-head .label { color: var(--soft); }
+
+.kabaddi .kb-preview-raid-head h2 {
+  margin-top: 2px;
+  font: 800 1.19rem/1.12 var(--display);
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+.kabaddi .kb-preview-raid-clock {
+  flex: none;
+  padding: 2px 9px 6px;
+  border-radius: 10px;
+  background: var(--surface);
+  font: 800 2rem/.96 var(--num);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kabaddi .kb-preview-raid-clock small {
+  margin-left: 2px;
+  font: 800 .74rem/1 var(--sans);
+}
+
+.kabaddi .kb-preview-controls {
+  display: grid;
+  align-content: space-evenly;
+  gap: 12px;
+  padding: 14px 12px;
+}
+
+.kabaddi .kb-preview-control-group, .kb-preview-sheet {
+  display: grid;
+  gap: 8px;
+}
+
+.kabaddi .kb-preview-control-group h3, .kb-preview-sheet h3 {
+  margin: 0;
+  padding-inline: 2px;
+  font: 800 .85rem/1.25 var(--sans);
+}
+
+.kabaddi .kb-preview-control-group .three, .kb-preview-sheet :is(.three, .two) {
+  gap: 6px;
+}
+
+.kabaddi .kb-preview-control-group .key {
+  min-height: 62px;
+}
+
+.kabaddi .kb-preview-control-group .kb-preview-touch {
+  min-height: 72px;
+  background: var(--go-soft);
+  border-color: color-mix(in srgb, var(--go) 28%, var(--line));
+  color: var(--go);
+  font: 800 1.8rem/1 var(--num);
+  letter-spacing: -.02em;
+}
+
+.kabaddi .kb-preview-roster-link {
+  justify-content: space-between;
+  min-height: 64px;
+  padding-inline: 11px;
+  background: var(--canvas);
+  text-align: start;
+}
+
+.kabaddi .kb-preview-roster-link small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: .74rem;
+  font-weight: 700;
+}
+
+.kabaddi .kb-preview-roster-link span:last-child {
+  font: 800 1.5rem/1 var(--num);
+}
+
+.kabaddi .kb-preview-status {
+  display: grid;
+  gap: 6px;
+  padding: 13px 14px;
+}
+
+.kabaddi .kb-preview-status p {
+  color: var(--soft);
+  font-size: .85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.kabaddi .kb-preview-status [role="status"] {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.kabaddi .kb-preview-pad + .utility, .kabaddi .kb-preview-status + .utility {
+  margin-top: auto;
+}
+
+.kb-preview-sheet { gap: 10px; }
+
+.kb-preview-sheet .key[aria-pressed="true"] {
+  background: var(--go-soft);
+  color: var(--go);
+}
+
+.kb-preview-roster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kb-preview-roster .key { min-height: 52px; }
+
+.kb-preview-roster .kb-preview-player {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding-inline: 3px;
+}
+
+.kb-preview-player small { font-size: .68rem; }
+
+.kb-preview-roster .key[data-action="kabaddi-bonus"] { grid-column: span 2; }
+
+.kb-preview-sheet .key.kb-preview-confirm {
+  border-color: var(--go);
+  background: var(--go);
+  color: white;
+}
+
+.kb-preview-sheet .key.kb-preview-confirm:active { filter: brightness(.83); }
+
+.kb-preview-sheet .lines dd { align-self: center; }
+
+@supports not (grid-template-rows: subgrid) {
+  .kabaddi .kb-preview-team { grid-template-rows: minmax(34px, auto) auto auto auto auto; }
+}
