@@ -95,16 +95,15 @@
       ${title ? ` title="${esc(title)}"` : ''}>${graphic ? icon(graphic) : ''}<span>${esc(label)}</span></button>`;
   }
 
-  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, expanded, serving = false }) {
+  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, serving = false, accessibleAction = actionText }) {
     const name = sideName(team);
     const tag = action || drawing ? 'button' : 'section';
     const statusId = `team-${team}-status`;
-    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${actionText} for ${name}, score ${score}`;
+    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${accessibleAction} for ${name}, score ${score}`;
     return `<${tag} class="team" data-team="${team}"${tag === 'button' ? ` type="button" aria-label="${esc(label)}"` : ''}
       ${action ? ` data-action="${action}"` : ''}${drawing ? ' disabled' : ''}
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
-      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}
-      ${expanded === undefined ? '' : ` aria-expanded="${expanded}"`}>
+      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
       ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
       <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
@@ -140,20 +139,32 @@
   }
 
   function choiceMarkup() {
-    if (!inlineChoice) return '';
-    const { title, body, team } = inlineChoice;
-    return `<section class="panel inline-choice" aria-labelledby="inline-choice-title"${team ? ` data-team="${team}"` : ''}>
+    if (!inlineChoice || inlineChoice.team) return '';
+    const { title, body } = inlineChoice;
+    return `<section class="panel inline-choice" data-choice-panel aria-labelledby="inline-choice-title">
       <div class="inline-choice-head"><h2 id="inline-choice-title" class="panel-title" tabindex="-1">${esc(title)}</h2>
         <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel ${esc(title)}">Cancel</button></div>
       <div class="inline-choice-body">${body}</div>
     </section>`;
   }
 
+  function teamPointPicker(team, score) {
+    const name = esc(sideName(team));
+    return `<section class="team team-point-picker" data-team="${team}" data-choice-panel aria-labelledby="team-point-title">
+      <header class="team-point-head"><h2 id="team-point-title" tabindex="-1">${name} <strong>${esc(score)}</strong></h2>
+        <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel points for ${name}">×</button>
+      </header>
+      <div class="team-point-keys" role="group" aria-label="Points for ${name}">
+        ${[1, 2, 3].map((value) => `<button type="button" class="team-key" data-action="score-${team}-${value}" aria-label="Add ${value} for ${name}">${value}</button>`).join('')}
+      </div>
+    </section>`;
+  }
+
   function openChoice(content, opener) {
-    const wasOpen = opener.closest('.inline-choice');
+    const wasOpen = opener.closest('[data-choice-panel]');
     inlineChoice = { ...content, opener: wasOpen ? inlineChoice.opener : opener.dataset.action };
     render({ keepFocus: false });
-    const panel = board.querySelector('.inline-choice');
+    const panel = board.querySelector('[data-choice-panel]');
     const replacement = wasOpen && panel.querySelector(`[data-action="${opener.dataset.action}"]:enabled`);
     (replacement || panel.querySelector('h2')).focus();
   }
@@ -235,6 +246,7 @@
     const basketball = sport === 'basketball' && scene === 'mid';
     const choose = basketball && pointLayout === 'picker';
     return ['A', 'B'].map((team, index) => {
+      if (choose && inlineChoice?.team === team) return teamPointPicker(team, state.score[index]);
       const meta = sport === 'tennis'
         ? scene === 'over' ? 'Sets won' : `${state.games[index]} games · ${state.sets[index]} ${state.sets[index] === 1 ? 'set' : 'sets'}`
         : state.onMat ? `${state.onMat[index]} on mat` : '';
@@ -244,8 +256,7 @@
         serving: state.server === team,
         points: pointTennis || (basketball && !choose), goal, drawing: pointTennis,
         action: goal ? `score-${team}-1` : choose ? `choose-team-${team}` : '',
-        actionText: choose ? 'Add points' : '',
-        expanded: choose ? inlineChoice?.team === team : undefined,
+        accessibleAction: choose ? 'Choose points' : undefined,
       });
     }).join('');
   }
@@ -470,14 +481,7 @@
     if (inlineChoice && (action === 'close-choice' || action === 'close')) {
       closeChoice();
     } else if (action.startsWith('choose-team-')) {
-      const team = action.at(-1);
-      openChoice({
-        team,
-        title: sideName(team),
-        body: `<div class="three point-choice" role="group" aria-label="Points for ${esc(sideName(team))}">
-          ${[1, 2, 3].map((value) => key(value, `score-${team}-${value}`, { title: `Add ${value} for ${sideName(team)}` })).join('')}
-        </div>`,
-      }, opener);
+      openChoice({ team: action.at(-1) }, opener);
     } else if (action.startsWith('sport-')) {
       selectSport(action.slice(6));
     } else if (action.startsWith('layout-')) {

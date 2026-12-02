@@ -5,7 +5,7 @@ Open [review.html](review.html) to go through all nine sports. It is self-contai
 Run `node build-review.cjs` from this directory after changing the prototype assets to regenerate the review.
 
 - Volleyball, badminton, and table tennis use the [November sets engine](../2026-11-22-scoring-screens/sets-engine.js). Tap a team panel to score. The middle of the bottom bar shows set or game progress, and the scorecard is in More. The sport artwork follows the server. Finish ends the local preview. Loading another state or refreshing resets it.
-- **Basketball:** tap a team, then choose 1, 2, or 3 on the board. Open **Review states** to compare the full-panel zones and horizontal keys. All start at 54–49. For optional player credit after scoring, use **More → Credit last score**.
+- **Basketball:** tap a team tile to show 1, 2, and 3 vertically inside that tile. The other team's score stays visible. Open **Review states** to compare the full-panel zones and horizontal keys. All start at 54–49. For optional player credit after scoring, use **More → Credit last score**.
 - **Cricket:** tap runs directly. **Wicket** and **Extras** open choices beneath the score. Try a score-only wicket or choose a dismissal type and next batter. Undo restores the previous delivery. This is one sample T20 chase.
 - **Kabaddi:** a quick count or routine raid outcome records the result immediately. **Mark defenders** opens the roster beneath the score for named touches and step-outs. Review and confirm the result. Use Undo to try another outcome in the same sample raid.
 - **Tennis:** the three match snapshots show the score, serve artwork and match progress. The scoring keys here are illustrative.

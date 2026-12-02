@@ -103,13 +103,12 @@
   gap: 12px;
   padding: 17px 14px;
   border-bottom: 1px solid var(--line);
-  background: var(--team-tint);
+  background: var(--surface);
 }
 
-.kabaddi .kb-preview-raid-head .label { color: var(--soft); }
-
 .kabaddi .kb-preview-raid-head h2 {
-  margin-top: 2px;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--team-line);
   font: 800 1.19rem/1.12 var(--display);
   letter-spacing: -.02em;
   overflow-wrap: anywhere;
@@ -119,7 +118,7 @@
   flex: none;
   padding: 2px 9px 6px;
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--warm);
   font: 800 2rem/.96 var(--num);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -157,8 +156,8 @@
 }
 
 .kabaddi .kb-preview-touch {
-  background: var(--team-tint);
-  border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
+  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--team-line) 22%, var(--line));
   color: var(--team-lo);
   font: 800 1.8rem/1 var(--num);
   letter-spacing: -.02em;
@@ -172,7 +171,7 @@
   justify-content: space-between;
   min-height: 64px;
   padding-inline: 11px;
-  background: var(--canvas);
+  background: var(--surface);
   text-align: start;
 }
 
@@ -215,7 +214,7 @@
 .inline-choice .kb-preview-sheet { gap: 8px; }
 
 .kb-preview-sheet .key[aria-pressed="true"] {
-  background: var(--team-tint);
+  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
   color: var(--team-lo);
 }
 

@@ -153,18 +153,25 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
 .team-action.ghost { min-height: 10px; background: transparent; border: 0; }
 button.team:enabled:active { filter: brightness(.86); }
 .team[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
-.team[aria-expanded="true"] { box-shadow: inset 0 0 0 3px currentColor; }
 .team:disabled { opacity: 1; }
 
+.team.team-point-picker { grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 10px; }
+.team-point-head { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; text-align: start; gap: 4px; }
+.team-point-head h2 { padding-left: 4px; font: 800 .93rem/1.12 var(--display); overflow-wrap: anywhere; }
+.team-point-head strong { display: block; margin-top: 2px; font: 800 1.4rem/1 var(--num); font-variant-numeric: tabular-nums; }
+.team-point-head .text-key { border: 1px solid rgb(255 255 255 / 38%); font-size: 1.35rem; }
+.team-point-head .text-key:active { background: rgb(0 0 0 / 24%); }
+.team-point-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); gap: 6px; }
+.team-point-keys .team-key { font-size: clamp(2.3rem, 12vw, 3.75rem); border-radius: var(--radius); }
+.team-point-picker button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+
 .inline-choice { display: grid; flex: none; gap: 8px; padding: 10px 12px 12px; }
-.inline-choice[data-team] { background: var(--team-tint); }
 .inline-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .inline-choice-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .inline-choice-body { display: grid; gap: 8px; }
 .inline-choice-body p { color: var(--soft); font-size: .85rem; line-height: 1.35; }
 .inline-choice-body h3 { font: 800 .94rem/1.2 var(--display); }
 .inline-choice-body .lines { border: 1px solid var(--line); border-radius: var(--radius); }
-.point-choice .key { min-height: 56px; font: 800 1.9rem/1 var(--num); color: var(--team-lo); }
 
 .transition { display: grid; gap: 8px; padding: 13px; }
 .transition p { font-size: .85rem; color: var(--soft); line-height: 1.35; }
@@ -618,13 +625,12 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   gap: 12px;
   padding: 17px 14px;
   border-bottom: 1px solid var(--line);
-  background: var(--team-tint);
+  background: var(--surface);
 }
 
-.kabaddi .kb-preview-raid-head .label { color: var(--soft); }
-
 .kabaddi .kb-preview-raid-head h2 {
-  margin-top: 2px;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--team-line);
   font: 800 1.19rem/1.12 var(--display);
   letter-spacing: -.02em;
   overflow-wrap: anywhere;
@@ -634,7 +640,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   flex: none;
   padding: 2px 9px 6px;
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--warm);
   font: 800 2rem/.96 var(--num);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -672,8 +678,8 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 }
 
 .kabaddi .kb-preview-touch {
-  background: var(--team-tint);
-  border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
+  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--team-line) 22%, var(--line));
   color: var(--team-lo);
   font: 800 1.8rem/1 var(--num);
   letter-spacing: -.02em;
@@ -687,7 +693,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   justify-content: space-between;
   min-height: 64px;
   padding-inline: 11px;
-  background: var(--canvas);
+  background: var(--surface);
   text-align: start;
 }
 
@@ -730,7 +736,7 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 .inline-choice .kb-preview-sheet { gap: 8px; }
 
 .kb-preview-sheet .key[aria-pressed="true"] {
-  background: var(--team-tint);
+  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
   color: var(--team-lo);
 }
 
@@ -1497,7 +1503,7 @@ const kabaddiPreview = (() => {
     } else {
       controls = `<section class="panel kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
         <header class="kb-preview-raid-head">
-          <div>${choice ? '' : '<p class="label">Raid live</p>'}<h2>${esc(sideName(state.raider))} raid</h2></div>
+          <h2>${esc(sideName(state.raider))} raid</h2>
           <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
         ${choice || `<div class="kb-preview-controls">
@@ -1741,16 +1747,15 @@ const kabaddiPreview = (() => {
       ${title ? ` title="${esc(title)}"` : ''}>${graphic ? icon(graphic) : ''}<span>${esc(label)}</span></button>`;
   }
 
-  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, expanded, serving = false }) {
+  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, serving = false, accessibleAction = actionText }) {
     const name = sideName(team);
     const tag = action || drawing ? 'button' : 'section';
     const statusId = `team-${team}-status`;
-    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${actionText} for ${name}, score ${score}`;
+    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${accessibleAction} for ${name}, score ${score}`;
     return `<${tag} class="team" data-team="${team}"${tag === 'button' ? ` type="button" aria-label="${esc(label)}"` : ''}
       ${action ? ` data-action="${action}"` : ''}${drawing ? ' disabled' : ''}
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
-      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}
-      ${expanded === undefined ? '' : ` aria-expanded="${expanded}"`}>
+      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
       ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
       <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
@@ -1786,20 +1791,32 @@ const kabaddiPreview = (() => {
   }
 
   function choiceMarkup() {
-    if (!inlineChoice) return '';
-    const { title, body, team } = inlineChoice;
-    return `<section class="panel inline-choice" aria-labelledby="inline-choice-title"${team ? ` data-team="${team}"` : ''}>
+    if (!inlineChoice || inlineChoice.team) return '';
+    const { title, body } = inlineChoice;
+    return `<section class="panel inline-choice" data-choice-panel aria-labelledby="inline-choice-title">
       <div class="inline-choice-head"><h2 id="inline-choice-title" class="panel-title" tabindex="-1">${esc(title)}</h2>
         <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel ${esc(title)}">Cancel</button></div>
       <div class="inline-choice-body">${body}</div>
     </section>`;
   }
 
+  function teamPointPicker(team, score) {
+    const name = esc(sideName(team));
+    return `<section class="team team-point-picker" data-team="${team}" data-choice-panel aria-labelledby="team-point-title">
+      <header class="team-point-head"><h2 id="team-point-title" tabindex="-1">${name} <strong>${esc(score)}</strong></h2>
+        <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel points for ${name}">×</button>
+      </header>
+      <div class="team-point-keys" role="group" aria-label="Points for ${name}">
+        ${[1, 2, 3].map((value) => `<button type="button" class="team-key" data-action="score-${team}-${value}" aria-label="Add ${value} for ${name}">${value}</button>`).join('')}
+      </div>
+    </section>`;
+  }
+
   function openChoice(content, opener) {
-    const wasOpen = opener.closest('.inline-choice');
+    const wasOpen = opener.closest('[data-choice-panel]');
     inlineChoice = { ...content, opener: wasOpen ? inlineChoice.opener : opener.dataset.action };
     render({ keepFocus: false });
-    const panel = board.querySelector('.inline-choice');
+    const panel = board.querySelector('[data-choice-panel]');
     const replacement = wasOpen && panel.querySelector(`[data-action="${opener.dataset.action}"]:enabled`);
     (replacement || panel.querySelector('h2')).focus();
   }
@@ -1881,6 +1898,7 @@ const kabaddiPreview = (() => {
     const basketball = sport === 'basketball' && scene === 'mid';
     const choose = basketball && pointLayout === 'picker';
     return ['A', 'B'].map((team, index) => {
+      if (choose && inlineChoice?.team === team) return teamPointPicker(team, state.score[index]);
       const meta = sport === 'tennis'
         ? scene === 'over' ? 'Sets won' : `${state.games[index]} games · ${state.sets[index]} ${state.sets[index] === 1 ? 'set' : 'sets'}`
         : state.onMat ? `${state.onMat[index]} on mat` : '';
@@ -1890,8 +1908,7 @@ const kabaddiPreview = (() => {
         serving: state.server === team,
         points: pointTennis || (basketball && !choose), goal, drawing: pointTennis,
         action: goal ? `score-${team}-1` : choose ? `choose-team-${team}` : '',
-        actionText: choose ? 'Add points' : '',
-        expanded: choose ? inlineChoice?.team === team : undefined,
+        accessibleAction: choose ? 'Choose points' : undefined,
       });
     }).join('');
   }
@@ -2116,14 +2133,7 @@ const kabaddiPreview = (() => {
     if (inlineChoice && (action === 'close-choice' || action === 'close')) {
       closeChoice();
     } else if (action.startsWith('choose-team-')) {
-      const team = action.at(-1);
-      openChoice({
-        team,
-        title: sideName(team),
-        body: `<div class="three point-choice" role="group" aria-label="Points for ${esc(sideName(team))}">
-          ${[1, 2, 3].map((value) => key(value, `score-${team}-${value}`, { title: `Add ${value} for ${sideName(team)}` })).join('')}
-        </div>`,
-      }, opener);
+      openChoice({ team: action.at(-1) }, opener);
     } else if (action.startsWith('sport-')) {
       selectSport(action.slice(6));
     } else if (action.startsWith('layout-')) {
