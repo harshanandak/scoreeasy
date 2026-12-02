@@ -106,7 +106,7 @@
 }
 
 .cricket-players > div:first-child {
-  background: var(--go-soft);
+  background: var(--team-tint);
 }
 
 .cricket-players dt {
@@ -117,7 +117,7 @@
 }
 
 .cricket-players > div:first-child dt {
-  color: var(--go);
+  color: var(--team-lo);
 }
 
 .cricket-players dd {
@@ -186,9 +186,9 @@
 }
 
 .cricket-over li.cricket-pip-boundary {
-  color: var(--go);
-  border-color: var(--go);
-  background: var(--go-soft);
+  color: var(--team-lo);
+  border-color: var(--team-line);
+  background: var(--team-tint);
 }
 
 .cricket-over li.cricket-pip-wicket {
@@ -229,9 +229,9 @@
 }
 
 .cricket-runs .cricket-boundary {
-  color: var(--go);
-  border-color: color-mix(in srgb, var(--go) 29%, var(--line));
-  background: var(--go-soft);
+  color: var(--team-lo);
+  border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
+  background: var(--team-tint);
 }
 
 .board.cricket > .utility {

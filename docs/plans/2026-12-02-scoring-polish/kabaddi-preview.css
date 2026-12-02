@@ -128,9 +128,9 @@
 
 .kabaddi .kb-preview-control-group .kb-preview-touch {
   min-height: 72px;
-  background: var(--go-soft);
-  border-color: color-mix(in srgb, var(--go) 28%, var(--line));
-  color: var(--go);
+  background: var(--team-tint);
+  border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
+  color: var(--team-lo);
   font: 800 1.8rem/1 var(--num);
   letter-spacing: -.02em;
 }
@@ -180,8 +180,8 @@
 .kb-preview-sheet { gap: 10px; }
 
 .kb-preview-sheet .key[aria-pressed="true"] {
-  background: var(--go-soft);
-  color: var(--go);
+  background: var(--team-tint);
+  color: var(--team-lo);
 }
 
 .kb-preview-roster {
@@ -205,9 +205,9 @@
 .kb-preview-roster .key[data-action="kabaddi-bonus"] { grid-column: span 2; }
 
 .kb-preview-sheet .key.kb-preview-confirm {
-  border-color: var(--go);
-  background: var(--go);
-  color: white;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
 }
 
 .kb-preview-sheet .key.kb-preview-confirm:active { filter: brightness(.83); }

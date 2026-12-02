@@ -75,8 +75,8 @@ const kabaddiPreview = (() => {
         <p role="status">${esc(awardLine(committed, ctx))}${committed.allOut ? ' · All out' : ''}</p>
         <p>${esc(sideName(opposite(state.raider)))} raid next. Use Undo to try another result.</p></section>`;
     } else {
-      controls = `<section class="panel kb-preview-pad" aria-label="Raid controls">
-        <header class="kb-preview-raid-head" data-team="${state.raider}">
+      controls = `<section class="panel kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
+        <header class="kb-preview-raid-head">
           <div><p class="label">Raid live</p><h2>${esc(sideName(state.raider))} raid</h2></div>
           <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
@@ -118,7 +118,7 @@ const kabaddiPreview = (() => {
     }).join('');
     return {
       title: 'Mark defenders',
-      body: `<div class="kb-preview-sheet">
+      body: `<div class="kb-preview-sheet" data-team="${defending}">
         <p>${esc(sideName(defending))} on the mat</p>
         <div class="two" role="group" aria-label="Mark type">
           ${key('Touched', 'kabaddi-mode-touch', { pressed: draft.mode === 'touch' })}
@@ -144,7 +144,7 @@ const kabaddiPreview = (() => {
     const changes = names().map((name, index) => [name, points[index] ? `+${points[index]} → ${score[index]}` : String(score[index])]);
     return {
       title: label,
-      body: `<div class="kb-preview-sheet">
+      body: `<div class="kb-preview-sheet" data-team="${state.raider}">
         <p>${esc(awardLine(pending, ctx))}${allOut ? ' · All out' : ''}</p>
         ${namedOut.length ? `<p>${esc(namedOut.join(', '))} ${allOut ? 'out, then restored' : 'dismissed'}.${revived ? ` ${esc(revived)} returns after the raid.` : ''}</p>` : ''}
         ${ignoredTouches ? `<p>${ignoredTouches} ${ignoredTouches === 1 ? 'touch does' : 'touches do'} not score on a failed raid.</p>` : ''}

@@ -82,16 +82,16 @@ const cricketPreview = (() => {
         <span><i class="dot" aria-hidden="true"></i>${esc(names[other])}</span>
         <span><strong>${esc(scores[other])}</strong>${inningsOvers[other] === '—' ? '' : ` <small>${esc(inningsOvers[other])} ov</small>`}</span>
       </section>
-      ${live ? `${players(esc)}${overStrip(esc)}${pad(key)}` : ''}
+      ${live ? `${players(esc, state.batting)}${overStrip(esc, state.batting)}${pad(key, state.batting)}` : ''}
       ${utility(matchProgress(completed ? 'Match complete' : state.phase, 'T20'))}`;
   }
 
-  function players(esc) {
+  function players(esc, batting) {
     if (!current.tracking) return `<div class="panel cricket-untracked">Score-only mode</div>`;
     const [striker, partner] = current.strike;
     const bowler = current.bowlers[Math.floor((current.balls - 96) / 6)];
     const batterFigure = (name) => `${current.batters[name].runs} (${current.batters[name].balls})`;
-    return `<dl class="panel cricket-players" aria-label="Current players">
+    return `<dl class="panel cricket-players" data-team="${batting}" aria-label="Current players">
       ${[['Striker', striker, batterFigure(striker)], ['Non-striker', partner, batterFigure(partner)],
         ['Bowler', bowler.name, `${bowler.wickets}–${bowler.runs} (${overs(bowler.balls)})`]].map(([role, name, figure]) => `<div>
           <dt>${role}</dt><dd>${esc(name)} <strong>${esc(figure)}</strong></dd>
@@ -99,21 +99,21 @@ const cricketPreview = (() => {
     </dl>`;
   }
 
-  function overStrip(esc) {
+  function overStrip(esc, batting) {
     const last = current.over.length === 0;
     const deliveries = last ? current.previous : current.over;
     const number = Math.floor(current.balls / 6) + (last ? 0 : 1);
     const marks = deliveries.map(({ mark }) => `<li${mark.startsWith('W') ? ' class="cricket-pip-wicket"' :
       mark === '4' || mark === '6' ? ' class="cricket-pip-boundary"' : ''}>${esc(mark)}</li>`).join('');
     const spaces = last ? '' : '<li class="cricket-pip-empty" aria-hidden="true"></li>'.repeat(6 - current.balls % 6);
-    return `<section class="panel cricket-over" aria-label="${last ? 'Last completed over' : 'Current over'}">
+    return `<section class="panel cricket-over" data-team="${batting}" aria-label="${last ? 'Last completed over' : 'Current over'}">
       <div><h2>Over ${number}</h2><small>${runLabel(deliveries.reduce((sum, delivery) => sum + delivery.runs, 0))}</small></div>
       <ol aria-label="Deliveries">${marks}${spaces}</ol>
     </section>`;
   }
 
-  function pad(key) {
-    return `<section class="cricket-pad" aria-labelledby="cricket-pad-label">
+  function pad(key, batting) {
+    return `<section class="cricket-pad" data-team="${batting}" aria-labelledby="cricket-pad-label">
       <div class="cricket-pad-head"><h2 id="cricket-pad-label">Score this ball</h2>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
       <div class="three cricket-runs" role="group" aria-label="Runs">${runValues.map((runs) => `<button type="button"
         class="key${runs >= 4 ? ' cricket-boundary' : ''}" data-action="cricket-run-${runs}"
