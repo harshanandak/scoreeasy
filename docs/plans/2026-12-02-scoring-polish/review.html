@@ -1295,7 +1295,7 @@ const cricketPreview = (() => {
     if (step === 'tracked-wicket' && current.tracking && !current.freeHit) {
       wicketDraft = { out: current.strike[0], completed: 0, crossed: false };
       return { title: 'How out?', body: `<p>${esc(current.strike[0])} on strike</p>
-        <div class="two">${Object.entries(dismissals).map(([type, label]) => key(label, `cricket-dismiss-${type}`)).join('')}</div>
+        <div class="three">${Object.entries(dismissals).map(([type, label]) => key(label, `cricket-dismiss-${type}`)).join('')}</div>
         ${key('Back to wicket', 'cricket-wicket')}` };
     }
     if (!wicketDraft) return null;
@@ -1497,7 +1497,7 @@ const kabaddiPreview = (() => {
     } else {
       controls = `<section class="panel kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
         <header class="kb-preview-raid-head">
-          <div><p class="label">Raid live</p><h2>${esc(sideName(state.raider))} raid</h2></div>
+          <div>${choice ? '' : '<p class="label">Raid live</p>'}<h2>${esc(sideName(state.raider))} raid</h2></div>
           <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
         ${choice || `<div class="kb-preview-controls">

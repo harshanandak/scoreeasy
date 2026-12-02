@@ -78,7 +78,7 @@ const kabaddiPreview = (() => {
     } else {
       controls = `<section class="panel kb-preview-pad" data-team="${state.raider}" aria-label="Raid controls">
         <header class="kb-preview-raid-head">
-          <div><p class="label">Raid live</p><h2>${esc(sideName(state.raider))} raid</h2></div>
+          <div>${choice ? '' : '<p class="label">Raid live</p>'}<h2>${esc(sideName(state.raider))} raid</h2></div>
           <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
         ${choice || `<div class="kb-preview-controls">

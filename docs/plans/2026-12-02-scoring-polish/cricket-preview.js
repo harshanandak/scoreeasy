@@ -163,7 +163,7 @@ const cricketPreview = (() => {
     if (step === 'tracked-wicket' && current.tracking && !current.freeHit) {
       wicketDraft = { out: current.strike[0], completed: 0, crossed: false };
       return { title: 'How out?', body: `<p>${esc(current.strike[0])} on strike</p>
-        <div class="two">${Object.entries(dismissals).map(([type, label]) => key(label, `cricket-dismiss-${type}`)).join('')}</div>
+        <div class="three">${Object.entries(dismissals).map(([type, label]) => key(label, `cricket-dismiss-${type}`)).join('')}</div>
         ${key('Back to wicket', 'cricket-wicket')}` };
     }
     if (!wicketDraft) return null;
