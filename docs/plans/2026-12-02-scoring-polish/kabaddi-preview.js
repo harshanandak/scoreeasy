@@ -7,6 +7,7 @@ const kabaddiPreview = (() => {
   const outcomes = { safe: 'Back safe', tackled: 'Tackled', out: 'Raider out' };
   const sideIndex = (side) => side === 'A' ? 0 : 1;
   const opposite = (side) => side === 'A' ? 'B' : 'A';
+  const availableDefenders = (state) => state.onMat[sideIndex(opposite(state.raider))];
   const emptyDraft = () => ({ mode: 'touch', count: 0, marks: [], bonus: false });
   let draft = emptyDraft();
   let pending = null;
@@ -66,7 +67,7 @@ const kabaddiPreview = (() => {
   }
 
   function board(state, ctx) {
-    const { scene, esc, key, sideName, utility, matchProgress } = ctx;
+    const { scene, esc, key, choice, sideName, utility, matchProgress } = ctx;
     let controls;
     if (scene !== 'mid') {
       controls = `<section class="panel kb-preview-status"><p>${esc(state.detail)}</p></section>`;
@@ -80,7 +81,7 @@ const kabaddiPreview = (() => {
           <div><p class="label">Raid live</p><h2>${esc(sideName(state.raider))} raid</h2></div>
           <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
-        <div class="kb-preview-controls">
+        ${choice || `<div class="kb-preview-controls">
           <div class="kb-preview-control-group">
             <h3 id="kb-quick-touch">Quick touch · back safe</h3>
             <div class="three" role="group" aria-labelledby="kb-quick-touch">
@@ -100,7 +101,7 @@ const kabaddiPreview = (() => {
           <button type="button" class="key kb-preview-roster-link" data-action="kabaddi-roster">
             <span><b>Mark defenders</b><small>Named touches, step-outs or bonus</small></span><span aria-hidden="true">›</span>
           </button>
-        </div>
+        </div>`}
       </section>`;
     }
     return `${scores(state, ctx)}${controls}${utility(matchProgress(state.phase, state.clock ? `${state.clock} left` : ''))}`;
@@ -137,19 +138,19 @@ const kabaddiPreview = (() => {
     };
   }
 
-  function confirmation(outcome, state, ctx, back) {
+  function confirmation(outcome, state, ctx, backLabel, backAction) {
     const { esc, key, rows, names } = ctx;
     pending = raidResult(outcome, state);
     const { allOut, revived, ignoredTouches, namedOut, points, score, label } = pending;
     const changes = names().map((name, index) => [name, points[index] ? `+${points[index]} → ${score[index]}` : String(score[index])]);
     return {
-      title: label,
+      title: allOut ? 'All out' : label,
       body: `<div class="kb-preview-sheet" data-team="${state.raider}">
-        <p>${esc(awardLine(pending, ctx))}${allOut ? ' · All out' : ''}</p>
+        <p>${esc(awardLine(pending, ctx))}</p>
         ${namedOut.length ? `<p>${esc(namedOut.join(', '))} ${allOut ? 'out, then restored' : 'dismissed'}.${revived ? ` ${esc(revived)} returns after the raid.` : ''}</p>` : ''}
         ${ignoredTouches ? `<p>${ignoredTouches} ${ignoredTouches === 1 ? 'touch does' : 'touches do'} not score on a failed raid.</p>` : ''}
         ${rows(changes)}
-        <div class="two">${key(back ? 'Edit marks' : 'Cancel', back || 'close')}${key('Confirm raid', 'kabaddi-confirm', { css: 'kb-preview-confirm' })}</div>
+        <div class="two">${key(backLabel, backAction)}${key('Confirm raid', 'kabaddi-confirm', { css: 'kb-preview-confirm' })}</div>
       </div>`,
     };
   }
@@ -161,24 +162,27 @@ const kabaddiPreview = (() => {
     }
     if (scene !== 'mid' || committed) return null;
 
+    const available = availableDefenders(state);
     if (action === 'kabaddi-counts') {
-      const available = state.onMat[sideIndex(opposite(state.raider))];
+      pending = null;
       return {
         title: 'Touch count',
-        body: `<div class="kb-preview-sheet"><p>How many defenders did the raider touch before returning safely?</p>
-          <div class="three">${Array.from({ length: available - 2 }, (_, i) => i + 3).map((count) =>
-            key(`+${count}`, `kabaddi-count-${count}`, { title: `${count} touches` })).join('')}</div>
+        body: `<div class="kb-preview-sheet" data-team="${state.raider}"><p>Touches · back safe</p>
+          <div class="two kb-preview-counts" role="group" aria-label="Touch count">
+            ${Array.from({ length: available - 3 }, (_, i) => i + 3).map((count) =>
+              key(`+${count}`, `kabaddi-count-${count}`, { css: 'kb-preview-touch', title: `${count} touches` })).join('')}
+          </div>
+          ${key(`${available} touches · all out`, `kabaddi-count-${available}`)}
         </div>`,
       };
     }
-
-    const count = action.match(/^kabaddi-(quick|count)-([1-7])$/);
-    const outcome = action.match(/^kabaddi-(roster-)?result-(safe|tackled|out)$/);
-    if (count || outcome) {
-      if (!outcome?.[1]) draft = emptyDraft();
-      if (count) draft.count = Number(count[2]);
-      return confirmation(outcome?.[2] || 'safe', state, ctx, outcome?.[1] ? 'kabaddi-edit-marks' : '');
+    if (action === `kabaddi-count-${available}`) {
+      draft = { ...emptyDraft(), count: available };
+      return confirmation('safe', state, ctx, 'Back to counts', 'kabaddi-counts');
     }
+
+    const outcome = action.match(/^kabaddi-roster-result-(safe|tackled|out)$/);
+    if (outcome) return confirmation(outcome[1], state, ctx, 'Edit marks', 'kabaddi-edit-marks');
 
     if (action === 'kabaddi-roster') {
       draft = emptyDraft();
@@ -196,12 +200,23 @@ const kabaddiPreview = (() => {
     } else if (action !== 'kabaddi-edit-marks') {
       return null;
     }
+    pending = null;
     return rosterSheet(state, ctx);
   }
 
-  function act(action) {
-    if (action !== 'kabaddi-confirm' || !pending || committed) return false;
-    committed = pending;
+  function act(action, state, { scene }) {
+    if (scene !== 'mid' || committed) return false;
+    if (action === 'kabaddi-confirm' && pending) {
+      committed = pending;
+    } else {
+      const count = /^kabaddi-(?:quick-([12])|count-([3-7]))$/.exec(action);
+      const outcome = /^kabaddi-result-(safe|tackled|out)$/.exec(action);
+      if (!count && !outcome) return false;
+      const touches = count ? Number(count[1] || count[2]) : 0;
+      if (touches >= availableDefenders(state)) return false;
+      draft = { ...emptyDraft(), count: touches };
+      committed = raidResult(outcome?.[1] ?? 'safe', state);
+    }
     pending = null;
     return true;
   }

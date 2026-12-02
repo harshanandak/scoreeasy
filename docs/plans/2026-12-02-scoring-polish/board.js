@@ -21,7 +21,8 @@
   };
 
   const query = new URLSearchParams(location.search);
-  let pointLayout = query.get('layout') === 'row' ? 'row' : 'stack';
+  const requestedLayout = query.get('layout');
+  let pointLayout = ['row', 'stack'].includes(requestedLayout) ? requestedLayout : 'picker';
   const screen = document.querySelector('#prototype');
   const header = document.querySelector('#board-head');
   const board = document.querySelector('#board');
@@ -38,6 +39,7 @@
   let match;
   let ended = false;
   let sheetOpener;
+  let inlineChoice;
   let scores;
   let scoreHistory;
   const rosterExamples = { A: ['A. Kumar', 'N. Rao', 'V. Mehta'], B: ['R. Singh', 'S. Patel', 'M. Das'] };
@@ -56,7 +58,7 @@
     return scores ? { ...state, score: scores } : state;
   };
   const activePreview = () => sport === 'cricket' ? cricketPreview : sport === 'kabaddi' ? kabaddiPreview : null;
-  const previewContext = () => ({ scene, esc, key, rows, sideName, names, utility, matchProgress, fixtureTeams });
+  const previewContext = () => ({ scene, esc, key, rows, sideName, names, utility, matchProgress, choice: choiceMarkup() });
   const names = () => {
     if (!longNames) return isSet() ? RULES[sport].names : BOARD_FIXTURES[sport].names;
     return ['bd', 'tt', 'tennis'].includes(sport)
@@ -74,6 +76,7 @@
     const normalized = next === 'between' ? 'pause' : next;
     scene = availableScenes().includes(normalized) ? normalized : 'mid';
     ended = false;
+    inlineChoice = null;
     activePreview()?.reset();
     scoreHistory = [];
     scores = scoreOnlySport() && scene === 'mid' ? [...BOARD_FIXTURES[sport].states.mid.score].map(Number) : null;
@@ -92,15 +95,16 @@
       ${title ? ` title="${esc(title)}"` : ''}>${graphic ? icon(graphic) : ''}<span>${esc(label)}</span></button>`;
   }
 
-  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, serving = false }) {
+  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, expanded, serving = false }) {
     const name = sideName(team);
     const tag = action || drawing ? 'button' : 'section';
     const statusId = `team-${team}-status`;
-    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${actionText} for ${name}`;
+    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${actionText} for ${name}, score ${score}`;
     return `<${tag} class="team" data-team="${team}"${tag === 'button' ? ` type="button" aria-label="${esc(label)}"` : ''}
       ${action ? ` data-action="${action}"` : ''}${drawing ? ' disabled' : ''}
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
-      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
+      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}
+      ${expanded === undefined ? '' : ` aria-expanded="${expanded}"`}>
       ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
       <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
@@ -133,6 +137,35 @@
     return `<section class="set-progress" aria-label="Match progress">
       <div class="progress-title">${sportIcon()}<h2>${esc(title)}</h2></div>${detail}
     </section>`;
+  }
+
+  function choiceMarkup() {
+    if (!inlineChoice) return '';
+    const { title, body, team } = inlineChoice;
+    return `<section class="panel inline-choice" aria-labelledby="inline-choice-title"${team ? ` data-team="${team}"` : ''}>
+      <div class="inline-choice-head"><h2 id="inline-choice-title" class="panel-title" tabindex="-1">${esc(title)}</h2>
+        <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel ${esc(title)}">Cancel</button></div>
+      <div class="inline-choice-body">${body}</div>
+    </section>`;
+  }
+
+  function openChoice(content, opener) {
+    const wasOpen = opener.closest('.inline-choice');
+    inlineChoice = { ...content, opener: wasOpen ? inlineChoice.opener : opener.dataset.action };
+    render({ keepFocus: false });
+    const panel = board.querySelector('.inline-choice');
+    const replacement = wasOpen && panel.querySelector(`[data-action="${opener.dataset.action}"]:enabled`);
+    (replacement || panel.querySelector('h2')).focus();
+  }
+
+  function closeChoice() {
+    const trigger = inlineChoice?.opener;
+    inlineChoice = null;
+    render({ keepFocus: !trigger });
+    if (trigger) {
+      const target = board.querySelector(`[data-action="${trigger}"]:enabled`) || board.querySelector('[data-action="undo"]:enabled');
+      target?.focus({ preventScroll: true });
+    }
   }
 
   function transition(title, detail, controls) {
@@ -200,6 +233,7 @@
     const pointTennis = sport === 'tennis' && scene === 'mid';
     const goal = goalSports.includes(sport) && scene === 'mid';
     const basketball = sport === 'basketball' && scene === 'mid';
+    const choose = basketball && pointLayout === 'picker';
     return ['A', 'B'].map((team, index) => {
       const meta = sport === 'tennis'
         ? scene === 'over' ? 'Sets won' : `${state.games[index]} games · ${state.sets[index]} ${state.sets[index] === 1 ? 'set' : 'sets'}`
@@ -208,8 +242,10 @@
         team, score: state.score[index], meta, cue: state.server === team ? 'Serving' : '',
         status: state.winner === team ? 'Winner' : '',
         serving: state.server === team,
-        points: pointTennis || basketball, goal, drawing: pointTennis,
-        action: goal ? `score-${team}-1` : '',
+        points: pointTennis || (basketball && !choose), goal, drawing: pointTennis,
+        action: goal ? `score-${team}-1` : choose ? `choose-team-${team}` : '',
+        actionText: choose ? 'Add points' : '',
+        expanded: choose ? inlineChoice?.team === team : undefined,
       });
     }).join('');
   }
@@ -224,6 +260,7 @@
     if (preview) return preview.board(state, previewContext());
     return `<div class="team-pair" role="group" aria-label="Match score">${fixtureTeams(state)}</div>
       ${scene === 'pause' ? `<p class="detail-line">${esc(state.detail)}</p>` : ''}
+      ${choiceMarkup()}
       ${utility(matchProgress(state.phase, state.clock ? `${state.clock} left` : ''))}`;
   }
 
@@ -242,7 +279,7 @@
     reviewBody.innerHTML = `<div class="three">${availableScenes().map((value) =>
       key(sceneNames[value], `scene-${value}`, { pressed: scene === value }),
     ).join('')}</div>
-    ${sport === 'basketball' ? `<div class="two">${key('Full-panel zones', 'layout-stack', { pressed: pointLayout === 'stack' })}${key('Horizontal keys', 'layout-row', { pressed: pointLayout === 'row' })}</div>` : ''}
+    ${sport === 'basketball' ? `<div class="three" role="group" aria-label="Basketball scoring layout">${key('Team then points', 'layout-picker', { pressed: pointLayout === 'picker' })}${key('Full-panel zones', 'layout-stack', { pressed: pointLayout === 'stack' })}${key('Horizontal keys', 'layout-row', { pressed: pointLayout === 'row' })}</div>` : ''}
     <p>${isPlayable() ? 'Choose a state to reset the scoring preview.' : 'Choose a match snapshot.'}</p>`;
   }
 
@@ -356,7 +393,7 @@
   function changeMatch(action) {
     if (action === 'undo' && activePreview()?.canUndo?.()) {
       activePreview().undo();
-      render();
+      closeChoice();
       announce();
       return;
     }
@@ -370,7 +407,7 @@
         scores[team === 'A' ? 0 : 1] += points;
         scoreHistory.push({ team, points });
       }
-      render();
+      closeChoice();
       announce();
       return;
     }
@@ -399,13 +436,12 @@
   function handlePreviewAction(action, opener) {
     const preview = activePreview();
     if (!preview || !action.startsWith(`${sport}-`)) return false;
-    if (preview.act(action)) {
-      if (sheet.open) sheet.close();
-      render();
+    if (preview.act(action, fixture(), previewContext())) {
+      closeChoice();
       announce();
     } else {
       const content = preview.sheet(action, fixture(), previewContext());
-      if (content) renderSheet(content.title, content.body, opener);
+      if (content) openChoice(content, opener);
     }
     return true;
   }
@@ -431,9 +467,21 @@
     if (!opener) return;
     const action = opener.dataset.action;
     if (handlePreviewAction(action, opener)) return;
-    if (action.startsWith('sport-')) {
+    if (inlineChoice && (action === 'close-choice' || action === 'close')) {
+      closeChoice();
+    } else if (action.startsWith('choose-team-')) {
+      const team = action.at(-1);
+      openChoice({
+        team,
+        title: sideName(team),
+        body: `<div class="three point-choice" role="group" aria-label="Points for ${esc(sideName(team))}">
+          ${[1, 2, 3].map((value) => key(value, `score-${team}-${value}`, { title: `Add ${value} for ${sideName(team)}` })).join('')}
+        </div>`,
+      }, opener);
+    } else if (action.startsWith('sport-')) {
       selectSport(action.slice(6));
     } else if (action.startsWith('layout-')) {
+      inlineChoice = null;
       pointLayout = action.slice(7);
       render();
     } else if (action.startsWith('scene-')) {
@@ -445,10 +493,14 @@
       changeMatch(action);
     }
   });
+  screen.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !inlineChoice || sheet.open) return;
+    event.preventDefault();
+    closeChoice();
+  });
   sheet.addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
-    if (handlePreviewAction(action, sheetOpener)) return;
     if (action === 'scorecard' || action === 'credit-score') {
       showSheet(action, sheetOpener);
       return;

@@ -68,7 +68,7 @@ const cricketPreview = (() => {
   }
 
   function board(state, ctx) {
-    const { scene, esc, key, utility, matchProgress } = ctx;
+    const { scene, esc, key, choice, utility, matchProgress } = ctx;
     const { batting, other, names, scores, inningsOvers, detail, completed } = summary(state, ctx);
     live = scene === 'mid' && !completed;
     const [runs, wickets] = scores[batting].split('/');
@@ -82,7 +82,7 @@ const cricketPreview = (() => {
         <span><i class="dot" aria-hidden="true"></i>${esc(names[other])}</span>
         <span><strong>${esc(scores[other])}</strong>${inningsOvers[other] === '—' ? '' : ` <small>${esc(inningsOvers[other])} ov</small>`}</span>
       </section>
-      ${live ? `${players(esc, state.batting)}${overStrip(esc, state.batting)}${pad(key, state.batting)}` : ''}
+      ${live ? `${players(esc, state.batting)}${overStrip(esc, state.batting)}${choice || pad(key, state.batting)}` : ''}
       ${utility(matchProgress(completed ? 'Match complete' : state.phase, 'T20'))}`;
   }
 
@@ -134,9 +134,12 @@ const cricketPreview = (() => {
     if (!live) return null;
 
     if (step === 'extras') {
-      return { title: 'Extras', body: `<div class="two">${Object.entries(extras).map(([type, label]) =>
-        key(type === 'wide' || type === 'noball' ? `${label} (+1)` : label, `cricket-extra-${type}`),
-      ).join('')}</div>` };
+      return { title: 'Extras', body: `<div class="two cricket-extras" data-team="${state.batting}">
+        ${key('+1 Wide', 'cricket-commit-extra-wide-0', { css: 'cricket-extra-quick' })}
+        ${key('+1 No-ball', 'cricket-commit-extra-noball-0', { css: 'cricket-extra-quick' })}
+        ${key('Wide + more runs', 'cricket-extra-wide')}${key('No-ball + bat runs', 'cricket-extra-noball')}
+        ${key('Byes', 'cricket-extra-bye')}${key('Leg-byes', 'cricket-extra-legbye')}
+      </div>` };
     }
     const extraType = step.replace(/^extra-/, '');
     if (Object.hasOwn(extras, extraType)) {
@@ -144,20 +147,24 @@ const cricketPreview = (() => {
       const label = extraType === 'noball' ? 'Runs off the bat' : penalty ? 'Additional wide runs' : 'Runs completed';
       return { title: extras[extraType], body: `<p>${penalty ? '+1 penalty run · No legal ball' : 'Counts as a legal ball'}</p>
         <section class="cricket-sheet-group" aria-label="${label}"><h3>${label}</h3><div class="three">
-          ${(penalty ? runValues : runValues.slice(1)).map((runs) => key(runs || 'None', `cricket-commit-extra-${extraType}-${runs}`)).join('')}
+          ${runValues.slice(1).map((runs) => key(runs, `cricket-commit-extra-${extraType}-${runs}`)).join('')}
         </div></section>${key('Back to extras', 'cricket-extras')}` };
     }
 
     if (step === 'wicket') {
       wicketDraft = { out: current.strike[0], completed: 0, crossed: false };
       if (current.freeHit) return chooseDismissal('runout', ctx);
-      if (!current.tracking) return {
-        title: 'Wicket', body: `<p>Record one wicket and one legal ball.</p>${key('Record wicket', 'cricket-commit-score-wicket', { css: 'danger' })}`,
-      };
-      return { title: 'Wicket', body: `<div class="cricket-sheet-group"><h3>How out?</h3>
-        <p>${esc(current.strike[0])} on strike</p>
+      return { title: 'Wicket', body: `<div class="cricket-sheet-group">
+        ${key('Record wicket · score only', 'cricket-commit-score-wicket', { css: 'danger' })}
+        ${current.tracking ? `<p>Score-only mode stops updating player figures for this innings.</p>
+          ${key('Track dismissal', 'cricket-tracked-wicket')}` : '<p>Records one wicket and one legal ball.</p>'}
+      </div>` };
+    }
+    if (step === 'tracked-wicket' && current.tracking && !current.freeHit) {
+      wicketDraft = { out: current.strike[0], completed: 0, crossed: false };
+      return { title: 'How out?', body: `<p>${esc(current.strike[0])} on strike</p>
         <div class="two">${Object.entries(dismissals).map(([type, label]) => key(label, `cricket-dismiss-${type}`)).join('')}</div>
-        </div>${key('Record wicket without player details', 'cricket-commit-score-wicket')}` };
+        ${key('Back to wicket', 'cricket-wicket')}` };
     }
     if (!wicketDraft) return null;
     if (step.startsWith('dismiss-')) return chooseDismissal(step.slice('dismiss-'.length), ctx);
@@ -177,7 +184,7 @@ const cricketPreview = (() => {
     wicketDraft.type = type;
     if (type === 'runout') return runOutSheet(ctx);
     if (type === 'caught') return { title: 'Caught', body: `<p>Did the batters cross?</p><div class="two">
-      ${ctx.key('Yes', 'cricket-crossed')}${ctx.key('No', 'cricket-uncrossed')}</div>${ctx.key('Back to wicket', 'cricket-wicket')}` };
+      ${ctx.key('Yes', 'cricket-crossed')}${ctx.key('No', 'cricket-uncrossed')}</div>${ctx.key('Back to dismissal types', 'cricket-tracked-wicket')}` };
     return replacement(ctx);
   }
 
@@ -188,8 +195,9 @@ const cricketPreview = (() => {
       </div></section>` : ''}
       <section class="cricket-sheet-group"><h3>Runs completed</h3><div class="four">
         ${[0, 1, 2, 3].map((runs) => key(runs, `cricket-completed-${runs}`, { pressed: wicketDraft.completed === runs })).join('')}
-      </div></section>${current.tracking ? key('Continue', 'cricket-replace') : key('Record run out', 'cricket-commit-wicket', { css: 'danger' })}
-      ${current.freeHit ? '' : key('Back to wicket', 'cricket-wicket')}` };
+      </div></section>${current.tracking ? `<div class="${current.freeHit ? 'cricket-sheet-group' : 'two'}">
+        ${current.freeHit ? '' : key('Dismissal types', 'cricket-tracked-wicket')}${key('Continue', 'cricket-replace')}
+      </div>` : key('Record run out', 'cricket-commit-wicket', { css: 'danger' })}` };
   }
 
   function replacement({ esc, key }) {

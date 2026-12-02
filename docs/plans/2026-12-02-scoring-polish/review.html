@@ -153,7 +153,18 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
 .team-action.ghost { min-height: 10px; background: transparent; border: 0; }
 button.team:enabled:active { filter: brightness(.86); }
 .team[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.team[aria-expanded="true"] { box-shadow: inset 0 0 0 3px currentColor; }
 .team:disabled { opacity: 1; }
+
+.inline-choice { display: grid; flex: none; gap: 8px; padding: 10px 12px 12px; }
+.inline-choice[data-team] { background: var(--team-tint); }
+.inline-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.inline-choice-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.inline-choice-body { display: grid; gap: 8px; }
+.inline-choice-body p { color: var(--soft); font-size: .85rem; line-height: 1.35; }
+.inline-choice-body h3 { font: 800 .94rem/1.2 var(--display); }
+.inline-choice-body .lines { border: 1px solid var(--line); border-radius: var(--radius); }
+.point-choice .key { min-height: 56px; font: 800 1.9rem/1 var(--num); color: var(--team-lo); }
 
 .transition { display: grid; gap: 8px; padding: 13px; }
 .transition p { font-size: .85rem; color: var(--soft); line-height: 1.35; }
@@ -249,6 +260,28 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 .board.cricket .cricket-hero .hero-score {
   font-size: clamp(4.8rem, 21vw, 6.2rem);
   font-variant-numeric: tabular-nums;
+}
+
+.board.cricket:has(> .inline-choice) {
+  gap: 7px;
+}
+
+.board.cricket:has(> .inline-choice) .cricket-hero {
+  gap: 5px;
+  padding-block: 9px;
+}
+
+.board.cricket:has(> .inline-choice) .cricket-hero .hero-score {
+  font-size: clamp(3.25rem, 14vw, 4rem);
+}
+
+.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over) {
+  min-height: 40px;
+  padding-block: 5px;
+}
+
+.board.cricket:has(> .inline-choice) .cricket-players > div {
+  padding-block: 6px;
 }
 
 .cricket-hero .hero-score span {
@@ -468,6 +501,16 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   gap: 8px;
 }
 
+.cricket-extras {
+  gap: 8px;
+}
+
+.cricket-extras .cricket-extra-quick {
+  background: var(--team-tint);
+  color: var(--team-lo);
+  font-size: .94rem;
+}
+
 </style>
   <style>
 .kabaddi .kb-preview-scores {
@@ -506,6 +549,22 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   letter-spacing: -.025em;
 }
 
+.kabaddi:has(.inline-choice) .kb-preview-scores {
+  min-height: 138px;
+}
+
+.kabaddi:has(.inline-choice) .kb-preview-team {
+  padding-block: 9px;
+}
+
+.kabaddi:has(.inline-choice) .kb-preview-team h2 {
+  font-size: clamp(.84rem, 3.8vw, 1rem);
+}
+
+.kabaddi:has(.inline-choice) .kb-preview-team strong {
+  font-size: clamp(3.4rem, 17vw, 4.7rem);
+}
+
 .kabaddi .kb-preview-team p, .kabaddi .kb-preview-cue {
   font-size: .78rem;
   font-weight: 800;
@@ -536,6 +595,20 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   flex: 1 0 auto;
   grid-template-rows: auto 1fr;
   gap: 0;
+}
+
+.kabaddi .kb-preview-pad:has(> .inline-choice) {
+  flex: none;
+}
+
+.kabaddi .kb-preview-pad > .inline-choice {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.kabaddi .kb-preview-pad:has(> .inline-choice) .kb-preview-raid-head {
+  padding-block: 10px;
 }
 
 .kabaddi .kb-preview-raid-head {
@@ -598,14 +671,17 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
   min-height: 62px;
 }
 
-.kabaddi .kb-preview-control-group .kb-preview-touch {
-  min-height: 72px;
+.kabaddi .kb-preview-touch {
   background: var(--team-tint);
   border-color: color-mix(in srgb, var(--team-line) 35%, var(--line));
   color: var(--team-lo);
   font: 800 1.8rem/1 var(--num);
   letter-spacing: -.02em;
 }
+
+.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: 72px; }
+
+.kabaddi .kb-preview-counts .kb-preview-touch { min-height: 52px; }
 
 .kabaddi .kb-preview-roster-link {
   justify-content: space-between;
@@ -651,6 +727,8 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 
 .kb-preview-sheet { gap: 10px; }
 
+.inline-choice .kb-preview-sheet { gap: 8px; }
+
 .kb-preview-sheet .key[aria-pressed="true"] {
   background: var(--team-tint);
   color: var(--team-lo);
@@ -663,6 +741,8 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 }
 
 .kb-preview-roster .key { min-height: 52px; }
+
+.inline-choice .kb-preview-roster .key { min-height: 48px; }
 
 .kb-preview-roster .kb-preview-player {
   display: grid;
@@ -1120,7 +1200,7 @@ const cricketPreview = (() => {
   }
 
   function board(state, ctx) {
-    const { scene, esc, key, utility, matchProgress } = ctx;
+    const { scene, esc, key, choice, utility, matchProgress } = ctx;
     const { batting, other, names, scores, inningsOvers, detail, completed } = summary(state, ctx);
     live = scene === 'mid' && !completed;
     const [runs, wickets] = scores[batting].split('/');
@@ -1134,7 +1214,7 @@ const cricketPreview = (() => {
         <span><i class="dot" aria-hidden="true"></i>${esc(names[other])}</span>
         <span><strong>${esc(scores[other])}</strong>${inningsOvers[other] === '—' ? '' : ` <small>${esc(inningsOvers[other])} ov</small>`}</span>
       </section>
-      ${live ? `${players(esc, state.batting)}${overStrip(esc, state.batting)}${pad(key, state.batting)}` : ''}
+      ${live ? `${players(esc, state.batting)}${overStrip(esc, state.batting)}${choice || pad(key, state.batting)}` : ''}
       ${utility(matchProgress(completed ? 'Match complete' : state.phase, 'T20'))}`;
   }
 
@@ -1186,9 +1266,12 @@ const cricketPreview = (() => {
     if (!live) return null;
 
     if (step === 'extras') {
-      return { title: 'Extras', body: `<div class="two">${Object.entries(extras).map(([type, label]) =>
-        key(type === 'wide' || type === 'noball' ? `${label} (+1)` : label, `cricket-extra-${type}`),
-      ).join('')}</div>` };
+      return { title: 'Extras', body: `<div class="two cricket-extras" data-team="${state.batting}">
+        ${key('+1 Wide', 'cricket-commit-extra-wide-0', { css: 'cricket-extra-quick' })}
+        ${key('+1 No-ball', 'cricket-commit-extra-noball-0', { css: 'cricket-extra-quick' })}
+        ${key('Wide + more runs', 'cricket-extra-wide')}${key('No-ball + bat runs', 'cricket-extra-noball')}
+        ${key('Byes', 'cricket-extra-bye')}${key('Leg-byes', 'cricket-extra-legbye')}
+      </div>` };
     }
     const extraType = step.replace(/^extra-/, '');
     if (Object.hasOwn(extras, extraType)) {
@@ -1196,20 +1279,24 @@ const cricketPreview = (() => {
       const label = extraType === 'noball' ? 'Runs off the bat' : penalty ? 'Additional wide runs' : 'Runs completed';
       return { title: extras[extraType], body: `<p>${penalty ? '+1 penalty run · No legal ball' : 'Counts as a legal ball'}</p>
         <section class="cricket-sheet-group" aria-label="${label}"><h3>${label}</h3><div class="three">
-          ${(penalty ? runValues : runValues.slice(1)).map((runs) => key(runs || 'None', `cricket-commit-extra-${extraType}-${runs}`)).join('')}
+          ${runValues.slice(1).map((runs) => key(runs, `cricket-commit-extra-${extraType}-${runs}`)).join('')}
         </div></section>${key('Back to extras', 'cricket-extras')}` };
     }
 
     if (step === 'wicket') {
       wicketDraft = { out: current.strike[0], completed: 0, crossed: false };
       if (current.freeHit) return chooseDismissal('runout', ctx);
-      if (!current.tracking) return {
-        title: 'Wicket', body: `<p>Record one wicket and one legal ball.</p>${key('Record wicket', 'cricket-commit-score-wicket', { css: 'danger' })}`,
-      };
-      return { title: 'Wicket', body: `<div class="cricket-sheet-group"><h3>How out?</h3>
-        <p>${esc(current.strike[0])} on strike</p>
+      return { title: 'Wicket', body: `<div class="cricket-sheet-group">
+        ${key('Record wicket · score only', 'cricket-commit-score-wicket', { css: 'danger' })}
+        ${current.tracking ? `<p>Score-only mode stops updating player figures for this innings.</p>
+          ${key('Track dismissal', 'cricket-tracked-wicket')}` : '<p>Records one wicket and one legal ball.</p>'}
+      </div>` };
+    }
+    if (step === 'tracked-wicket' && current.tracking && !current.freeHit) {
+      wicketDraft = { out: current.strike[0], completed: 0, crossed: false };
+      return { title: 'How out?', body: `<p>${esc(current.strike[0])} on strike</p>
         <div class="two">${Object.entries(dismissals).map(([type, label]) => key(label, `cricket-dismiss-${type}`)).join('')}</div>
-        </div>${key('Record wicket without player details', 'cricket-commit-score-wicket')}` };
+        ${key('Back to wicket', 'cricket-wicket')}` };
     }
     if (!wicketDraft) return null;
     if (step.startsWith('dismiss-')) return chooseDismissal(step.slice('dismiss-'.length), ctx);
@@ -1229,7 +1316,7 @@ const cricketPreview = (() => {
     wicketDraft.type = type;
     if (type === 'runout') return runOutSheet(ctx);
     if (type === 'caught') return { title: 'Caught', body: `<p>Did the batters cross?</p><div class="two">
-      ${ctx.key('Yes', 'cricket-crossed')}${ctx.key('No', 'cricket-uncrossed')}</div>${ctx.key('Back to wicket', 'cricket-wicket')}` };
+      ${ctx.key('Yes', 'cricket-crossed')}${ctx.key('No', 'cricket-uncrossed')}</div>${ctx.key('Back to dismissal types', 'cricket-tracked-wicket')}` };
     return replacement(ctx);
   }
 
@@ -1240,8 +1327,9 @@ const cricketPreview = (() => {
       </div></section>` : ''}
       <section class="cricket-sheet-group"><h3>Runs completed</h3><div class="four">
         ${[0, 1, 2, 3].map((runs) => key(runs, `cricket-completed-${runs}`, { pressed: wicketDraft.completed === runs })).join('')}
-      </div></section>${current.tracking ? key('Continue', 'cricket-replace') : key('Record run out', 'cricket-commit-wicket', { css: 'danger' })}
-      ${current.freeHit ? '' : key('Back to wicket', 'cricket-wicket')}` };
+      </div></section>${current.tracking ? `<div class="${current.freeHit ? 'cricket-sheet-group' : 'two'}">
+        ${current.freeHit ? '' : key('Dismissal types', 'cricket-tracked-wicket')}${key('Continue', 'cricket-replace')}
+      </div>` : key('Record run out', 'cricket-commit-wicket', { css: 'danger' })}` };
   }
 
   function replacement({ esc, key }) {
@@ -1338,6 +1426,7 @@ const kabaddiPreview = (() => {
   const outcomes = { safe: 'Back safe', tackled: 'Tackled', out: 'Raider out' };
   const sideIndex = (side) => side === 'A' ? 0 : 1;
   const opposite = (side) => side === 'A' ? 'B' : 'A';
+  const availableDefenders = (state) => state.onMat[sideIndex(opposite(state.raider))];
   const emptyDraft = () => ({ mode: 'touch', count: 0, marks: [], bonus: false });
   let draft = emptyDraft();
   let pending = null;
@@ -1397,7 +1486,7 @@ const kabaddiPreview = (() => {
   }
 
   function board(state, ctx) {
-    const { scene, esc, key, sideName, utility, matchProgress } = ctx;
+    const { scene, esc, key, choice, sideName, utility, matchProgress } = ctx;
     let controls;
     if (scene !== 'mid') {
       controls = `<section class="panel kb-preview-status"><p>${esc(state.detail)}</p></section>`;
@@ -1411,7 +1500,7 @@ const kabaddiPreview = (() => {
           <div><p class="label">Raid live</p><h2>${esc(sideName(state.raider))} raid</h2></div>
           <span class="kb-preview-raid-clock" role="timer" aria-label="${esc(state.raid)} seconds left in the raid">${esc(state.raid)}<small>s</small></span>
         </header>
-        <div class="kb-preview-controls">
+        ${choice || `<div class="kb-preview-controls">
           <div class="kb-preview-control-group">
             <h3 id="kb-quick-touch">Quick touch · back safe</h3>
             <div class="three" role="group" aria-labelledby="kb-quick-touch">
@@ -1431,7 +1520,7 @@ const kabaddiPreview = (() => {
           <button type="button" class="key kb-preview-roster-link" data-action="kabaddi-roster">
             <span><b>Mark defenders</b><small>Named touches, step-outs or bonus</small></span><span aria-hidden="true">›</span>
           </button>
-        </div>
+        </div>`}
       </section>`;
     }
     return `${scores(state, ctx)}${controls}${utility(matchProgress(state.phase, state.clock ? `${state.clock} left` : ''))}`;
@@ -1468,19 +1557,19 @@ const kabaddiPreview = (() => {
     };
   }
 
-  function confirmation(outcome, state, ctx, back) {
+  function confirmation(outcome, state, ctx, backLabel, backAction) {
     const { esc, key, rows, names } = ctx;
     pending = raidResult(outcome, state);
     const { allOut, revived, ignoredTouches, namedOut, points, score, label } = pending;
     const changes = names().map((name, index) => [name, points[index] ? `+${points[index]} → ${score[index]}` : String(score[index])]);
     return {
-      title: label,
+      title: allOut ? 'All out' : label,
       body: `<div class="kb-preview-sheet" data-team="${state.raider}">
-        <p>${esc(awardLine(pending, ctx))}${allOut ? ' · All out' : ''}</p>
+        <p>${esc(awardLine(pending, ctx))}</p>
         ${namedOut.length ? `<p>${esc(namedOut.join(', '))} ${allOut ? 'out, then restored' : 'dismissed'}.${revived ? ` ${esc(revived)} returns after the raid.` : ''}</p>` : ''}
         ${ignoredTouches ? `<p>${ignoredTouches} ${ignoredTouches === 1 ? 'touch does' : 'touches do'} not score on a failed raid.</p>` : ''}
         ${rows(changes)}
-        <div class="two">${key(back ? 'Edit marks' : 'Cancel', back || 'close')}${key('Confirm raid', 'kabaddi-confirm', { css: 'kb-preview-confirm' })}</div>
+        <div class="two">${key(backLabel, backAction)}${key('Confirm raid', 'kabaddi-confirm', { css: 'kb-preview-confirm' })}</div>
       </div>`,
     };
   }
@@ -1492,24 +1581,27 @@ const kabaddiPreview = (() => {
     }
     if (scene !== 'mid' || committed) return null;
 
+    const available = availableDefenders(state);
     if (action === 'kabaddi-counts') {
-      const available = state.onMat[sideIndex(opposite(state.raider))];
+      pending = null;
       return {
         title: 'Touch count',
-        body: `<div class="kb-preview-sheet"><p>How many defenders did the raider touch before returning safely?</p>
-          <div class="three">${Array.from({ length: available - 2 }, (_, i) => i + 3).map((count) =>
-            key(`+${count}`, `kabaddi-count-${count}`, { title: `${count} touches` })).join('')}</div>
+        body: `<div class="kb-preview-sheet" data-team="${state.raider}"><p>Touches · back safe</p>
+          <div class="two kb-preview-counts" role="group" aria-label="Touch count">
+            ${Array.from({ length: available - 3 }, (_, i) => i + 3).map((count) =>
+              key(`+${count}`, `kabaddi-count-${count}`, { css: 'kb-preview-touch', title: `${count} touches` })).join('')}
+          </div>
+          ${key(`${available} touches · all out`, `kabaddi-count-${available}`)}
         </div>`,
       };
     }
-
-    const count = action.match(/^kabaddi-(quick|count)-([1-7])$/);
-    const outcome = action.match(/^kabaddi-(roster-)?result-(safe|tackled|out)$/);
-    if (count || outcome) {
-      if (!outcome?.[1]) draft = emptyDraft();
-      if (count) draft.count = Number(count[2]);
-      return confirmation(outcome?.[2] || 'safe', state, ctx, outcome?.[1] ? 'kabaddi-edit-marks' : '');
+    if (action === `kabaddi-count-${available}`) {
+      draft = { ...emptyDraft(), count: available };
+      return confirmation('safe', state, ctx, 'Back to counts', 'kabaddi-counts');
     }
+
+    const outcome = action.match(/^kabaddi-roster-result-(safe|tackled|out)$/);
+    if (outcome) return confirmation(outcome[1], state, ctx, 'Edit marks', 'kabaddi-edit-marks');
 
     if (action === 'kabaddi-roster') {
       draft = emptyDraft();
@@ -1527,12 +1619,23 @@ const kabaddiPreview = (() => {
     } else if (action !== 'kabaddi-edit-marks') {
       return null;
     }
+    pending = null;
     return rosterSheet(state, ctx);
   }
 
-  function act(action) {
-    if (action !== 'kabaddi-confirm' || !pending || committed) return false;
-    committed = pending;
+  function act(action, state, { scene }) {
+    if (scene !== 'mid' || committed) return false;
+    if (action === 'kabaddi-confirm' && pending) {
+      committed = pending;
+    } else {
+      const count = /^kabaddi-(?:quick-([12])|count-([3-7]))$/.exec(action);
+      const outcome = /^kabaddi-result-(safe|tackled|out)$/.exec(action);
+      if (!count && !outcome) return false;
+      const touches = count ? Number(count[1] || count[2]) : 0;
+      if (touches >= availableDefenders(state)) return false;
+      draft = { ...emptyDraft(), count: touches };
+      committed = raidResult(outcome?.[1] ?? 'safe', state);
+    }
     pending = null;
     return true;
   }
@@ -1564,7 +1667,8 @@ const kabaddiPreview = (() => {
   };
 
   const query = new URLSearchParams(location.search);
-  let pointLayout = query.get('layout') === 'row' ? 'row' : 'stack';
+  const requestedLayout = query.get('layout');
+  let pointLayout = ['row', 'stack'].includes(requestedLayout) ? requestedLayout : 'picker';
   const screen = document.querySelector('#prototype');
   const header = document.querySelector('#board-head');
   const board = document.querySelector('#board');
@@ -1581,6 +1685,7 @@ const kabaddiPreview = (() => {
   let match;
   let ended = false;
   let sheetOpener;
+  let inlineChoice;
   let scores;
   let scoreHistory;
   const rosterExamples = { A: ['A. Kumar', 'N. Rao', 'V. Mehta'], B: ['R. Singh', 'S. Patel', 'M. Das'] };
@@ -1599,7 +1704,7 @@ const kabaddiPreview = (() => {
     return scores ? { ...state, score: scores } : state;
   };
   const activePreview = () => sport === 'cricket' ? cricketPreview : sport === 'kabaddi' ? kabaddiPreview : null;
-  const previewContext = () => ({ scene, esc, key, rows, sideName, names, utility, matchProgress, fixtureTeams });
+  const previewContext = () => ({ scene, esc, key, rows, sideName, names, utility, matchProgress, choice: choiceMarkup() });
   const names = () => {
     if (!longNames) return isSet() ? RULES[sport].names : BOARD_FIXTURES[sport].names;
     return ['bd', 'tt', 'tennis'].includes(sport)
@@ -1617,6 +1722,7 @@ const kabaddiPreview = (() => {
     const normalized = next === 'between' ? 'pause' : next;
     scene = availableScenes().includes(normalized) ? normalized : 'mid';
     ended = false;
+    inlineChoice = null;
     activePreview()?.reset();
     scoreHistory = [];
     scores = scoreOnlySport() && scene === 'mid' ? [...BOARD_FIXTURES[sport].states.mid.score].map(Number) : null;
@@ -1635,15 +1741,16 @@ const kabaddiPreview = (() => {
       ${title ? ` title="${esc(title)}"` : ''}>${graphic ? icon(graphic) : ''}<span>${esc(label)}</span></button>`;
   }
 
-  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, serving = false }) {
+  function teamCard({ team, score, cue = '', status = '', meta = '', action = '', actionText = '', hint = '', points = false, goal = false, drawing = false, pressed, expanded, serving = false }) {
     const name = sideName(team);
     const tag = action || drawing ? 'button' : 'section';
     const statusId = `team-${team}-status`;
-    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${actionText} for ${name}`;
+    const label = points ? `Add point for ${name}, score ${score}` : goal ? `Add goal for ${name}, score ${score}` : `${actionText} for ${name}, score ${score}`;
     return `<${tag} class="team" data-team="${team}"${tag === 'button' ? ` type="button" aria-label="${esc(label)}"` : ''}
       ${action ? ` data-action="${action}"` : ''}${drawing ? ' disabled' : ''}
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
-      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
+      ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}
+      ${expanded === undefined ? '' : ` aria-expanded="${expanded}"`}>
       ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
       <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
@@ -1676,6 +1783,35 @@ const kabaddiPreview = (() => {
     return `<section class="set-progress" aria-label="Match progress">
       <div class="progress-title">${sportIcon()}<h2>${esc(title)}</h2></div>${detail}
     </section>`;
+  }
+
+  function choiceMarkup() {
+    if (!inlineChoice) return '';
+    const { title, body, team } = inlineChoice;
+    return `<section class="panel inline-choice" aria-labelledby="inline-choice-title"${team ? ` data-team="${team}"` : ''}>
+      <div class="inline-choice-head"><h2 id="inline-choice-title" class="panel-title" tabindex="-1">${esc(title)}</h2>
+        <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel ${esc(title)}">Cancel</button></div>
+      <div class="inline-choice-body">${body}</div>
+    </section>`;
+  }
+
+  function openChoice(content, opener) {
+    const wasOpen = opener.closest('.inline-choice');
+    inlineChoice = { ...content, opener: wasOpen ? inlineChoice.opener : opener.dataset.action };
+    render({ keepFocus: false });
+    const panel = board.querySelector('.inline-choice');
+    const replacement = wasOpen && panel.querySelector(`[data-action="${opener.dataset.action}"]:enabled`);
+    (replacement || panel.querySelector('h2')).focus();
+  }
+
+  function closeChoice() {
+    const trigger = inlineChoice?.opener;
+    inlineChoice = null;
+    render({ keepFocus: !trigger });
+    if (trigger) {
+      const target = board.querySelector(`[data-action="${trigger}"]:enabled`) || board.querySelector('[data-action="undo"]:enabled');
+      target?.focus({ preventScroll: true });
+    }
   }
 
   function transition(title, detail, controls) {
@@ -1743,6 +1879,7 @@ const kabaddiPreview = (() => {
     const pointTennis = sport === 'tennis' && scene === 'mid';
     const goal = goalSports.includes(sport) && scene === 'mid';
     const basketball = sport === 'basketball' && scene === 'mid';
+    const choose = basketball && pointLayout === 'picker';
     return ['A', 'B'].map((team, index) => {
       const meta = sport === 'tennis'
         ? scene === 'over' ? 'Sets won' : `${state.games[index]} games · ${state.sets[index]} ${state.sets[index] === 1 ? 'set' : 'sets'}`
@@ -1751,8 +1888,10 @@ const kabaddiPreview = (() => {
         team, score: state.score[index], meta, cue: state.server === team ? 'Serving' : '',
         status: state.winner === team ? 'Winner' : '',
         serving: state.server === team,
-        points: pointTennis || basketball, goal, drawing: pointTennis,
-        action: goal ? `score-${team}-1` : '',
+        points: pointTennis || (basketball && !choose), goal, drawing: pointTennis,
+        action: goal ? `score-${team}-1` : choose ? `choose-team-${team}` : '',
+        actionText: choose ? 'Add points' : '',
+        expanded: choose ? inlineChoice?.team === team : undefined,
       });
     }).join('');
   }
@@ -1767,6 +1906,7 @@ const kabaddiPreview = (() => {
     if (preview) return preview.board(state, previewContext());
     return `<div class="team-pair" role="group" aria-label="Match score">${fixtureTeams(state)}</div>
       ${scene === 'pause' ? `<p class="detail-line">${esc(state.detail)}</p>` : ''}
+      ${choiceMarkup()}
       ${utility(matchProgress(state.phase, state.clock ? `${state.clock} left` : ''))}`;
   }
 
@@ -1785,7 +1925,7 @@ const kabaddiPreview = (() => {
     reviewBody.innerHTML = `<div class="three">${availableScenes().map((value) =>
       key(sceneNames[value], `scene-${value}`, { pressed: scene === value }),
     ).join('')}</div>
-    ${sport === 'basketball' ? `<div class="two">${key('Full-panel zones', 'layout-stack', { pressed: pointLayout === 'stack' })}${key('Horizontal keys', 'layout-row', { pressed: pointLayout === 'row' })}</div>` : ''}
+    ${sport === 'basketball' ? `<div class="three" role="group" aria-label="Basketball scoring layout">${key('Team then points', 'layout-picker', { pressed: pointLayout === 'picker' })}${key('Full-panel zones', 'layout-stack', { pressed: pointLayout === 'stack' })}${key('Horizontal keys', 'layout-row', { pressed: pointLayout === 'row' })}</div>` : ''}
     <p>${isPlayable() ? 'Choose a state to reset the scoring preview.' : 'Choose a match snapshot.'}</p>`;
   }
 
@@ -1899,7 +2039,7 @@ const kabaddiPreview = (() => {
   function changeMatch(action) {
     if (action === 'undo' && activePreview()?.canUndo?.()) {
       activePreview().undo();
-      render();
+      closeChoice();
       announce();
       return;
     }
@@ -1913,7 +2053,7 @@ const kabaddiPreview = (() => {
         scores[team === 'A' ? 0 : 1] += points;
         scoreHistory.push({ team, points });
       }
-      render();
+      closeChoice();
       announce();
       return;
     }
@@ -1942,13 +2082,12 @@ const kabaddiPreview = (() => {
   function handlePreviewAction(action, opener) {
     const preview = activePreview();
     if (!preview || !action.startsWith(`${sport}-`)) return false;
-    if (preview.act(action)) {
-      if (sheet.open) sheet.close();
-      render();
+    if (preview.act(action, fixture(), previewContext())) {
+      closeChoice();
       announce();
     } else {
       const content = preview.sheet(action, fixture(), previewContext());
-      if (content) renderSheet(content.title, content.body, opener);
+      if (content) openChoice(content, opener);
     }
     return true;
   }
@@ -1974,9 +2113,21 @@ const kabaddiPreview = (() => {
     if (!opener) return;
     const action = opener.dataset.action;
     if (handlePreviewAction(action, opener)) return;
-    if (action.startsWith('sport-')) {
+    if (inlineChoice && (action === 'close-choice' || action === 'close')) {
+      closeChoice();
+    } else if (action.startsWith('choose-team-')) {
+      const team = action.at(-1);
+      openChoice({
+        team,
+        title: sideName(team),
+        body: `<div class="three point-choice" role="group" aria-label="Points for ${esc(sideName(team))}">
+          ${[1, 2, 3].map((value) => key(value, `score-${team}-${value}`, { title: `Add ${value} for ${sideName(team)}` })).join('')}
+        </div>`,
+      }, opener);
+    } else if (action.startsWith('sport-')) {
       selectSport(action.slice(6));
     } else if (action.startsWith('layout-')) {
+      inlineChoice = null;
       pointLayout = action.slice(7);
       render();
     } else if (action.startsWith('scene-')) {
@@ -1988,10 +2139,14 @@ const kabaddiPreview = (() => {
       changeMatch(action);
     }
   });
+  screen.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !inlineChoice || sheet.open) return;
+    event.preventDefault();
+    closeChoice();
+  });
   sheet.addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
-    if (handlePreviewAction(action, sheetOpener)) return;
     if (action === 'scorecard' || action === 'credit-score') {
       showSheet(action, sheetOpener);
       return;

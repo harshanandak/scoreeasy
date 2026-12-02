@@ -26,6 +26,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+.board.cricket:has(> .inline-choice) {
+  gap: 7px;
+}
+
+.board.cricket:has(> .inline-choice) .cricket-hero {
+  gap: 5px;
+  padding-block: 9px;
+}
+
+.board.cricket:has(> .inline-choice) .cricket-hero .hero-score {
+  font-size: clamp(3.25rem, 14vw, 4rem);
+}
+
+.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over) {
+  min-height: 40px;
+  padding-block: 5px;
+}
+
+.board.cricket:has(> .inline-choice) .cricket-players > div {
+  padding-block: 6px;
+}
+
 .cricket-hero .hero-score span {
   font-size: .57em;
 }
@@ -241,4 +263,14 @@
 .cricket-sheet-group {
   display: grid;
   gap: 8px;
+}
+
+.cricket-extras {
+  gap: 8px;
+}
+
+.cricket-extras .cricket-extra-quick {
+  background: var(--team-tint);
+  color: var(--team-lo);
+  font-size: .94rem;
 }

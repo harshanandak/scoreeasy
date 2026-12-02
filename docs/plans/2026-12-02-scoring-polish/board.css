@@ -145,7 +145,18 @@ h1 { font: 800 1.45rem/1.05 var(--display); letter-spacing: -.035em; }
 .team-action.ghost { min-height: 10px; background: transparent; border: 0; }
 button.team:enabled:active { filter: brightness(.86); }
 .team[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.team[aria-expanded="true"] { box-shadow: inset 0 0 0 3px currentColor; }
 .team:disabled { opacity: 1; }
+
+.inline-choice { display: grid; flex: none; gap: 8px; padding: 10px 12px 12px; }
+.inline-choice[data-team] { background: var(--team-tint); }
+.inline-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.inline-choice-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.inline-choice-body { display: grid; gap: 8px; }
+.inline-choice-body p { color: var(--soft); font-size: .85rem; line-height: 1.35; }
+.inline-choice-body h3 { font: 800 .94rem/1.2 var(--display); }
+.inline-choice-body .lines { border: 1px solid var(--line); border-radius: var(--radius); }
+.point-choice .key { min-height: 56px; font: 800 1.9rem/1 var(--num); color: var(--team-lo); }
 
 .transition { display: grid; gap: 8px; padding: 13px; }
 .transition p { font-size: .85rem; color: var(--soft); line-height: 1.35; }
