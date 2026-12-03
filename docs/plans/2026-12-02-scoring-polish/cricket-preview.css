@@ -23,9 +23,6 @@
 
 .board.cricket .cricket-hero .hero-score {
   --score-size: 3.7rem;
-  padding-inline: 4px;
-  border-radius: 8px;
-  background: var(--team-scrim);
 }
 
 .board.cricket:has(> .inline-choice) {
@@ -189,7 +186,7 @@
   min-height: 27px;
   padding-inline: 4px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 50%;
   background: var(--warm);
   font: 800 .73rem/1 var(--mono);
   font-variant-numeric: tabular-nums;
@@ -237,8 +234,33 @@
   grid-auto-rows: 1fr;
 }
 
-.cricket-pad .key.danger {
-  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+.cricket-pad .cricket-runs {
+  row-gap: 12px;
+}
+
+.cricket-runs .key.boundary {
+  color: var(--team-line);
+}
+
+/* The innings facts read as one ruled scoresheet card, not four floating cards. */
+.board.cricket > :is(.cricket-opposition, .cricket-players, .cricket-untracked, .cricket-over) {
+  margin-top: -9px;
+  border-top: 0;
+}
+
+.board.cricket > .cricket-chase:has(+ .panel:not(.inline-choice)),
+.board.cricket > :is(.cricket-opposition, .cricket-players, .cricket-untracked):has(+ .panel:not(.inline-choice)) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.board.cricket > :is(.cricket-opposition, .cricket-players, .cricket-untracked, .cricket-over) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.board.cricket:has(> .inline-choice) > :is(.cricket-opposition, .cricket-players, .cricket-untracked, .cricket-over) {
+  margin-top: -7px;
 }
 
 .cricket-runs .key {

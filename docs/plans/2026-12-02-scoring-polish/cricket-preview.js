@@ -118,7 +118,7 @@ const cricketPreview = (() => {
     return `<section class="cricket-pad" data-team="${batting}" aria-labelledby="cricket-pad-label">
       <div class="cricket-pad-head"><h2 id="cricket-pad-label">Score this ball</h2>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
       <div class="three cricket-runs" role="group" aria-label="Runs">${runValues.map((runs) => `<button type="button"
-        class="key ${runs >= 4 ? 'scoring-fill' : 'scoring-accent'}" data-action="cricket-run-${runs}"
+        class="key${runs >= 4 ? ' boundary' : ''}" data-action="cricket-run-${runs}"
         aria-label="${runs === 0 ? 'Dot ball' : `Score ${runLabel(runs)}`}">${runs}</button>`).join('')}</div>
       <div class="two">${key(current.freeHit ? 'Run out' : 'Wicket', 'cricket-wicket', { css: 'danger' })}${key('Extras', 'cricket-extras')}</div>
     </section>`;

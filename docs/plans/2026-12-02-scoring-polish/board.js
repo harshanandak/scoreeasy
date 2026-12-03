@@ -13,6 +13,8 @@
     vb: '#fbbf24', bd: '#7c3aed', tt: '#0d9488', tennis: '#c6e83a', football: '#16a34a',
     basketball: '#f97316', hockey: '#38bdf8', kabaddi: '#e11d74', cricket: '#2563eb',
   };
+  // Icon ink on the sport badge, matching the Home sport tiles.
+  const darkOnSport = ['vb', 'tennis', 'basketball', 'hockey'];
   const goalSports = ['football', 'hockey'];
   const sceneNames = {
     mid: 'Mid-match', pause: 'Break', over: 'Match complete', first: 'First serve',
@@ -103,9 +105,8 @@
       ${action ? ` data-action="${action}"` : ''}${drawing ? ' disabled' : ''}
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
       ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
-      ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
-      <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
+      <span class="team-cue">${cue ? serving ? `<span class="serve-chip">${sportIcon()}${esc(cue)}</span>` : `<i class="dot" aria-hidden="true"></i>${esc(cue)}` : esc(status)}</span>
       <strong class="team-score score-figure"${String(score).length > 2 ? ' data-wide' : ''}>${esc(score)}</strong>
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
@@ -133,7 +134,7 @@
 
   function progressPanel(title, detail) {
     return `<section class="set-progress" aria-label="Match progress">
-      <div class="progress-title">${sportIcon()}<h2>${esc(title)}</h2></div>${detail}
+      <h2>${esc(title)}</h2>${detail}
     </section>`;
   }
 
@@ -228,11 +229,10 @@
         pressed: chooseServer ? between.srv === team : undefined,
       });
     }).join('');
-    const won = (team) => `<span class="set-wins" data-team="${team}">
-      <i class="dot" aria-hidden="true"></i><span class="sr-only">${esc(sideName(team))}: </span>
-      <strong>${wins[team]}</strong> ${unit}${wins[team] === 1 ? '' : 's'} won</span>`;
+    const dot = '<i class="dot" aria-hidden="true"></i>';
+    const won = (team, last) => `<span class="set-wins" data-team="${team}"><span class="sr-only">${esc(sideName(team))}: </span>${last ? '' : dot}<strong>${wins[team]}</strong>${last ? dot : ''}<span class="sr-only"> ${unit}${wins[team] === 1 ? '' : 's'} won. </span></span>`;
     const progress = progressPanel(title, `
-      ${over ? '' : `<div class="set-tally">${won(sides[0])}${won(sides[1])}</div>`}
+      ${over ? '' : `<div class="set-tally">${won(sides[0], false)}<span aria-hidden="true">–</span>${won(sides[1], true)}</div>`}
       ${flag ? `<span class="flag">${esc(flag.text[0] + flag.text.slice(1).toLowerCase())}</span>` : ''}
     `);
     return `<div class="team-pair" role="group" aria-label="Match score">${cards}</div>
@@ -275,14 +275,15 @@
   }
 
   function paintHeader() {
-    const title = sport === 'cricket' ? 'T20' : names().join(' v ');
+    const title = sportNames[sport];
+    const subtitle = [sport === 'cricket' ? 'T20' : '', names().join(' v '), isPlayable() ? '' : 'Example'].filter(Boolean).join(' · ');
     const canChooseSport = !bare && !reviewPicker;
     const sportPicker = canChooseSport ? `<select id="sport-picker" aria-label="Choose sport">${Object.entries(sportNames)
       .map(([id, label]) => `<option value="${id}"${id === sport ? ' selected' : ''}>${label}</option>`).join('')}</select>` : '';
     header.innerHTML = `<div class="board-header-mark" aria-hidden="true">${sportIcon()}</div>
       <div class="board-title">
-      <p>${sportNames[sport]}${isPlayable() ? '' : ' · Example'}${canChooseSport ? icon('chevron') : ''}</p>
-      <h1 id="sport-title" title="${esc(title)}">${esc(title)}</h1>
+      <h1 id="sport-title">${esc(title)}${canChooseSport ? icon('chevron') : ''}</h1>
+      <p title="${esc(subtitle)}">${esc(subtitle)}</p>
       ${sportPicker}
       </div>
       ${match && !ended && match.phase !== 'over' ? '<button type="button" class="key board-finish" data-action="finish">Finish</button>' : ''}`;
@@ -301,6 +302,7 @@
     const action = keepFocus && active?.dataset.action;
     const select = keepFocus && active?.id === 'sport-picker';
     screen.style.setProperty('--sport', identity[sport]);
+    screen.style.setProperty('--sport-on', darkOnSport.includes(sport) ? 'var(--ink)' : '#fff');
     screen.style.setProperty('--sport-icon', SPORT_ICONS[sport]);
     sheet.style.setProperty('--sport', identity[sport]);
     screen.style.setProperty('--serve-mark', SERVE_MARKS[sport] || 'none');

@@ -103,11 +103,13 @@
 }
 
 .kabaddi .kb-preview-raid-head {
-  border-color: color-mix(in srgb, var(--team-line) 42%, var(--line));
-  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
 }
 
-.kabaddi .kb-preview-raid-clock { background: var(--surface); }
+.kabaddi .kb-preview-raid-clock { padding: 0; background: transparent; }
 
 .kabaddi .kb-preview-controls {
   display: grid;
@@ -137,6 +139,10 @@
 
 .kabaddi .kb-preview-control-group .key {
   min-height: 52px;
+}
+
+.kabaddi .kb-preview-control-group .three {
+  row-gap: 10px;
 }
 
 .kabaddi .kb-preview-touch {
