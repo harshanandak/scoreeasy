@@ -1,242 +1,161 @@
-.kabaddi .kb-preview-scores {
+/* Score display: the shipped k5 strip (src/designs/design1-mono/scoring/kabaddiScoreStrip.css),
+   restyled to the Kit. Team card, then the raid ring, match clock and half, then the other team. */
+.kb-strip {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-  gap: 0 var(--gap);
-  min-height: clamp(190px, 27svh, 236px);
+  flex: 1 1 auto;
+  min-height: 150px;
+  max-height: 290px;
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+  gap: 6px;
 }
 
-.kabaddi:has(.kb-preview-controls) .kb-preview-scores {
-  flex: 1 0 auto;
-}
-
-.kabaddi .kb-preview-team {
-  display: grid;
-  grid-row: span 5;
-  grid-template-rows: subgrid;
-  row-gap: 3px;
-  justify-items: center;
-  align-items: center;
+.kb-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
-  padding: 17px 10px 16px;
-  border-radius: 18px;
+  padding: 13px 13px 14px;
+  border-radius: 20px;
+  background: linear-gradient(168deg, var(--team-hi), var(--team-core) 55%, var(--team-lo));
+  color: var(--team-on);
+}
+
+.kb-card[data-team="B"] { align-items: flex-end; text-align: end; }
+
+.kb-card h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.3em;
+  font: 800 clamp(.9rem, 4.1vw, 1.02rem)/1.15 var(--display);
+  letter-spacing: -.02em;
+}
+
+.kb-card[data-team="B"] h2 { flex-direction: row-reverse; }
+.kb-card h2 > span:last-child { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.kb-card[data-team="B"] h2 > span:last-child { text-align: end; }
+.kb-card h2 .sport-icon { width: 24px; height: 18px; }
+.kb-card .kb-cue { min-height: 18px; font-size: .78rem; font-weight: 800; }
+
+.kb-card strong {
+  --score-size: clamp(3.6rem, min(23vw, 11svh), 6rem);
+  --score-line: .92;
+}
+
+.kb-card strong { flex: 1; display: flex; align-items: center; }
+.kb-card p { font-size: .78rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.kb-card p b { font-size: .92rem; font-weight: 800; }
+
+.kb-pips { display: flex; gap: 3px; width: 100%; margin-top: 3px; }
+.kb-card[data-team="B"] .kb-pips { flex-direction: row-reverse; }
+.kb-pips i { flex: 1 1 0; height: 6px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .5; }
+.kb-pips i.on { background: currentColor; opacity: 1; }
+
+.kb-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
   text-align: center;
 }
 
-.kabaddi .kb-preview-team h2 {
-  font: 800 clamp(1rem, 4.5vw, 1.2rem)/1.12 var(--display);
-  letter-spacing: -.025em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
+.kb-ring { position: relative; display: block; width: 62px; height: 62px; }
+.kb-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.kb-ring-track, .kb-ring-arc { fill: none; stroke-width: 5; }
+.kb-ring-track { stroke: color-mix(in srgb, var(--ink) 12%, var(--canvas)); }
+.kb-ring-arc { stroke: var(--team-core); stroke-linecap: round; }
+.kb-ring-disc { fill: var(--ink); }
+.kb-ring-in { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
+.kb-ring-in b { font: 800 1.55rem/1 var(--num); font-variant-numeric: tabular-nums; }
+.kb-ring-in .sport-icon { width: 26px; height: 19px; }
+.kb-clock { font: 800 1.35rem/1 var(--num); font-variant-numeric: tabular-nums; }
+.kb-mid small { color: var(--soft); font: 700 .6rem/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 
-.kabaddi .kb-preview-team strong {
-  --score-size: clamp(3.5rem, 19vw, 4.6rem);
-  --score-line: .9;
+/* One scoreboard, two shapes (?strip=notch|frame, owner note 2026-12-03).
+   notch: the two team cards meet in one board; the raid ring sits in a round bite cut into the bottom edge,
+   with the match clock and half on one line under it. */
+.kb-strip[data-shape="notch"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-height: 336px;
+  gap: 0 3px;
 }
-
-.kabaddi:has(.inline-choice) .kb-preview-scores {
-  min-height: 138px;
-}
-
-.kabaddi:has(.inline-choice) .kb-preview-team {
-  padding-block: 9px;
-}
-
-.kabaddi:has(.inline-choice) .kb-preview-team h2 {
-  font-size: clamp(.84rem, 3.8vw, 1rem);
-}
-
-.kabaddi:has(.inline-choice) .kb-preview-team strong {
-  --score-size: clamp(3.1rem, 16vw, 4.6rem);
-}
-
-.kabaddi .kb-preview-team p, .kabaddi .kb-preview-cue {
-  font-size: .78rem;
-  font-weight: 800;
-}
-
-.kabaddi .kb-preview-pips {
+.kb-strip[data-shape="notch"] .kb-card[data-team="A"] { grid-area: 1 / 1; border-radius: 24px 6px 6px 24px; }
+.kb-strip[data-shape="notch"] .kb-card[data-team="B"] { grid-area: 1 / 2; border-radius: 6px 24px 24px 6px; }
+/* The footer of each card stops short of the bite so the pips never run under the ring. */
+.kb-strip[data-shape="notch"] .kb-card :is(p, .kb-pips) { width: calc(100% - 34px); }
+.kb-strip[data-shape="notch"] .kb-mid {
+  position: relative;
+  z-index: 1;
+  grid-area: 2 / 1 / 3 / 3;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  width: min(84%, 98px);
-  margin-top: 4px;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-top: -39px;
 }
-
-.kabaddi .kb-preview-pips i {
-  height: 5px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  opacity: .58;
+.kb-strip[data-shape="notch"] .kb-ring {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: var(--canvas);
+  box-shadow: 0 0 0 7px var(--canvas);
 }
+.kb-strip[data-shape="notch"] .kb-clock { font-size: 1.15rem; }
 
-.kabaddi .kb-preview-pips i.on {
-  background: currentColor;
-  opacity: 1;
-}
-
-.kabaddi .kb-preview-pad {
-  display: grid;
-  gap: var(--gap);
-}
-
-.kabaddi .kb-preview-pad:has(> .inline-choice) {
-  gap: 6px;
-}
-
-.kabaddi .kb-preview-raid-head h2 {
-  font: 800 1.19rem/1.12 var(--display);
-  letter-spacing: -.02em;
-  overflow-wrap: anywhere;
-}
-
-.kabaddi .kb-preview-raid-clock {
-  font: 800 2rem/.96 var(--num);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.kabaddi .kb-preview-raid-clock small {
-  margin-left: 2px;
-  font: 800 .74rem/1 var(--sans);
-}
-
-.kabaddi .kb-preview-raid-head {
-  min-height: 44px;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-}
-
-.kabaddi .kb-preview-raid-clock { padding: 0; background: transparent; }
-
-.kabaddi .kb-preview-controls {
-  display: grid;
-  gap: 12px;
-}
-
-.kabaddi .kb-preview-control-group, .kb-preview-sheet {
-  display: grid;
-  gap: 8px;
-}
-
-.kabaddi .kb-preview-control-group h3 {
-  margin: 0;
-  padding-inline: 2px;
-  font: 800 .94rem/1.1 var(--display);
-}
-
-.kb-preview-sheet h3 {
-  margin: 0;
-  padding-inline: 2px;
-  font: 800 .85rem/1.25 var(--sans);
-}
-
-.kabaddi .kb-preview-control-group .three, .kb-preview-sheet :is(.three, .two) {
-  gap: 6px;
-}
-
-.kabaddi .kb-preview-control-group .key {
-  min-height: 52px;
-}
-
-.kabaddi .kb-preview-control-group .three {
-  row-gap: 10px;
-}
-
-.kabaddi .kb-preview-touch {
-  font: 800 2.25rem/1 var(--num);
-  letter-spacing: -.02em;
-}
-
-.kabaddi .kb-preview-control-group .kb-preview-touch { min-height: clamp(63px, 8.75svh, 86px); }
-
-.kabaddi .kb-preview-counts .kb-preview-touch { min-height: 52px; }
-
-.kabaddi .kb-preview-roster-link {
-  justify-content: space-between;
-  min-height: 52px;
-  padding-inline: 11px;
+/* frame: one bordered board; the teams and the timer sit side by side inside it, with a little space between. */
+.kb-strip[data-shape="frame"] {
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--canvas));
+  border-radius: 26px;
+  max-height: 320px;
   background: var(--surface);
-  text-align: start;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 10%, var(--canvas));
 }
+.kb-strip[data-shape="frame"] .kb-card { border-radius: 20px; }
+.kb-strip[data-shape="frame"] .kb-mid { border-radius: 18px; background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
 
-.kabaddi .kb-preview-roster-link small {
-  display: block;
-  margin-top: 2px;
-  color: var(--soft);
-  font-size: .74rem;
-  font-weight: 700;
-}
+/* Step 1: the outcome. The points row takes the spare height, so the keys grow toward the thumb. */
+/* The steps and pad sit low in the thumb zone; the spare height stays under the scoreboard. */
+.board.kabaddi > .steps, .board.kabaddi > .kb-status { margin-top: auto; }
+.board.kabaddi > .kb-who, .board.kabaddi > .kb-strip + .kb-pad { margin-top: auto; }
+.board.kabaddi > .utility { margin-top: 0; }
+.kb-pad { display: flex; flex-direction: column; gap: 14px; }
+.kb-pad > .pad-group:first-child { display: flex; flex-direction: column; gap: 8px; }
+.kb-pad .tap-row { height: clamp(88px, 15svh, 132px); }
+.kb-pad .act-key { min-height: 60px; }
+.pad-title { font: 800 1.2rem/1.1 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 
-.kabaddi .kb-preview-roster-link span:last-child {
-  font: 800 1.5rem/1 var(--num);
-}
+/* Step 2: who and how, reusing the defender roster */
+.kb-who, .cricket-who { display: grid; gap: 10px; padding: 12px; }
+.kb-who > h3 { margin-top: 2px; }
+.kb-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.kb-player { display: grid; align-content: center; justify-items: center; gap: 1px; min-height: 52px; padding-inline: 3px; }
+.kb-player small { font-size: .68rem; }
+.kb-roster .key[aria-pressed="true"] { border-color: var(--team-core); background: color-mix(in srgb, var(--team-core) 10%, var(--surface)); box-shadow: inset 0 0 0 1px var(--team-core); color: var(--team-lo); }
+.kb-who-hint { color: var(--soft); font-size: .8rem; line-height: 1.35; }
 
-.kabaddi .kb-preview-status {
-  display: grid;
-  gap: 6px;
-  padding: 13px 14px;
-}
+.kb-status { display: grid; gap: 6px; padding: 14px; }
+.kb-status p { color: var(--soft); font-size: .86rem; line-height: 1.35; overflow-wrap: anywhere; }
+.kb-status [role="status"] { color: var(--ink); font-weight: 800; }
+.kb-status .kb-edit { justify-self: start; min-height: 48px; margin-left: -8px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
-.kabaddi .kb-preview-status p {
-  color: var(--soft);
-  font-size: .85rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
+.kb-sheet { display: grid; gap: 8px; }
+.kb-sheet p { color: var(--soft); font-size: .85rem; line-height: 1.35; }
+.kb-sheet .tap-key { min-height: 60px; }
 
-.kabaddi .kb-preview-status [role="status"] {
-  color: var(--ink);
-  font-weight: 800;
-}
-
-.kabaddi .kb-preview-pad + .utility, .kabaddi .kb-preview-status + .utility {
-  margin-top: auto;
-}
-
-.kb-preview-sheet { gap: 10px; }
-
-.inline-choice .kb-preview-sheet { gap: 6px; }
-
-.kb-preview-sheet .key[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--team-core) 8%, var(--surface));
-  color: var(--team-lo);
-}
-
-.kb-preview-roster {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.kb-preview-roster .key { min-height: 52px; }
-
-.inline-choice .kb-preview-roster .key { min-height: 48px; }
-
-.kb-preview-roster .kb-preview-player {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1px;
-  padding-inline: 3px;
-}
-
-.kb-preview-player small { font-size: .68rem; }
-
-.kb-preview-roster .key[data-action="kabaddi-bonus"] { grid-column: span 2; }
-
-.kb-preview-sheet .key.kb-preview-confirm {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
-}
-
-.kb-preview-sheet .key.kb-preview-confirm:active { filter: brightness(.83); }
-
-.kb-preview-sheet .lines dd { align-self: center; }
-
-@supports not (grid-template-rows: subgrid) {
-  .kabaddi .kb-preview-team { grid-template-rows: minmax(34px, auto) auto auto auto auto; }
+@media (max-width: 370px) {
+  .kb-strip { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 4px; }
+  .kb-card { padding: 10px 10px 11px; }
+  .kb-ring { width: 54px; height: 54px; }
 }

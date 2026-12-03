@@ -1,287 +1,87 @@
-.board.cricket {
-  gap: 9px;
-  min-height: 0;
+.board.cricket { gap: 9px; min-height: 0; }
+.board.cricket:has(.cricket-pad, .cricket-who) { min-height: min(760px, calc(100svh - var(--header-height) - var(--bottom))); }
+.screen:has(.review:not([hidden])) .board.cricket:has(.cricket-pad, .cricket-who) {
+  min-height: min(760px, calc(100svh - var(--header-height) - var(--bottom) - 66px));
 }
 
-.board.cricket:has(.cricket-pad) {
-  min-height: min(740px, calc(100svh - var(--header-height) - var(--bottom)));
+/* Score display: the shipped hero (src/designs/design1-mono/scoring/cricketBoard.css), restyled to the Kit.
+   A mono label, the score on a team plate, overs, the chase, and this over, all on the batting colour. */
+.cricket-hero { gap: 7px; padding: 13px 15px 12px; border-radius: 22px; }
+.cricket-hero .hero-mark {
+  position: absolute;
+  z-index: -1;
+  right: -8%;
+  bottom: -22%;
+  width: 56%;
+  height: auto;
+  aspect-ratio: 1.4;
+  opacity: .14;
 }
+.cricket-hero .mono-label { color: inherit; }
+.cricket-hero .mono-label .dot { background: currentColor; }
+.cricket-hero .score-line { align-items: baseline; gap: 3px 10px; }
+.cricket-hero .hero-score { --score-size: 3.9rem; padding: 0 6px; margin-left: -6px; border-radius: 10px; background: var(--team-scrim); }
+.cricket-hero .hero-score span { font-size: .58em; }
+.cricket-hero .hero-meta { margin: 0; font-size: .82rem; font-weight: 750; }
+.cricket-hero .hero-meta b { font: 800 1.3rem/1 var(--num); }
+.hero-chase { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: .9rem; font-weight: 750; }
+.hero-chase b { font: 800 1.2rem/1 var(--num); font-variant-numeric: tabular-nums; }
+.hero-chase span { margin-left: auto; padding: 3px 8px; border-radius: 99px; background: var(--team-scrim); font: 700 .66rem/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 
-.screen:has(.review:not([hidden])) .board.cricket:has(.cricket-pad) {
-  min-height: min(740px, calc(100svh - var(--header-height) - var(--bottom) - 66px));
-}
-
-.board.cricket .cricket-hero {
-  gap: 9px;
-  padding: 13px 14px;
-}
-
-.board.cricket .cricket-hero .score-line {
-  align-items: baseline;
-  gap: 3px 12px;
-}
-
-.board.cricket .cricket-hero .hero-score {
-  --score-size: 3.7rem;
-}
-
-.board.cricket:has(> .inline-choice) {
-  gap: 7px;
-}
-
-.board.cricket:has(> .inline-choice) .cricket-hero {
-  gap: 5px;
-  padding-block: 9px;
-}
-
-.board.cricket:has(> .inline-choice) .cricket-hero .hero-score {
-  --score-size: 3.25rem;
-}
-
-.board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over, .cricket-chase) {
-  min-height: 40px;
-  padding-block: 5px;
-}
-
-.board.cricket:has(> .inline-choice) .cricket-players > div {
-  padding-block: 6px;
-}
-
-.cricket-hero .hero-score span {
-  font-size: .6em;
-}
-
-.cricket-chase {
-  font-size: .82rem;
-  line-height: 1.24;
-}
-
-.cricket-chase .scorer-status-value {
-  font-size: .75rem;
-  font-weight: 800;
-}
-
-.cricket-opposition,
-.cricket-over {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 48px;
-  padding: 7px 11px;
-}
-
-.cricket-opposition > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: .85rem;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
-
-.cricket-opposition > span:last-child {
-  flex: none;
-  gap: 8px;
-}
-
-.cricket-opposition .dot {
-  background: var(--team-line);
-}
-
-.cricket-opposition strong {
-  font: 800 1.55rem/1 var(--num);
-  font-variant-numeric: tabular-nums;
-}
-
-.cricket-opposition small,
-.cricket-over small {
-  color: var(--soft);
-  font-size: .74rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.cricket-players {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cricket-players > div {
-  min-width: 0;
-  padding: 9px 8px;
-}
-
-.cricket-players > div + div {
-  border-left: 1px solid var(--line);
-}
-
-.cricket-players > div:first-child {
-  background: color-mix(in srgb, var(--team-core) 10%, var(--surface));
-}
-
-.cricket-players dt {
-  color: var(--soft);
-  font-size: .7rem;
-  line-height: 1.15;
-  font-weight: 750;
-}
-
-.cricket-players > div:first-child dt {
-  color: var(--team-lo);
-}
-
-.cricket-players dd {
-  margin-top: 4px;
-  color: var(--ink);
-  font-size: .91rem;
-  line-height: 1.15;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
-
-.cricket-players dd strong {
-  display: block;
-  margin-top: 2px;
-  color: var(--soft);
-  font-variant-numeric: tabular-nums;
-  font-size: .8rem;
-  font-weight: 750;
-}
-
-.cricket-untracked {
-  padding: 8px 11px;
-  color: var(--soft);
-  font-size: .79rem;
-  font-weight: 750;
-}
-
-.cricket-over > div {
-  flex: none;
-}
-
-.cricket-over h2,
-.cricket-pad h2,
-.cricket-sheet-group h3 {
-  margin: 0;
-  font: 800 .94rem/1.1 var(--display);
-}
-
-.cricket-over ol {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+/* This over sits in the facts card under the players, as on the 2edb7ec screen the owner preferred.
+   Boundaries in the Kit gold, wickets in danger red: the two balls a scorer scans for. */
+.cricket-over { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px 10px; border-top: 1px solid var(--line); }
+.cricket-over p { display: grid; flex: none; gap: 2px; }
+.cricket-over b { font: 800 1rem/1.1 var(--display); letter-spacing: -.01em; }
+.cricket-over small { color: var(--soft); font-size: .74rem; font-weight: 750; }
+.cricket-over ol { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .cricket-over li {
   display: grid;
   place-items: center;
-  min-width: 27px;
-  min-height: 27px;
+  min-width: 28px;
+  min-height: 28px;
   padding-inline: 4px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  border-radius: 99px;
   background: var(--warm);
-  font: 800 .73rem/1 var(--mono);
-  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font: 800 .74rem/1 var(--mono);
 }
+.cricket-over li.pip-boundary { background: var(--gold-soft); color: var(--gold-ink); box-shadow: inset 0 0 0 1.5px #e0b44a; }
+.cricket-over li.pip-wicket { background: var(--danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1.5px var(--danger); }
+.cricket-over li.pip-empty { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
 
-.cricket-over li.cricket-pip-empty {
-  border-style: dashed;
-  background: var(--surface);
-}
+/* One ruled card for the other innings and the players at the crease. */
+.cricket-sheet { display: grid; }
+.cricket-opposition { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 12px; }
+.cricket-opposition > span { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .85rem; font-weight: 800; overflow-wrap: anywhere; }
+.cricket-opposition > span:last-child { flex: none; gap: 6px; }
+.cricket-opposition .dot { background: var(--team-core); }
+.cricket-opposition strong { font: 800 1.45rem/1 var(--num); font-variant-numeric: tabular-nums; }
+.cricket-opposition small { color: var(--soft); font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.cricket-players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.cricket-players > div { min-width: 0; padding: 8px 10px 9px; }
+.cricket-players > div + div { border-left: 1px solid var(--line); }
+.cricket-players dt { color: var(--soft); font: 700 .58rem/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
+.cricket-players > div:first-child dt { color: var(--team-line); }
+.cricket-players dd { margin-top: 3px; font-size: .88rem; line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+.cricket-players dd strong { display: block; margin-top: 2px; color: var(--soft); font-variant-numeric: tabular-nums; font-size: .78rem; font-weight: 750; }
+.cricket-untracked { padding: 9px 12px; border-top: 1px solid var(--line); color: var(--soft); font-size: .8rem; font-weight: 750; }
 
-.cricket-over li.cricket-pip-boundary {
-  color: var(--team-lo);
-  border-color: var(--team-line);
-  background: var(--team-tint);
-}
+.cricket-pad { display: grid; flex: 1 0 auto; grid-template-rows: auto 1fr auto; gap: 10px; }
+.cricket-pad .tap-grid { grid-auto-rows: 1fr; }
+.cricket-pad .tap-key { min-height: clamp(62px, 8.6svh, 84px); }
+.cricket-pad:has(> .inline-choice) { grid-template-rows: auto; align-content: end; }
 
-.cricket-over li.cricket-pip-wicket {
-  color: var(--danger);
-  border-color: var(--danger);
-  background: var(--danger-soft);
-}
+.who-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 10px; border-radius: 12px; background: var(--go-soft); color: var(--ink); }
+.who-result .mono-label { color: var(--go); }
+.who-result b { font: 800 1rem/1.2 var(--display); }
+.who-result span:last-child { margin-left: auto; color: var(--soft); font-size: .8rem; font-weight: 750; }
+.who-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.who-body, .cricket-extras { display: grid; gap: 8px; }
+.who-body p, .cricket-extras p { color: var(--soft); font-size: .85rem; }
+.cricket-who .two .key, .cricket-extras .key { min-height: 52px; }
+.cricket-sheet-group { display: grid; gap: 8px; }
+.cricket-sheet-group .tap-key { min-height: 56px; }
 
-.cricket-pad {
-  flex: 1 0 auto;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 8px;
-}
-
-.cricket-pad-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 24px;
-  padding-inline: 2px;
-}
-
-.cricket-pad .cricket-runs,
-.cricket-pad .two {
-  gap: 8px;
-}
-
-.cricket-pad .cricket-runs {
-  grid-auto-rows: 1fr;
-}
-
-.cricket-pad .cricket-runs {
-  row-gap: 12px;
-}
-
-.cricket-runs .key.boundary {
-  color: var(--team-line);
-}
-
-/* The innings facts read as one ruled scoresheet card, not four floating cards. */
-.board.cricket > :is(.cricket-opposition, .cricket-players, .cricket-untracked, .cricket-over) {
-  margin-top: -9px;
-  border-top: 0;
-}
-
-.board.cricket > .cricket-chase:has(+ .panel:not(.inline-choice)),
-.board.cricket > :is(.cricket-opposition, .cricket-players, .cricket-untracked):has(+ .panel:not(.inline-choice)) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.board.cricket > :is(.cricket-opposition, .cricket-players, .cricket-untracked, .cricket-over) {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-.board.cricket:has(> .inline-choice) > :is(.cricket-opposition, .cricket-players, .cricket-untracked, .cricket-over) {
-  margin-top: -7px;
-}
-
-.cricket-runs .key {
-  min-height: clamp(63px, 8.75svh, 86px);
-  font: 800 2.25rem/.95 var(--num);
-  font-variant-numeric: tabular-nums;
-}
-
-.board.cricket > .utility {
-  margin-top: 0;
-}
-
-.cricket-sheet-group {
-  display: grid;
-  gap: 8px;
-}
-
-.cricket-extras {
-  gap: 8px;
-}
-
-.cricket-extras .scoring-accent {
-  font-size: .94rem;
-}
+/* During "who and how" the Recorded line already shows the ball, so the over row steps aside to keep the bar on screen. */
+.board.cricket:has(.cricket-who) .cricket-over { display: none; }

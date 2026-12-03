@@ -24,6 +24,13 @@
   const query = new URLSearchParams(location.search);
   const requestedLayout = query.get('layout');
   let pointLayout = ['row', 'stack'].includes(requestedLayout) ? requestedLayout : 'picker';
+  // Tap-key look for cricket runs, Kabaddi points and basketball 1-2-3: a flat, b lifted, c one ruled strip.
+  let keyStyle = ['a', 'b', 'c'].includes(query.get('keys')) ? query.get('keys') : 'c';
+  // Without a roster, the optional "who and how" step never appears.
+  let roster = query.get('roster') !== '0';
+  // Kabaddi score display: one joined scoreboard with the timer in a notch below, or framed between the teams.
+  let stripShape = query.get('strip') === 'frame' ? 'frame' : 'notch';
+  const palette = Object.hasOwn(PALETTES, query.get('palette')) ? query.get('palette') : 'default';
   const screen = document.querySelector('#prototype');
   const header = document.querySelector('#board-head');
   const board = document.querySelector('#board');
@@ -59,7 +66,10 @@
     return scores ? { ...state, score: scores } : state;
   };
   const activePreview = () => sport === 'cricket' ? cricketPreview : sport === 'kabaddi' ? kabaddiPreview : null;
-  const previewContext = () => ({ scene, esc, key, rows, sideName, names, utility, matchProgress, choice: choiceMarkup() });
+  const previewContext = () => ({
+    scene, esc, key, rows, sideName, names, utility, matchProgress, roster, stripShape, choice: choiceMarkup(),
+    choiceContent: inlineChoice && !inlineChoice.team ? inlineChoice : null,
+  });
   const names = () => {
     if (!longNames) return isSet() ? RULES[sport].names : BOARD_FIXTURES[sport].names;
     return ['bd', 'tt', 'tennis'].includes(sport)
@@ -78,7 +88,7 @@
     scene = availableScenes().includes(normalized) ? normalized : 'mid';
     ended = false;
     inlineChoice = null;
-    activePreview()?.reset();
+    activePreview()?.reset({ roster });
     scoreHistory = [];
     scores = scoreOnlySport() && scene === 'mid' ? [...BOARD_FIXTURES[sport].states.mid.score].map(Number) : null;
     if (!isSet()) {
@@ -111,7 +121,7 @@
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
         : points && tag === 'section' ? `<div class="team-action keys"><div class="point-keys ${pointLayout}" role="group" aria-label="Points for ${esc(name)}">${[1, 2, 3].map((value) =>
-          `<button class="team-key" type="button" data-action="score-${team}-${value}" aria-label="Add ${value} for ${esc(name)}"><span>${pointLayout === 'row' ? '+' : ''}${value}</span></button>`,
+          `<button class="team-key tap-key" type="button" data-action="score-${team}-${value}" aria-label="Add ${value} for ${esc(name)}"><span>${pointLayout === 'row' ? '+' : ''}${value}</span></button>`,
         ).join('')}</div></div>` : '<span class="team-action ghost"></span>'}
       ${tag === 'button' ? `<span class="sr-only" id="${statusId}">${esc([cue || status, meta, hint].filter(Boolean).join('. '))}</span>` : ''}
     </${tag}>`;
@@ -155,14 +165,14 @@
         <button type="button" class="text-key" data-action="close-choice" aria-label="Cancel points for ${name}">×</button>
       </header>
       <div class="team-point-keys" role="group" aria-label="Points for ${name}">
-        ${[1, 2, 3].map((value) => `<button type="button" class="team-key" data-action="score-${team}-${value}" aria-label="Add ${value} for ${name}">${value}</button>`).join('')}
+        ${[1, 2, 3].map((value) => `<button type="button" class="team-key tap-key" data-action="score-${team}-${value}" aria-label="Add ${value} for ${name}">${value}</button>`).join('')}
       </div>
     </section>`;
   }
 
   function openChoice(content, opener) {
     const wasOpen = opener.closest('[data-choice-panel]');
-    inlineChoice = { ...content, opener: wasOpen ? inlineChoice.opener : opener.dataset.action };
+    inlineChoice = { ...content, opener: wasOpen ? inlineChoice?.opener : opener.dataset.action };
     render({ keepFocus: false });
     const panel = board.querySelector('[data-choice-panel]');
     const replacement = wasOpen && panel.querySelector(`[data-action="${opener.dataset.action}"]:enabled`);
@@ -294,6 +304,10 @@
       key(sceneNames[value], `scene-${value}`, { pressed: scene === value }),
     ).join('')}</div>
     ${sport === 'basketball' ? `<div class="three" role="group" aria-label="Basketball scoring layout">${key('Team then points', 'layout-picker', { pressed: pointLayout === 'picker' })}${key('Full-panel zones', 'layout-stack', { pressed: pointLayout === 'stack' })}${key('Horizontal keys', 'layout-row', { pressed: pointLayout === 'row' })}</div>` : ''}
+    <div class="three" role="group" aria-label="Tap key style">${[['a', 'Keys a · flat'], ['b', 'Keys b · lifted'], ['c', 'Keys c · strip']].map(([value, label]) =>
+      key(label, `keys-${value}`, { pressed: keyStyle === value })).join('')}</div>
+    ${sport === 'kabaddi' ? `<div class="two" role="group" aria-label="Kabaddi timer">${key('Timer · notch', 'strip-notch', { pressed: stripShape === 'notch' })}${key('Timer · framed', 'strip-frame', { pressed: stripShape === 'frame' })}</div>` : ''}
+    ${['kabaddi', 'cricket'].includes(sport) ? `<div class="two" role="group" aria-label="Team roster">${key('With roster', 'roster-on', { pressed: roster })}${key('No roster', 'roster-off', { pressed: !roster })}</div>` : ''}
     <p>${isPlayable() ? 'Choose a state to reset the scoring preview.' : 'Choose a match snapshot.'}</p>`;
   }
 
@@ -301,6 +315,7 @@
     const active = document.activeElement;
     const action = keepFocus && active?.dataset.action;
     const select = keepFocus && active?.id === 'sport-picker';
+    screen.dataset.keys = keyStyle;
     screen.style.setProperty('--sport', identity[sport]);
     screen.style.setProperty('--sport-on', darkOnSport.includes(sport) ? 'var(--ink)' : '#fff');
     screen.style.setProperty('--sport-icon', SPORT_ICONS[sport]);
@@ -461,10 +476,20 @@
     return true;
   }
 
-  for (const [key, value] of Object.entries(PALETTES.default.vars)) {
+  for (const [key, value] of Object.entries(PALETTES[palette].vars)) {
     screen.style.setProperty(key, value);
     sheet.style.setProperty(key, value);
   }
+  // The pressed colour stays on the key for a moment after a tap, then fades.
+  function flash(action) {
+    requestAnimationFrame(() => {
+      const target = screen.querySelector(`.tap-key[data-action="${action}"]`);
+      if (!target) return;
+      target.classList.add('hit');
+      setTimeout(() => target.classList.remove('hit'), 360);
+    });
+  }
+
   function selectSport(next) {
     sport = next;
     selectScene('mid');
@@ -481,6 +506,7 @@
     const opener = event.target.closest('[data-action]');
     if (!opener) return;
     const action = opener.dataset.action;
+    if (opener.classList.contains('tap-key')) flash(action);
     if (handlePreviewAction(action, opener)) return;
     if (inlineChoice && (action === 'close-choice' || action === 'close')) {
       closeChoice();
@@ -488,6 +514,16 @@
       openChoice({ team: action.at(-1) }, opener);
     } else if (action.startsWith('sport-')) {
       selectSport(action.slice(6));
+    } else if (action.startsWith('keys-')) {
+      keyStyle = action.slice(5);
+      render();
+    } else if (action === 'strip-notch' || action === 'strip-frame') {
+      stripShape = action.slice(6);
+      render();
+    } else if (action === 'roster-on' || action === 'roster-off') {
+      roster = action === 'roster-on';
+      selectScene(scene);
+      render();
     } else if (action.startsWith('layout-')) {
       inlineChoice = null;
       pointLayout = action.slice(7);

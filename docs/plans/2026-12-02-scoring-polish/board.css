@@ -153,7 +153,7 @@ button.team:enabled:active { --lip: 2px; translate: 0 4px; }
 .team-point-head .text-key { position: absolute; top: -8px; right: -8px; width: 48px; font-size: 1.35rem; }
 .team-point-head .text-key:active { background: rgb(0 0 0 / 24%); }
 .team-point-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); margin: 0 -10px -10px; }
-.team-point-keys .team-key { font-size: clamp(4rem, 22vw, 7rem); color: color-mix(in srgb, var(--team-on) 72%, transparent); border: 0; border-top: 1px solid rgb(255 255 255 / 22%); border-radius: 0; background: transparent; }
+.team-point-keys .team-key { font-size: clamp(4rem, 22vw, 7rem); color: var(--team-on); border: 0; border-top: 1px solid rgb(255 255 255 / 22%); border-radius: 0; background: transparent; }
 .team-point-keys .team-key:active { background: rgb(0 0 0 / 16%); }
 .team-point-picker button:focus-visible { outline-color: var(--team-on); outline-offset: -3px; }
 
@@ -194,9 +194,19 @@ button.team:enabled:active { --lip: 2px; translate: 0 4px; }
 .key.sample.danger { color: var(--danger); }
 .utility { margin-top: auto; }
 .utility { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); }
-.utility .key { min-height: 56px; border: 0; border-radius: 16px; background: var(--warm); color: var(--ink); font-size: .92rem; }
-.utility .key:enabled:active { background: color-mix(in srgb, var(--ink) 14%, var(--warm)); }
-.utility .key:disabled { color: var(--muted); background: color-mix(in srgb, var(--warm) 55%, transparent); }
+.utility .key {
+  --btn-edge: color-mix(in srgb, var(--ink) 22%, var(--canvas));
+  min-height: 56px;
+  border: 1px solid var(--btn-edge);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--btn-edge);
+  font-size: .95rem;
+}
+.utility .key svg { width: 19px; height: 19px; stroke-width: 2.3; }
+.utility .key:enabled:active { translate: 0 2px; box-shadow: 0 0 0 var(--btn-edge); background: var(--warm); }
+.utility .key:disabled { --btn-edge: color-mix(in srgb, var(--ink) 9%, var(--canvas)); color: var(--muted); background: transparent; box-shadow: none; }
 .detail-line { margin: 0 2px; color: var(--soft); font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere; }
 
 .innings-hero { position: relative; isolation: isolate; display: grid; overflow: hidden; gap: 5px; padding: 14px; border-radius: 20px; }
@@ -223,21 +233,109 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 .sheet-body p { color: var(--soft); font-size: .88rem; line-height: 1.4; }
 .sheet-body .lines { border: 1px solid var(--line); border-radius: var(--radius); }
 
-/* Keycaps: the keys that record a ball or a raid. A neutral face with a grey lip, or a team face when
-   the key scores for that team. Besides the team panels, this lip is the only depth on the board. */
-:is(.cricket-pad, .kb-preview-controls, .kb-preview-counts) .key:not(.kb-preview-roster-link) {
+/* Home's spaced mono labels: section names on the board read like "TENNIS · GAME 1" on Home. */
+.mono-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  color: var(--soft);
+  font: 700 .7rem/1.25 var(--mono);
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.mono-label .dot { width: 7px; height: 7px; background: var(--team-core, var(--sport)); }
+.pad-group { display: grid; gap: 8px; }
+.pad-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+
+/* Steps, drawn like Home's "3 steps to the first point": ink number discs on a dashed line. */
+.steps { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 700 .68rem/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; white-space: nowrap; }
+.steps li + li::before { content: ''; flex: 0 1 26px; min-width: 10px; border-top: 2px dashed var(--line); margin-right: 1px; }
+.steps li:last-child { min-width: 0; }
+.steps li > span { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); font: 800 .8rem/1 var(--sans); letter-spacing: 0; }
+.steps li[aria-current="step"] { color: var(--ink); }
+.steps li[aria-current="step"] > span { background: var(--ink); color: #fff; box-shadow: none; }
+.steps li[data-done] { color: var(--go); }
+.steps li[data-done] > span { background: var(--go); color: #fff; box-shadow: none; }
+.steps small { padding: 2px 7px; border-radius: 99px; background: var(--gold-soft); color: var(--gold-ink); font: 800 .6rem/1.3 var(--mono); }
+
+/* Setup's step pills: the chosen mark type is the black pill, the other is grey. */
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--warm); }
+.segmented .key { min-height: 48px; border: 0; border-radius: 12px; background: transparent; }
+.segmented .key[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+
+.chip-toggle { flex: none; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 20%, var(--canvas)); border-radius: 99px; background: var(--surface); font: 800 .82rem var(--sans); }
+.chip-toggle[aria-pressed="true"] { border-color: var(--gold-ink); background: var(--gold-soft); color: var(--gold-ink); }
+.chip-toggle[aria-pressed="true"]::before { content: '✓ '; }
+.more-link { justify-self: start; min-height: 48px; margin-left: -8px; color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+/* Tap keys: cricket runs, Kabaddi points and the basketball 1-2-3. Three looks, chosen with ?keys=a|b|c.
+   Every look shows the scoring colour on the key while it is pressed and for a moment after (.hit). */
+.tap-key { min-width: 0; padding: 0; color: var(--ink); font: 800 2.45rem/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.tap-key.boundary { color: var(--team-line); }
+.act-key { min-height: 52px; font-size: .92rem; }
+.act-key.scoring-accent { color: var(--team-line); }
+
+/* a: plain numbers, no box. A border and the team colour appear only on press. */
+[data-keys="a"] :is(.tap-row, .tap-grid) { gap: 4px; }
+[data-keys="a"] .tap-key:not(.team-key) { border: 2px solid transparent; border-radius: 18px; background: transparent; font-size: 3rem; }
+[data-keys="a"] .tap-key:not(.team-key):enabled:active, [data-keys="a"] .tap-key:not(.team-key).hit {
+  border-color: var(--team-core);
+  background: color-mix(in srgb, var(--team-core) 14%, transparent);
+  color: var(--team-lo);
+}
+[data-keys="a"] .act-key { border: 0; background: color-mix(in srgb, var(--ink) 6%, var(--canvas)); }
+[data-keys="a"] .act-key.scoring-accent { background: color-mix(in srgb, var(--team-core) 12%, var(--canvas)); }
+[data-keys="a"] .act-key.danger { background: var(--danger-soft); }
+[data-keys="a"] .act-key:enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
+
+/* b: the lifted keycaps from 2edb7ec. A white face on a grey lip, or the team face for Kabaddi +1 and +2. */
+[data-keys="b"] :is(.tap-key:not(.team-key), .act-key) {
   --cap-lip: color-mix(in srgb, var(--ink) 20%, var(--canvas));
   border: 1px solid var(--cap-lip);
   border-radius: 14px;
   background: var(--surface);
-  color: var(--ink);
   box-shadow: 0 4px 0 var(--cap-lip);
 }
-:is(.cricket-pad, .kb-preview-controls, .kb-preview-counts) .key:not(.kb-preview-roster-link):enabled:active { translate: 0 3px; box-shadow: 0 1px 0 var(--cap-lip); background: var(--surface); }
-:is(.cricket-pad, .kb-preview-controls, .kb-preview-counts) .key.scoring-fill,
-:is(.cricket-pad, .kb-preview-controls, .kb-preview-counts) .key.scoring-fill:enabled:active { --cap-lip: var(--team-edge); border-color: transparent; background: linear-gradient(168deg, var(--team-hi), var(--team-core) 55%, var(--team-lo)); color: var(--team-on); }
-:is(.cricket-pad, .kb-preview-controls, .kb-preview-counts) .key.scoring-accent { color: var(--team-line); }
-:is(.cricket-pad, .kb-preview-controls) .key.danger { --cap-lip: color-mix(in srgb, var(--danger) 40%, var(--canvas)); color: var(--danger); }
+[data-keys="b"] :is(.tap-row, .tap-grid) { gap: 12px 8px; }
+[data-keys="b"] :is(.tap-key:not(.team-key), .act-key):enabled:active, [data-keys="b"] .tap-key:not(.team-key).hit { translate: 0 3px; box-shadow: 0 1px 0 var(--cap-lip); }
+[data-keys="b"] .kb-pad .tap-key:not(.team-key):not([data-action="kabaddi-counts"]) {
+  --cap-lip: var(--team-edge);
+  border-color: transparent;
+  background: linear-gradient(168deg, var(--team-hi), var(--team-core) 55%, var(--team-lo));
+  color: var(--team-on);
+}
+[data-keys="b"] .act-key.danger { --cap-lip: color-mix(in srgb, var(--danger) 40%, var(--canvas)); background: var(--surface); }
+
+/* c: one ruled strip. No box per key: a single outer edge and hairlines between the numbers. */
+[data-keys="c"] :is(.tap-row, .tap-grid, .act-row) {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--canvas));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 11%, var(--canvas));
+}
+[data-keys="c"] :is(.tap-key:not(.team-key), .act-row .act-key) { border: 0; border-radius: 0; background: var(--surface); }
+[data-keys="c"] .tap-key:not(.team-key):enabled:active, [data-keys="c"] .tap-key:not(.team-key).hit {
+  background: color-mix(in srgb, var(--team-core) 15%, var(--surface));
+  color: var(--team-lo);
+  box-shadow: inset 0 -4px 0 var(--team-core);
+}
+[data-keys="c"] .act-row .act-key.danger { background: var(--danger-soft); }
+[data-keys="c"] .act-row .act-key:enabled:active { background: var(--warm); }
+[data-keys="c"] :is(.cricket-extras, .who-body) .act-key { border: 0; background: color-mix(in srgb, var(--ink) 6%, var(--canvas)); }
+
+/* Basketball 1-2-3 inside the team tile, in the same three looks. c is the shipped hairline look below. */
+[data-keys="a"] .team-point-keys { gap: 4px; padding: 0 6px 6px; }
+[data-keys="a"] .team-point-keys .team-key { border: 2px solid transparent; border-radius: 16px; color: var(--team-on); }
+[data-keys="a"] .team-point-keys .team-key:active, [data-keys="a"] .team-point-keys .team-key.hit { border-color: var(--team-on); background: rgb(0 0 0 / 18%); }
+[data-keys="b"] .team-point-keys { gap: 10px; padding: 0 10px 14px; }
+[data-keys="b"] .team-point-keys .team-key { border: 0; border-radius: 16px; background: rgb(255 255 255 / 14%); box-shadow: 0 4px 0 rgb(0 0 0 / 30%); color: var(--team-on); }
+[data-keys="b"] .team-point-keys .team-key:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(0 0 0 / 30%); }
+.team-point-keys .team-key.hit { background: rgb(0 0 0 / 22%); }
 
 @supports not (grid-template-rows: subgrid) {
   .team { grid-template-rows: minmax(54px, auto) minmax(21px, auto) 1fr 24px auto; }
