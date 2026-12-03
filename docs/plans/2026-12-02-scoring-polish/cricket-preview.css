@@ -22,8 +22,10 @@
 }
 
 .board.cricket .cricket-hero .hero-score {
-  font-size: clamp(4.8rem, 21vw, 6.2rem);
-  font-variant-numeric: tabular-nums;
+  --score-size: 3.7rem;
+  padding-inline: 4px;
+  border-radius: 8px;
+  background: var(--team-scrim);
 }
 
 .board.cricket:has(> .inline-choice) {
@@ -36,7 +38,7 @@
 }
 
 .board.cricket:has(> .inline-choice) .cricket-hero .hero-score {
-  font-size: clamp(3.25rem, 14vw, 4rem);
+  --score-size: 3.25rem;
 }
 
 .board.cricket:has(> .inline-choice) :is(.cricket-opposition, .cricket-over, .cricket-chase) {
@@ -49,7 +51,7 @@
 }
 
 .cricket-hero .hero-score span {
-  font-size: .57em;
+  font-size: .6em;
 }
 
 .cricket-chase {

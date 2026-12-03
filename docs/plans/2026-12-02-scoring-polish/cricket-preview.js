@@ -74,7 +74,7 @@ const cricketPreview = (() => {
     const [runs, wickets] = scores[batting].split('/');
     return `<section class="innings-hero cricket-hero" data-team="${state.batting}" aria-label="Batting innings">
         <h2>${esc(names[batting])}${live ? ' batting' : ''}</h2>
-        <div class="score-line"><strong class="hero-score">${esc(runs)}<span>/${esc(wickets)}</span></strong>
+        <div class="score-line"><strong class="hero-score score-figure">${esc(runs)}<span>/${esc(wickets)}</span></strong>
           <span class="hero-meta">${esc(inningsOvers[batting])} / 20 overs</span></div>
       </section>
       <section class="panel scorer-status cricket-chase" data-team="${state.batting}" aria-label="Innings status">
@@ -118,7 +118,7 @@ const cricketPreview = (() => {
     return `<section class="cricket-pad" data-team="${batting}" aria-labelledby="cricket-pad-label">
       <div class="cricket-pad-head"><h2 id="cricket-pad-label">Score this ball</h2>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
       <div class="three cricket-runs" role="group" aria-label="Runs">${runValues.map((runs) => `<button type="button"
-        class="key${runs >= 4 ? ' scoring-accent' : ''}" data-action="cricket-run-${runs}"
+        class="key ${runs >= 4 ? 'scoring-fill' : 'scoring-accent'}" data-action="cricket-run-${runs}"
         aria-label="${runs === 0 ? 'Dot ball' : `Score ${runLabel(runs)}`}">${runs}</button>`).join('')}</div>
       <div class="two">${key(current.freeHit ? 'Run out' : 'Wicket', 'cricket-wicket', { css: 'danger' })}${key('Extras', 'cricket-extras')}</div>
     </section>`;

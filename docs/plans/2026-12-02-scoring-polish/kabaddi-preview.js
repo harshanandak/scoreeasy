@@ -53,7 +53,7 @@ const kabaddiPreview = (() => {
         const team = index === 0 ? 'A' : 'B';
         const cue = state.winner === team ? 'Winner' : scene === 'mid' && committed && opposite(state.raider) === team ? 'Raids next' : '';
         return `<section class="kb-preview-team" data-team="${team}" aria-label="${esc(name)}">
-          <h2>${esc(name)}</h2><strong>${esc(score)}</strong>
+          <h2>${esc(name)}</h2><strong class="score-figure">${esc(score)}</strong>
           ${onMat === undefined ? '' : `<p>${onMat} on mat</p><div class="kb-preview-pips" aria-hidden="true">
             ${Array.from({ length: slots }, (_, i) => `<i${i < onMat ? ' class="on"' : ''}></i>`).join('')}</div>`}
           ${cue ? `<span class="kb-preview-cue">${cue}</span>` : ''}
@@ -85,8 +85,8 @@ const kabaddiPreview = (() => {
           <div class="kb-preview-control-group">
             <h3 id="kb-quick-touch">Quick touch · back safe</h3>
             <div class="three" role="group" aria-labelledby="kb-quick-touch">
-              ${key('+1', 'kabaddi-quick-1', { css: 'kb-preview-touch scoring-accent', title: 'One touch, back safe' })}
-              ${key('+2', 'kabaddi-quick-2', { css: 'kb-preview-touch scoring-accent', title: 'Two touches, back safe' })}
+              ${key('+1', 'kabaddi-quick-1', { css: 'kb-preview-touch scoring-fill', title: 'One touch, back safe' })}
+              ${key('+2', 'kabaddi-quick-2', { css: 'kb-preview-touch scoring-fill', title: 'Two touches, back safe' })}
               ${key('3+', 'kabaddi-counts', { css: 'kb-preview-touch scoring-accent', title: 'Three or more touches, back safe' })}
             </div>
           </div>

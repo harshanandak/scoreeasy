@@ -13,7 +13,6 @@
     vb: '#fbbf24', bd: '#7c3aed', tt: '#0d9488', tennis: '#c6e83a', football: '#16a34a',
     basketball: '#f97316', hockey: '#38bdf8', kabaddi: '#e11d74', cricket: '#2563eb',
   };
-  const lightIcons = ['vb', 'tennis', 'basketball', 'hockey'];
   const goalSports = ['football', 'hockey'];
   const sceneNames = {
     mid: 'Mid-match', pause: 'Break', over: 'Match complete', first: 'First serve',
@@ -107,7 +106,7 @@
       ${serving ? '<span class="serve-mark" aria-hidden="true"></span>' : ''}
       <span class="team-name">${esc(name)}</span>
       <span class="team-cue">${cue ? `${serving ? '' : '<i class="dot" aria-hidden="true"></i>'}${esc(cue)}` : esc(status)}</span>
-      <strong class="team-score">${esc(score)}</strong>
+      <strong class="team-score score-figure"${String(score).length > 2 ? ' data-wide' : ''}>${esc(score)}</strong>
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
         : points && tag === 'section' ? `<div class="team-action keys"><div class="point-keys ${pointLayout}" role="group" aria-label="Points for ${esc(name)}">${[1, 2, 3].map((value) =>
@@ -276,14 +275,17 @@
   }
 
   function paintHeader() {
-    const options = Object.entries(sportNames).map(([id, label]) =>
-      `<option value="${id}"${id === sport ? ' selected' : ''}>${label}</option>`,
-    ).join('');
-    header.innerHTML = `<label class="sport-pick${lightIcons.includes(sport) ? ' light-identity' : ''}">
-      <span class="sr-only">Choose sport</span><select id="sport-picker">${options}</select>${sportIcon()}${icon('chevron', 'sport-caret')}
-    </label><div class="heading"><h1 id="sport-title">${sportNames[sport]}</h1>
-      <p>${isSet() ? 'Scoring board' : isPlayable() ? 'Scoring preview' : 'Scoring example'}</p></div>
-      ${match && !ended && match.phase !== 'over' ? '<button type="button" class="text-key underlined" data-action="finish">Finish</button>' : ''}`;
+    const title = sport === 'cricket' ? 'T20' : names().join(' v ');
+    const canChooseSport = !bare && !reviewPicker;
+    const sportPicker = canChooseSport ? `<select id="sport-picker" aria-label="Choose sport">${Object.entries(sportNames)
+      .map(([id, label]) => `<option value="${id}"${id === sport ? ' selected' : ''}>${label}</option>`).join('')}</select>` : '';
+    header.innerHTML = `<div class="board-header-mark" aria-hidden="true">${sportIcon()}</div>
+      <div class="board-title">
+      <p>${sportNames[sport]}${isPlayable() ? '' : ' · Example'}${canChooseSport ? icon('chevron') : ''}</p>
+      <h1 id="sport-title" title="${esc(title)}">${esc(title)}</h1>
+      ${sportPicker}
+      </div>
+      ${match && !ended && match.phase !== 'over' ? '<button type="button" class="key board-finish" data-action="finish">Finish</button>' : ''}`;
   }
 
   function paintReview() {

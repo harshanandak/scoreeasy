@@ -19,9 +19,7 @@
   align-items: center;
   min-width: 0;
   padding: 17px 10px 16px;
-  border-radius: 20px;
-  background: linear-gradient(164deg, var(--team-hi), var(--team-core) 47%, var(--team-lo));
-  color: var(--team-on);
+  border-radius: 18px;
   text-align: center;
 }
 
@@ -33,9 +31,8 @@
 }
 
 .kabaddi .kb-preview-team strong {
-  font: 800 clamp(5.4rem, min(27vw, 14svh), 7rem)/.92 var(--num);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.025em;
+  --score-size: clamp(3.5rem, 19vw, 4.6rem);
+  --score-line: .9;
 }
 
 .kabaddi:has(.inline-choice) .kb-preview-scores {
@@ -51,7 +48,7 @@
 }
 
 .kabaddi:has(.inline-choice) .kb-preview-team strong {
-  font-size: clamp(3.4rem, 17vw, 4.7rem);
+  --score-size: clamp(3.1rem, 16vw, 4.6rem);
 }
 
 .kabaddi .kb-preview-team p, .kabaddi .kb-preview-cue {
