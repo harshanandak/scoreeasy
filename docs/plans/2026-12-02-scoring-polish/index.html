@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-skin="kit-craft">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Score Easy scoring boards</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="board.css">
+  <link rel="stylesheet" href="cricket-preview.css">
+  <link rel="stylesheet" href="kabaddi-preview.css">
+  <link rel="stylesheet" href="styles/kit-craft.css">
+</head>
+<body>
+  <main class="screen" id="prototype">
+    <header class="board-head" id="board-head"></header>
+    <article class="board" id="board" aria-labelledby="sport-title"></article>
+    <details class="review" id="review">
+      <summary>Review states</summary>
+      <div class="review-body" id="review-body"></div>
+    </details>
+  </main>
+  <p class="sr-only" role="status" id="announcement"></p>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+
+  <script src="fonts.js"></script>
+  <script src="kit-fonts.js"></script>
+  <script src="sets-engine.js"></script>
+  <script src="fixtures.js"></script>
+  <script src="serve-marks.js"></script>
+  <script src="sport-icons.js"></script>
+  <script src="cricket-preview.js"></script>
+  <script src="kabaddi-preview.js"></script>
+  <script src="board.js"></script>
+</body>
+</html>
