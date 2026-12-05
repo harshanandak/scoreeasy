@@ -1,5 +1,5 @@
 import { matchStorageKey } from '../../utils/accountStorage';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/react';
@@ -42,13 +42,14 @@ describe('RouteErrorBoundary: discarding a kept match from the crash screen', ()
     vi.stubGlobal('location', { ...globalThis.location, assign, reload: vi.fn() });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await vi.dynamicImportSettled();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.mocked(Sentry.captureException).mockClear();
   });
 
-  it('offers a quiet third action on a scoring route with a kept entry, and keeps the others', () => {
+  it('offers a quiet third action on a scoring route with a kept entry, and keeps the others', async () => {
     seedQuickMatch();
     crashAt('/volleyball/quick?resume=abc');
     const alert = screen.getByRole('alert');
@@ -56,7 +57,7 @@ describe('RouteErrorBoundary: discarding a kept match from the crash screen', ()
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(within(alert).getByRole('button', { name: 'Home' })).toBeInTheDocument();
     expect(within(alert).getByRole('button', { name: /^Discard this match.*Royals v Strikers/ })).toBeInTheDocument();
-    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(Sentry.captureException).toHaveBeenCalledTimes(1));
   });
 
   it('Discard asks first, naming the match and score; Keep match leaves the entry alone', () => {
