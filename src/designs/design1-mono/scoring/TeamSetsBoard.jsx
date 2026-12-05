@@ -66,10 +66,9 @@ export default function TeamSetsBoard({
             disabled={scoringDisabled}
             aria-label={`Add point for ${h.name}`}
           >
+            {hasMark && h.serving && <span className="tsb-mark" aria-hidden="true" />}
+            {h.serving && <span className="tsb-srv sr-only">Serving</span>}
             <span className="tsb-who">{h.name}</span>
-            <span className="tsb-cue">{h.serving && <span className="tsb-srv">
-              {hasMark && <span className="tsb-mark" aria-hidden="true" />}Serving
-            </span>}</span>
             <span className="tsb-big">{h.score}</span>
             {scoringDisabled && <span className="tsb-word">Scoring paused</span>}
           </button>

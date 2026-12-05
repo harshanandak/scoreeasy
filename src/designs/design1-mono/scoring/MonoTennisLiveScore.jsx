@@ -783,8 +783,9 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
           onClick={() => canScoreCurrentSet && addPoint(h.team)} disabled={!canScoreCurrentSet}
           aria-label={`${h.name}: ${h.score}. ${scoreCardAssistiveHint}`}
         >
+          {h.serving && <span className="tsb-mark" aria-hidden="true" />}
+          {h.serving && <span className="tsb-srv sr-only">Serving</span>}
           <span className="tsb-who">{h.name}</span>
-          <span className="tsb-cue">{h.serving && <span className="tsb-srv"><span className="tsb-mark" aria-hidden="true" />Serving</span>}</span>
           <span key={scoreAnimKey[h.team === 1 ? 'left' : 'right']} className="tsb-big mono-score-animate">{h.score}</span>
           <span className="tsb-word">{h.games} {h.games === 1 ? 'game' : 'games'}</span>
         </button>)}

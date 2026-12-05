@@ -36,7 +36,7 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto auto minmax(120px, 1fr) minmax(32px, auto);
+  grid-template-rows: auto minmax(120px, 1fr) minmax(32px, auto);
   gap: 10px;
   row-gap: 2px;
   padding: 0 16px;
@@ -52,18 +52,17 @@
   border-radius: 22px;
   box-shadow: inset 0 0 0 1px var(--sb-hair), var(--sb-lift);
   display: grid;
-  grid-row: span 4;
+  grid-row: span 3;
   grid-template-rows: subgrid;
   justify-items: center;
   align-items: center;
   padding: 15px 10px 12px;
   text-align: center;
   touch-action: manipulation;
-  transition: transform 80ms ease;
 }
 
 .tsb .tsb-key:enabled:active {
-  transform: scale(0.97);
+  filter: brightness(0.96);
 }
 
 .tsb .tsb-key:disabled {
@@ -81,36 +80,37 @@
   color: var(--team-b-on);
 }
 
+/* "show the game": the sport's ball-and-action mark on the serving key, flying at the net and
+   cropped by the key's inner edge. Engine motif colour, so it can never cost text contrast. */
 .tsb-mark {
-  width: 16px;
-  height: 13px;
-  background: currentColor;
-  mask: var(--sport-mark) center / contain no-repeat;
+  position: absolute;
+  z-index: -1;
+  bottom: 2%;
+  left: 4%;
+  width: 118%;
+  aspect-ratio: 140 / 100;
+  max-height: 29%;
+  -webkit-mask: var(--sport-mark) right bottom / contain no-repeat;
+  mask: var(--sport-mark) right bottom / contain no-repeat;
+  pointer-events: none;
 }
 
-.tsb-cue { min-height: 24px; }
-
-/* serving tag: inverted (on-colour fill, team-colour text), the same gated pair as the labels */
-.tsb-srv {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 750;
-  white-space: nowrap;
+.tsb-key[data-side='right'] .tsb-mark {
+  left: auto;
+  right: 4%;
+  transform: scaleX(-1);
 }
 
-.tsb-key-a .tsb-srv {
-  background: var(--team-a-on);
-  color: var(--team-a-core);
+.tsb-key-a .tsb-mark {
+  background: var(--team-a-motif);
 }
 
-.tsb-key-b .tsb-srv {
-  background: var(--team-b-on);
-  color: var(--team-b-core);
+.tsb-key-b .tsb-mark {
+  background: var(--team-b-motif);
+}
+
+.tsb-big.mono-score-animate {
+  animation: none;
 }
 
 .tsb-who {
@@ -132,7 +132,7 @@
 }
 
 .tsb-word {
-  grid-row: 4;
+  grid-row: 3;
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -158,11 +158,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tsb .tsb-key {
-    transition: none;
-  }
-
+  .tsb .tsb-key,
   .tsb .tsb-key:enabled:active {
-    transform: none;
+    filter: none;
   }
 }

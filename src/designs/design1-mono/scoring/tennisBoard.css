@@ -20,4 +20,4 @@
   font-size: clamp(5rem, min(29vw, 20vh), 9rem);
 }
 
-.tennis-board .tsb-keys { grid-template-rows: auto auto minmax(120px, 1fr) auto; }
+.tennis-board .tsb-keys { grid-template-rows: auto minmax(120px, 1fr) auto; }

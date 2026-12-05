@@ -3,6 +3,7 @@
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   padding: 0 16px;
 }
@@ -96,18 +97,18 @@
 }
 .tgb-picker-keys button:active, .tgb-picker-cancel:active { background: var(--tgb-scrim); }
 .tgb .team-point-picker button:focus-visible { outline-color: var(--tgb-on); outline-offset: -4px; }
-.tgb-actions button:enabled:active, .tgb-whole:enabled:active { transform: scale(0.97); }
-.tgb-moment { animation: tgb-bump 260ms ease-out; }
+.tgb-actions button:enabled:active, .tgb-whole:enabled:active { filter: brightness(0.96); }
+.tgb-moment { animation: tgb-bump 220ms ease-out; }
 .tgb-whole.tgb-moment { animation-name: tgb-key-bump; }
 /* Alternate names restart the moment on consecutive goals without remounting a focused key. */
 .tgb-whole.tgb-moment[data-action='0'] { animation-name: tgb-key-bump-repeat; }
-@keyframes tgb-bump { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
-@keyframes tgb-key-bump { 0% { transform: scale(0.985); } 45% { transform: scale(1.02); } 100% { transform: scale(1); } }
-@keyframes tgb-key-bump-repeat { 0% { transform: scale(0.985); } 45% { transform: scale(1.02); } 100% { transform: scale(1); } }
+@keyframes tgb-bump { 0% { opacity: 0.72; } 100% { opacity: 1; } }
+@keyframes tgb-key-bump { 0% { filter: brightness(1.06); } 100% { filter: brightness(1); } }
+@keyframes tgb-key-bump-repeat { 0% { filter: brightness(1.06); } 100% { filter: brightness(1); } }
 @media (max-height: 680px) {
   .tgb .sb-top { padding-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tgb-moment, .tgb .tgb-whole.tgb-moment { animation: none; }
-  .tgb-actions button:enabled:active, .tgb-whole:enabled:active { transform: none; }
+  .tgb-actions button:enabled:active, .tgb-whole:enabled:active { filter: none; }
 }

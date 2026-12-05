@@ -175,7 +175,8 @@
   justify-items: center;
   align-content: center;
   min-width: 0;
-  gap: 4px;
+  min-height: 62px;
+  gap: 2px;
   text-align: center;
 }
 
