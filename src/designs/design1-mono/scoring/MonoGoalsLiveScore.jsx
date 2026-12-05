@@ -6,6 +6,7 @@ import { useTeamColours } from './useTeamColours';
 import { DEFAULT_TEAM_COLOURS } from '../../../lib/teamColour';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isGoalsMatchDecided } from '../../../utils/goalsScoring';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -78,6 +79,7 @@ export default function MonoGoalsLiveScore() {
   const [saveWarning, setSaveWarning] = useState('');
   const [overtimePeriod, setOvertimePeriod] = useState(0);
   const completion = useMatchCompletion();
+  useWakeLock(Boolean(match && match.status !== 'completed' && !completion.isCompleting));
   const scoringPrompt = useAppScoringPrompt(completion);
   const showScoringWarning = scoringPrompt.showWarning;
 

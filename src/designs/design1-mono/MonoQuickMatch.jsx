@@ -53,7 +53,7 @@ import { cloneSetsSnapshot } from '../../utils/cloneSetsSnapshot';
 import { applySetPoint, getBestOfResultScore, getSetPointState, getSetWinRule, isSetComplete } from '../../utils/quickMatchSets';
 import { broadcastServer, endChangeDue, firstServerForSet, freezeSetsFormat, serveAfterPoint, supportsSetsRules, applySetsPreset } from '../../models/setsRules';
 import { ServerChoice } from './scoring/SetsRulesControls';
-import { buildResultShareText, getShareStatusText } from '../../utils/quickMatchResult';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import KitFinish from './kit/KitFinish';
 import { finishFromQuickResult, formatDuration } from './kit/finishModel';
 import { getSetupStartLabel } from '../../utils/startActions';
@@ -78,7 +78,6 @@ import {
   setupRulesLine,
 } from './kit/setupFormats';
 import { sportIdentity, sportIdentityVars } from '../../lib/sportIdentity';
-import { shareText } from '../../mobile/share';
 import { CRICKET_RUN_VALUES } from '../../utils/cricketRunControls';
 import { buildTennisQuickDraft, getTennisQuickDraftKey } from '../../utils/tennisQuickMatch';
 import {
@@ -570,7 +569,7 @@ export default function MonoQuickMatch() {
 
   // Result state
   const [result, setResult] = useState(null);
-  const [shareStatus, setShareStatus] = useState('');
+  useWakeLock(phase === 'scoring');
 
   useEffect(() => {
     if (user?.role === 'referee') {
@@ -1128,7 +1127,6 @@ export default function MonoQuickMatch() {
         : isCricket ? cricketPreset : selectedFormatChoice(sportConfig, format, cricketPreset),
     });
     setSaveWarning('');
-    setShareStatus('');
     setVScore1(0);
     setVScore2(0);
     setGScore1(0);
@@ -1909,7 +1907,6 @@ export default function MonoQuickMatch() {
     setInnings(1);
     setBattingTeam(1);
     setResult(null);
-    setShareStatus('');
     resetSync();
     liveRef.current?.reset?.(); // drop the prior live session so the next match starts clean (R2)
     timer.reset();
@@ -1928,21 +1925,6 @@ export default function MonoQuickMatch() {
       scoringSportRef.current = sport;
       draftHydratedSportRef.current = `${sport}::${liveMatchIdRef.current}`;
       navigate(`/${sport}/quick?resume=${liveMatchIdRef.current}`, { replace: true });
-    }
-  };
-
-  const shareResult = async () => {
-    if (!result) return;
-    setShareStatus('Opening share...');
-    try {
-      const response = await shareText({
-        title: 'Score Easy result',
-        text: buildResultShareText(result, { isCricket }),
-        dialogTitle: 'Share match result',
-      });
-      setShareStatus(getShareStatusText(response));
-    } catch {
-      setShareStatus('Could not share result.');
     }
   };
 
@@ -3050,6 +3032,8 @@ export default function MonoQuickMatch() {
   return (
     <KitFinish
       model={finishModel}
+      date={result?.completedAt || result?.date}
+      venue={result?.venue}
       sportId={sport}
       sportName={sportConfig?.name}
       meta={finishMeta || undefined}
@@ -3067,7 +3051,6 @@ export default function MonoQuickMatch() {
         }
       } }}
       secondary={[
-        { label: 'Share', onClick: shareResult },
         { label: 'History', onClick: () => navigate('/history') },
         { label: 'New Match', onClick: () => resetMatchState('setup', { resetTeams: true }) },
       ]}
@@ -3075,7 +3058,6 @@ export default function MonoQuickMatch() {
         <>
           {saveWarning && <div className="mono-alert mono-alert-danger">{saveWarning}</div>}
           {result && !saveWarning && <p className="kit-fin-note" role="status">Match saved to History on this device.</p>}
-          {shareStatus && <p className="kit-fin-note" role="status">{shareStatus}</p>}
           <MatchSyncStatus clientMatchId={result?.clientMatchId || (result ? buildQuickMatchClientId(sport, result.id) : undefined)} quickMatchId={result?.id} />
         </>
       )}

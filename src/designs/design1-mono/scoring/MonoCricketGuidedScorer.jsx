@@ -1,5 +1,6 @@
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { AppScoringConfirmDialog } from '../components/AppScoringPrompt';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { useMatchCompletion } from '../../../hooks/useMatchCompletion';
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -132,6 +133,7 @@ export default function MonoCricketGuidedScorer({
   const der = useMemo(() => deriveInnings(innings, fmt), [innings, fmt]);
   const chase = useMemo(() => deriveChase(innings, fmt), [innings, fmt]);
   const completion = useMatchCompletion();
+  useWakeLock(!completion.isCompleting);
   const [confirmEarlyFinish, setConfirmEarlyFinish] = useState(false);
 
   const completionReason = (next, derived) => guidedCompletionReason(next, derived, fmt);

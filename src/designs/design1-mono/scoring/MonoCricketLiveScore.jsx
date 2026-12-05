@@ -4,6 +4,7 @@ import { BoardBar, BoardHeader, BoardOptionsSheet } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
 import { sportIdentity } from '../../../lib/sportIdentity';
 import './cricketBoard.css';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { useMatchCompletion } from '../../../hooks/useMatchCompletion';
 import { useState, useEffect, useRef } from 'react';
@@ -78,6 +79,7 @@ export default function MonoCricketLiveScore() {
   const [superOverPendingExtra, setSuperOverPendingExtra] = useState(null);
   const [saveWarning, setSaveWarning] = useState('');
   const completion = useMatchCompletion();
+  useWakeLock(Boolean(match && match.status !== 'completed' && !completion.isCompleting));
   const scoringPrompt = useAppScoringPrompt(completion);
 
   // Debounce ref for rapid clicks

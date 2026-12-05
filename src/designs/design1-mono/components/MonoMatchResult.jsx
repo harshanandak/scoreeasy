@@ -19,6 +19,8 @@ export function MonoMatchResultView({
   team1Name = 'Team 1',
   team2Name = 'Team 2',
   sets,
+  match,
+  scoringUnit,
   sportId,
   sportName,
   meta,
@@ -27,19 +29,21 @@ export function MonoMatchResultView({
   isSignedIn = false,
   cloudAuthAvailable = true,
   scorecardReady = false,
-  shareReady = false,
+  date,
+  venue,
   reduceMotion,
   onDone,
   onRematch,
   onScorecard,
-  onShare,
   onSignIn,
   syncStatus,
 }) {
-  const model = finishFromVerdict(verdict, { team1Name, team2Name, sets });
+  const model = finishFromVerdict(verdict, { team1Name, team2Name, sets, match, scoringUnit });
   return (
     <KitFinish
       model={model}
+      date={date}
+      venue={venue}
       sportId={sportId}
       sportName={sportName}
       meta={meta}
@@ -49,7 +53,6 @@ export function MonoMatchResultView({
       onDone={onDone}
       primary={onRematch ? { label: 'Rematch', onClick: onRematch } : undefined}
       secondary={[
-        { label: 'Share result', onClick: onShare, disabled: !shareReady },
         { label: 'Match details', onClick: onScorecard, disabled: !scorecardReady },
       ]}
       footer={
@@ -81,6 +84,8 @@ MonoMatchResultView.propTypes = {
   team1Name: PropTypes.string,
   team2Name: PropTypes.string,
   sets: PropTypes.arrayOf(PropTypes.object),
+  match: PropTypes.object,
+  scoringUnit: PropTypes.string,
   sportId: PropTypes.string,
   sportName: PropTypes.string,
   meta: PropTypes.string,
@@ -89,12 +94,12 @@ MonoMatchResultView.propTypes = {
   isSignedIn: PropTypes.bool,
   cloudAuthAvailable: PropTypes.bool,
   scorecardReady: PropTypes.bool,
-  shareReady: PropTypes.bool,
+  date: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  venue: PropTypes.string,
   reduceMotion: PropTypes.bool,
   onDone: PropTypes.func,
   onRematch: PropTypes.func,
   onScorecard: PropTypes.func,
-  onShare: PropTypes.func,
   onSignIn: PropTypes.func,
   syncStatus: PropTypes.node,
 };
@@ -108,7 +113,7 @@ function formatMeta(format) {
 
 /**
  * Route container: loads the completed match from local tournament storage, builds the verdict
- * (Sets engine — the reference wiring for this PR), and wires the result CTAs to navigation. A
+ * for its scoring engine, and wires the result actions to navigation. A
  * missing/incomplete match falls back to a safe recovery surface rather than a broken screen or a
  * route back into the scorer. Tournament results never offer Rematch (PR #179).
  */
@@ -138,28 +143,19 @@ export default function MonoMatchResult() {
   const teamOf = (teamId) => tournament.teams.find((t) => t.id === teamId);
   const team1Name = teamOf(match.team1Id)?.name || 'Unknown';
   const team2Name = teamOf(match.team2Id)?.name || 'Unknown';
+  const nonTeamWinner = String(match.winner || '').toLowerCase();
   const winnerSide = match.winner === match.team1Id
     ? 'team1'
     : match.winner === match.team2Id
       ? 'team2'
-      : 'none';
+      : ['draw', 'tie'].includes(nonTeamWinner) ? nonTeamWinner : 'none';
 
   const verdict = matchVerdict({
-    kind: 'sets',
+    ...match,
+    kind: config.engine === 'custom-cricket' ? 'cricket' : config.engine,
     team1: team1Name,
     team2: team2Name,
     winnerSide,
-    status: 'completed',
-    resultType: match.resultType,
-    // Pass the persisted shape through untouched — matchVerdict derives the
-    // sets-won tally from setsWon1/2, or counts sets[] for the tennis tournament
-    // save which persists no tally at all. Collapsing to `?? 0` here rendered a
-    // real result as "0–0".
-    setsWon1: match.setsWon1,
-    setsWon2: match.setsWon2,
-    score1: match.score1,
-    score2: match.score2,
-    sets: match.sets,
   });
   const format = knockout && tournament.knockoutConfig?.format ? tournament.knockoutConfig.format : tournament.format;
 
@@ -169,16 +165,20 @@ export default function MonoMatchResult() {
       team1Name={team1Name}
       team2Name={team2Name}
       sets={match.sets}
+      match={match}
+      scoringUnit={config.config?.scoringUnit}
       sportId={config.id}
       sportName={config.name}
       meta={formatMeta(format)}
-      // Tournament teams carry no picked colour yet: the engine's default pair, as on Home.
+      team1Colour={match.team1Color || teamOf(match.team1Id)?.color}
+      team2Colour={match.team2Color || teamOf(match.team2Id)?.color}
+      date={match.completedAt || match.date}
+      venue={match.venue || tournament.venue}
       isSignedIn={isAuthenticated}
       cloudAuthAvailable={cloudAuthAvailable}
       syncStatus={<TournamentMatchSyncStatus sport={sport} tournament={tournament} match={match} />}
       onDone={() => navigate(`/${sport}/tournament/${id}`, { replace: true })}
       onScorecard={() => {}}
-      onShare={() => {}}
       onSignIn={() => navigate('/login')}
     />
   );
