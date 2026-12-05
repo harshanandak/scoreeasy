@@ -138,6 +138,18 @@ describe('installChunkReloadHandler', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('never reloads an offline scorer when an uncached telemetry preload fails after startup', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    for (let launch = 0; launch < 2; launch++) {
+      clearChunkReloadAttempt(); // The cached scoring route rendered successfully.
+      const event = preloadError(new TypeError('Failed to fetch dynamically imported module: /assets/vendor-sentry-deadbeef.js'));
+      globalThis.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(reload).not.toHaveBeenCalled();
+    expect(globalThis.sessionStorage.getItem(CHUNK_RELOAD_KEY)).toBeNull();
+  });
+
   it('lets the error through while a local save failure is outstanding', () => {
     markSaveFailed('se_quickmatch_draft_volleyball_1');
     const event = preloadError(chunkError());

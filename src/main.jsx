@@ -93,6 +93,7 @@ function initSentryAfterStartup() {
   }
 
   const init = () => {
+    if (!getCurrentOnlineState()) return;
     import('@sentry/react')
       .then((Sentry) => {
         Sentry.init({
