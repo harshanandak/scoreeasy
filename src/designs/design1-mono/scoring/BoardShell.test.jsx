@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { parse } from 'postcss';
+import { createRef } from 'react';
+import SpectatorOptions from '../live/SpectatorOptions';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 
 // The scorer chrome every sport's board reuses (Kit F0). Sport-specific boards are tested on
@@ -9,7 +12,7 @@ import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './Boa
 const shellCss = readFileSync(`${import.meta.dirname}/boardShell.css`, 'utf8');
 
 describe('BoardHeader', () => {
-  it('shows the title, Live only while shared, and a Mono-strength Finish', () => {
+  it('shows the title, Live only while shared, and a neutral Finish control', () => {
     const onFinish = vi.fn();
     const { rerender } = render(<BoardHeader title="Sharks v Jets" subtitle="Volleyball" onFinish={onFinish} />);
     expect(screen.getByText('Sharks v Jets')).toBeInTheDocument();
@@ -23,26 +26,42 @@ describe('BoardHeader', () => {
     expect(screen.getByText('Live')).toHaveClass('sb-live');
   });
 
-  it('draws the sport dot only when the board passes a sport colour', () => {
-    const { container, rerender } = render(<BoardHeader title="A v B" subtitle="Cricket" onFinish={() => {}} />);
-    expect(container.querySelector('.sb-sport-dot')).toBeNull();
-    rerender(<BoardHeader title="A v B" subtitle="Cricket" sportColour="var(--sport-core)" onFinish={() => {}} />);
-    expect(container.querySelector('.sb-sport-dot')).toHaveStyle({ '--sb-sport': 'var(--sport-core)' });
+  it('keeps the sport subtitle as plain text when an existing caller passes a sport colour', () => {
+    render(<BoardHeader title="A v B" subtitle="Cricket" sportColour="var(--sport-core)" onFinish={() => {}} />);
+    expect(screen.getByText('Cricket').children).toHaveLength(0);
   });
 });
 
 describe('BoardBar', () => {
   it('always shows Undo; disabled says there is nothing to undo', () => {
-    const props = { undoHint: 'back to 3–2', onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn() };
+    const props = { undoHint: 'back to 3–2', onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn(), progress: <span>Set 2</span> };
     const { rerender } = render(<BoardBar canUndo {...props} />);
     const undo = screen.getByRole('button', { name: 'Undo last action' });
     expect(undo).toHaveClass('se-ctl');
     expect(undo).toHaveTextContent('back to 3–2');
+    expect(undo).toHaveAccessibleDescription('back to 3–2');
+    expect(undo).toHaveAttribute('title', 'back to 3–2');
+    expect(undo.querySelector('.sr-only')).toHaveTextContent('back to 3–2');
     rerender(<BoardBar canUndo={false} {...props} />);
     expect(undo).toBeDisabled();
     expect(undo).toHaveTextContent('Nothing to undo');
+    expect(undo.querySelector('.sr-only')).toHaveTextContent('Nothing to undo');
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveTextContent('More');
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(props.onMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the 3-part progress bar when supplied and keeps the legacy bar for callers without progress', () => {
+    const props = { canUndo: true, undoHint: 'back to 3–2', onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn() };
+    const view = render(<BoardBar {...props} progress={<span>Set 2</span>} />);
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('Set 2');
+    expect(screen.getByRole('group', { name: 'Match tools' })).toHaveClass('sb-bar-progress');
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveTextContent('More');
+    view.rerender(<BoardBar {...props} />);
+    expect(screen.queryByRole('group', { name: 'Match progress' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Match tools' })).not.toHaveClass('sb-bar-progress');
+    expect(screen.getByRole('button', { name: 'Undo last action' }).querySelector('.sb-undo-w')).toHaveTextContent('back to 3–2');
+    expect(screen.getByRole('button', { name: 'Match options' })).not.toHaveTextContent('More');
   });
 });
 
@@ -74,5 +93,38 @@ describe('boardShell.css', () => {
 
   it('never shrinks a .se-ctl below its 48px minimum', () => {
     expect(shellCss).not.toMatch(/\.sb-(finish|sheet-close)\s*\{[^}]*min-height/);
+  });
+
+  it('applies Craft to both scoring roots and leaves the spectator portal on the standard Kit', () => {
+    const { container } = render(<>
+      <div className="sb" data-team-board=""><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
+      <div className="sb crb"><button className="se-ctl" disabled /><button className="se-go" /></div>
+      <SpectatorOptions buttonRef={createRef()} token="preview" tv={false} onSwitchView={vi.fn()} />
+    </>);
+    const [teamUndo, teamLocked, teamForward, cricketUndo, cricketForward] = container.querySelectorAll('.sb button');
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    const spectatorDone = screen.getByRole('button', { name: 'Done' });
+    const spectatorHost = spectatorDone.closest('.sb');
+    expect(spectatorHost).toHaveClass('watch-options-host');
+
+    const washes = [];
+    const lifts = [];
+    const hairlines = [];
+    const reducedPresses = [];
+    parse(shellCss).walkRules((rule) => {
+      rule.walkDecls((declaration) => {
+        if (declaration.prop === 'background' && declaration.value.includes('radial-gradient(')) washes.push(rule.selector);
+        if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair), var(--sb-lift)') lifts.push(rule.selector);
+        if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair)') hairlines.push(rule.selector);
+        if (declaration.prop === 'transform' && declaration.value === 'none' && rule.parent.params === '(prefers-reduced-motion: reduce)') {
+          reducedPresses.push(rule.selector.replace(':active', ''));
+        }
+      });
+    });
+    const matches = (rules, elements) => elements.map(element => rules.some(selector => element.matches(selector)));
+    expect(matches(washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorHost])).toEqual([true, true, false]);
+    expect(matches(lifts, [teamForward, cricketForward, spectatorDone])).toEqual([true, true, false]);
+    expect(matches(hairlines, [teamUndo, teamLocked, cricketUndo, teamForward])).toEqual([true, true, true, false]);
+    expect(matches(reducedPresses, [teamForward, cricketForward, spectatorDone])).toEqual([true, true, false]);
   });
 });

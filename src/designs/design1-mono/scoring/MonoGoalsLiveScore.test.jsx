@@ -200,10 +200,24 @@ describe.each(['football', 'basketball', 'hockey'])('%s tournament periods', spo
     h.tournaments[0].format = { mode: 'timed', timeLimit: rules.durations.length * 60, periods: rules };
     h.tournaments[0].matches[0].draftState = { score1: 0, score2: 0, history: [], periodState: createPeriodMatch(rules, Date.now()) };
   }
+  it.runIf(sport === 'basketball')('opens the team picker without scoring, then saves and broadcasts the chosen three points', () => {
+    setup();
+    renderScorer(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose points for Red' }));
+    expect(screen.getByLabelText('Red score')).toHaveTextContent('0');
+    expect(h.point).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add +3 for Red' }));
+    expect(screen.getByLabelText('Red score')).toHaveTextContent('3');
+    expect(h.save.mock.calls.at(-1)[1].matches[0].draftState.periodState.scores[0]).toMatchObject({ A: 3, B: 0 });
+    expect(h.point.mock.calls.at(-1)[0].snapshot).toMatchObject({ pointsA: 3, pointsB: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
+    expect(screen.getByLabelText('Red score')).toHaveTextContent('0');
+  });
   it('restores a paused period without counting the reload gap and undoes its boundary', () => {
     setup();
     const view = renderScorer(false);
     act(() => vi.advanceTimersByTime(10000));
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pause clock' }));
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('0:50');
     const saved = structuredClone(h.save.mock.calls.at(-1)[1]);
@@ -211,6 +225,7 @@ describe.each(['football', 'basketball', 'hockey'])('%s tournament periods', spo
     act(() => vi.advanceTimersByTime(90000));
     renderScorer(false);
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('0:50');
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     fireEvent.click(screen.getByRole('button', { name: sport === 'football' ? 'End half' : 'End quarter' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm period end' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start next period' }));

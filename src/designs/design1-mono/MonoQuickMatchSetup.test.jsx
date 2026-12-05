@@ -377,6 +377,7 @@ it.each([['football', 2, 45], ['basketball', 4, 10], ['hockey', 4, 15]])('freeze
   // Editing a period makes the rules Custom: the summary says so.
   expect(screen.getByRole('heading', { name: /^Customised/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: `Start ${sport}` }));
+  fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
   expect(screen.getByRole('button', { name: 'Pause clock' })).toBeInTheDocument();
   const key = Object.keys(localStorage).find(key => key.startsWith(matchStorageKey(`se_quickmatch_draft_${sport}_`)));
   const draft = JSON.parse(localStorage.getItem(matchStorageKey(key)));
@@ -385,6 +386,7 @@ it.each([['football', 2, 45], ['basketball', 4, 10], ['hockey', 4, 15]])('freeze
   renderQuickMatch(`/${sport}/quick`);
   fireEvent.click(await screen.findByRole('radio', { name: 'Quick casual' }));
   fireEvent.click(screen.getByRole('button', { name: `Start ${sport}` }));
+  fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
   expect(screen.queryByRole('button', { name: 'Pause clock' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /End half|End quarter/ })).not.toBeInTheDocument();
 });

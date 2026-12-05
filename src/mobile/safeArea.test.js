@@ -30,7 +30,7 @@ describe('shared safe viewport', () => {
   it('keeps board height inside the padded viewport and avoids adding the top inset twice', () => {
     const shell = read('src/designs/design1-mono/scoring/boardShell.css');
     expect(shell).toContain('min-height: calc(100dvh - var(--se-safe-top))');
-    expect(shell).toContain('padding: 14px 16px 6px 18px');
+    expect(shell).toContain('padding: 10px 16px 12px');
     expect(shell).not.toContain('env(safe-area-inset-');
     expect(read('src/designs/design1-mono/scoring/goalsBoard.css')).toContain('padding-top: 10px');
   });

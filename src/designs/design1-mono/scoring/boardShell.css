@@ -1,7 +1,7 @@
 /* Board shell: the scorer chrome every sport's board shares (BoardShell.jsx; Kit plan 2026-10-22,
    F0). Factored out of the volleyball board (PR #157, "Refined Soft with Mono-strength controls"):
-   calm neutral chrome, sentence-case labels, hairlines instead of frames. The controls you press
-   (Finish, Undo, More, Done, dialog buttons) are the app's .se-ctl (index.css).
+   calm neutral chrome, sentence-case labels, hairlines instead of frames. Kit Craft softens the
+   app's controls inside the board only.
 
    A board's root carries `sb`; the confirm dialogs it opens carry `sb-confirm` on their backdrop
    (they render outside the root, so the variables are declared on both).
@@ -28,6 +28,14 @@
   font-family: var(--se-font-sans);
 }
 
+/* The spectator portal shares .sb, but only scorer roots get the Craft wash and controls. */
+.sb:is([data-team-board], .crb) {
+  background:
+    radial-gradient(ellipse 90% 150px at 15% 0, color-mix(in srgb, var(--sport-core, transparent) 13%, transparent), transparent),
+    radial-gradient(ellipse 75% 116px at 100% 0, color-mix(in srgb, var(--sport-core, transparent) 8%, transparent), transparent),
+    var(--se-color-canvas);
+}
+
 /* From 768px the app keeps its sticky top nav (.global-nav, min-height 56px, design1-mono/index.jsx)
    above the board; fit under it so Undo stays on screen without scrolling. */
 @media (min-width: 768px) {
@@ -36,8 +44,30 @@
   }
 }
 
-/* reset only the shell's own plain buttons; .se-ctl styles itself, and embedded app controls
-   (the live bar) keep their styles */
+.sb:is([data-team-board], .crb) :where(.se-ctl, .se-go) {
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--sb-hair), var(--sb-lift);
+}
+
+.sb:is([data-team-board], .crb) :where(.se-ctl, .se-go):disabled {
+  cursor: default;
+  border: 0;
+  background: var(--se-color-surface-warm);
+  color: var(--se-color-ink-muted);
+  box-shadow: inset 0 0 0 1px var(--sb-hair);
+}
+
+.sb:is([data-team-board], .crb) :where(.se-ctl, .se-go):enabled:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb:is([data-team-board], .crb) :where(.se-ctl, .se-go):enabled:active {
+    transform: none;
+  }
+}
+
+/* Reset only the shell's own plain buttons. */
 .sb :where(.sb-row, .sb-scrim) {
   font: inherit;
   color: inherit;
@@ -51,9 +81,12 @@
 .sb-top {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px 6px 18px;
+  gap: 12px;
+  min-height: 82px;
+  padding: 10px 16px 12px;
 }
+
+.sb-top .kit-badge { flex: none; width: 40px; height: 40px; border-radius: 12px; }
 
 .sb-title {
   flex: 1;
@@ -62,9 +95,8 @@
 
 .sb-title b {
   display: block;
-  font-size: 1.06rem;
-  font-weight: 750;
-  letter-spacing: -0.015em;
+  font: 800 clamp(1.05rem, 5vw, 1.3rem)/1.05 var(--se-font-display);
+  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -78,18 +110,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* the sport's identity as a 9px dot before the subtitle; the subtitle names the sport too */
-.sb-sport-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--sb-sport);
-  box-shadow: inset 0 0 0 1px var(--sb-hair);
-  vertical-align: 0.02em;
 }
 
 /* Live: the word plus a dot, never colour alone */
@@ -116,11 +136,15 @@
 }
 
 .sb .sb-finish {
-  padding: 0 16px;
+  flex: none;
+  padding: 0 12px;
   font-size: 0.92rem;
 }
 
 /* ---- bottom thumb zone: undo + options ---- */
+/* Default layout stays intact for callers without progress (Cricket, Kabaddi) so their
+   board-specific bar overrides keep working cleanly; 3-part Kit Craft bar applies only
+   to `.sb-bar-progress` boards (Sets, Goals, Tennis). */
 .sb-bar {
   display: grid;
   grid-template-columns: 1fr 64px;
@@ -162,6 +186,50 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sb:is([data-team-board], .crb) .sb-bar.sb-bar-progress {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.sb:is([data-team-board], .crb) .sb-bar.sb-bar-progress :is(.sb-undo, .sb-more) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 6px;
+  position: relative;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.sb-bar svg { flex: none; width: 19px; height: 19px; }
+
+.sb-progress {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  height: 62px;
+  gap: 2px;
+  text-align: center;
+}
+
+.sb-progress-label {
+  color: var(--sb-ink-2);
+  font: 700 0.7rem/1.2 var(--se-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sb-progress-value {
+  font: 800 1.45rem/1 var(--sb-num);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- options sheet: soft surface, hairline groups ---- */

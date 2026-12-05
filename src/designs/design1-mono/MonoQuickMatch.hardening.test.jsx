@@ -171,6 +171,7 @@ describe('MonoQuickMatch hardening (#106)', () => {
     render(<MonoQuickMatch />);
 
     // The deciding-score control is still enabled at 0-0 time-up.
+    fireEvent.click(screen.getByRole('button', { name: 'Choose points for Reds' }));
     const plusOne = screen.getByRole('button', { name: 'Add +1 for Reds' });
     expect(plusOne).toBeEnabled();
     fireEvent.click(plusOne);

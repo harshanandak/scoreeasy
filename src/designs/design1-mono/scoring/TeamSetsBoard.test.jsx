@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import TeamSetsBoard from './TeamSetsBoard';
+import { sportIdentity } from '../../../lib/sportIdentity';
 import { sportMarkMaskUrl } from '../../../lib/sportMarks';
 
 // Presentational contract of the Refined Soft team-colour board: it shows what the scorer tells
@@ -11,14 +13,16 @@ const halves = (servingTeam = 1) => [
   { key: 'b', team: 2, name: 'Strikers', score: 19, serving: servingTeam === 2 },
 ];
 
-function renderBoard(overrides = {}) {
+function renderBoard(overrides = {}, wrapper) {
   const props = {
     title: 'Royals v Strikers',
     subtitle: 'Volleyball · 25 pts · win by 2',
     isLive: false,
     colourStyle: { '--sport-mark': sportMarkMaskUrl('volleyball') },
     halves: halves(),
-    meta: ['Set 2', 'Sets 1–0', '18:42'],
+    progressLabel: 'Set 2',
+    progressValue: '1 – 0',
+    progressDetail: '18:42',
     setHistory: [],
     lastLine: 'Last · point Royals · 22–19',
     canUndo: true,
@@ -31,7 +35,7 @@ function renderBoard(overrides = {}) {
     onFinish: vi.fn(),
     ...overrides,
   };
-  return { props, ...render(<TeamSetsBoard {...props} />) };
+  return { props, ...render(<TeamSetsBoard {...props} />, { wrapper }) };
 }
 
 const key = (name) => screen.getByRole('button', { name: `Add point for ${name}` });
@@ -39,9 +43,9 @@ const key = (name) => screen.getByRole('button', { name: `Add point for ${name}`
 describe('TeamSetsBoard', () => {
   it('shows the match status once, as plain text', () => {
     renderBoard();
-    const meta = document.querySelector('.tsb-meta');
+    const meta = screen.getByRole('group', { name: 'Match progress' });
     expect(meta).toHaveTextContent('Set 2');
-    expect(meta).toHaveTextContent('Sets 1–0');
+    expect(meta).toHaveTextContent('1 – 0');
     expect(meta).toHaveTextContent('18:42');
     expect(screen.queryByText('Live')).toBeNull();
   });
@@ -49,6 +53,32 @@ describe('TeamSetsBoard', () => {
   it('shows Live only when the match is shared live', () => {
     renderBoard({ isLive: true });
     expect(screen.getByText('Live')).toBeInTheDocument();
+  });
+
+  it('gets the quick match sport wash from the route when no colour is passed', () => {
+    const { container } = renderBoard({}, ({ children }) => (
+      <MemoryRouter initialEntries={['/volleyball/quick']}>
+        <Routes><Route path="/:sport/quick" element={children} /></Routes>
+      </MemoryRouter>
+    ));
+    expect(container.querySelector('[data-team-board]').style.getPropertyValue('--sport-core')).toBe(sportIdentity('volleyball').core);
+  });
+
+  it('keeps the completed-set details, both corrections, and the live and sport options in More', () => {
+    renderBoard({
+      setHistory: [{ label: 'Set 1', left: 25, right: 19, winnerKey: 'a', winnerName: 'Royals' }],
+      live: <button type="button">Start live sharing</button>,
+      options: <label>Serving team<input /></label>,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    const more = within(screen.getByRole('dialog', { name: 'Match options' }));
+    expect(more.getByLabelText('Completed sets')).toHaveTextContent('Set 1 25–19, Royals won');
+    expect(more.getByRole('button', { name: 'Swap sides' })).toBeEnabled();
+    expect(more.getByRole('button', { name: 'Subtract one from Royals' })).toBeEnabled();
+    expect(more.getByRole('button', { name: 'Subtract one from Strikers' })).toBeEnabled();
+    expect(more.getByRole('button', { name: 'Start live sharing' })).toBeEnabled();
+    expect(more.getByRole('textbox', { name: 'Serving team' })).toBeEnabled();
+    expect(more.getByRole('button', { name: 'Discard match' })).toBeEnabled();
   });
 
   it('puts the ball mark on the serving key only, and moves it with the serve', () => {

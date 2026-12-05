@@ -2691,6 +2691,7 @@ export default function MonoQuickMatch() {
             onSwap={handleSideSwap} onCorrect={(team) => adjustGoalScore(team, -1)}
             onFinish={requestEndMatch} onDiscard={requestDiscardQuickMatch}
             periodControls={periodState && <GoalsPeriodControls state={periodState} remaining={periodTime.remaining} onAction={applyGoalPeriod} onFinish={requestEndMatch} locked={completion.locked} tied={gScore1 === gScore2} />}
+            period={periodState}
             notice={<ScoringNotice message={saveWarning} />}
             live={cloudAuthAvailable ? <LiveBroadcastBar broadcast={live} descriptor={liveDescriptor} enabled={liveEnabled} onEnableChange={setLiveEnabled} /> : null}
           />
@@ -2906,12 +2907,15 @@ export default function MonoQuickMatch() {
             isLive={Boolean(live?.isLive)}
             colourStyle={teamColourStyle}
             halves={boardHalves}
-            meta={[...boardStatus, timer.formatted]}
+            progressLabel={boardStatus[0]}
+            progressValue={format.type === 'best-of' ? `${leftSetsWon} – ${rightSetsWon}` : timer.formatted}
+            progressDetail={format.type === 'best-of' ? timer.formatted : undefined}
+            meta={boardStatus.slice(format.type === 'best-of' ? 2 : 1)}
             pointCue={pointCue}
             setHistory={setHistory}
             lastLine={lastWasPoint
               ? lastPointLine
-              : lastAction || 'Tap a team to score a point'}
+              : lastAction}
             canUndo={vScoreHistory.length > 0}
             undoHint={undoHint}
             onUndo={undoPoint}
