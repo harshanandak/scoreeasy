@@ -11,7 +11,7 @@ class ScoreEasyBridgeController: CAPBridgeViewController {
 class ScoreCardPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     let identifier = "ScoreCardPlugin"
     let jsName = "ScoreCard"
-    let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
     private var pending: CAPPluginCall?
     private var tempDirectory: URL?
 
