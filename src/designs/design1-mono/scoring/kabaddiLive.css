@@ -1,4 +1,4 @@
-.kb .kl-live {
+.kb :is(.kl-live, .kl-detail) {
   --kl-d-core: var(--team-a-core);
   --kl-d-line: var(--team-a-line);
   --kl-d-hi: var(--team-a-hi);
@@ -10,8 +10,6 @@
   --kl-r-on: var(--team-a-on);
   --kl-raid-colour: linear-gradient(168deg, var(--kl-r-hi), var(--kl-r-core) 52%, var(--kl-r-lo));
   --kl-def-tint: color-mix(in oklab, var(--kl-d-core) 12%, var(--se-color-surface));
-  display: grid;
-  gap: 12px;
 }
 
 .kb .kl-def-b {
@@ -29,39 +27,9 @@
   --kl-r-on: var(--team-b-on);
 }
 
-.kb .kl-raidby {
+.kb .kl-live {
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 6px;
-  min-height: clamp(110px, 22svh, 170px);
-  padding: 12px;
-  background: linear-gradient(168deg, var(--team-a-hi), var(--team-a-core) 52%, var(--team-a-lo));
-  color: var(--team-a-on);
-  text-align: center;
-}
-
-.kb .kl-raidby-b {
-  background: linear-gradient(168deg, var(--team-b-hi), var(--team-b-core) 52%, var(--team-b-lo));
-  color: var(--team-b-on);
-}
-
-.kb .kl-raidby b {
-  font: 800 clamp(1.65rem, 7vw, 2.2rem)/1.05 var(--se-font-display);
-  overflow-wrap: anywhere;
-}
-
-.kb .kl-raidby small { font-size: 0.85rem; font-weight: 700; }
-
-.kb .kl-raider-select { display: grid; gap: 5px; font-size: 0.86rem; font-weight: 750; }
-
-.kb .kl-raider-select select {
-  min-height: 48px;
-  width: 100%;
-  padding-inline: 12px;
-  border-radius: 12px;
-  color: var(--sb-ink);
-  background-color: var(--se-color-surface);
+  gap: 12px;
 }
 
 .kb .kl-raid-head {
@@ -69,6 +37,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 48px;
 }
 
 .kb .kl-raid-head h2 {
@@ -92,88 +61,6 @@
   color: var(--se-color-on-gold);
 }
 
-.kb .kl-defenders {
-  display: grid;
-  gap: 6px;
-  padding: 0 0 10px;
-  border-bottom: 1px solid var(--sb-hair);
-}
-
-.kb .kl-hint {
-  margin: 0;
-  color: var(--sb-ink-2);
-  font-size: 0.8rem;
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.kb :is(.kl-mode, .kl-tokens, .kl-counts, .kl-results) {
-  display: grid;
-  gap: 6px;
-}
-
-.kb .kl-mode { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-
-.kb .kl-mode button {
-  min-height: 48px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  font-size: 0.86rem;
-}
-
-.kb .kl-mode button[aria-pressed='true'] {
-  background: var(--kl-def-tint);
-  box-shadow: inset 0 0 0 1px var(--kl-d-line), var(--se-lift);
-}
-
-.kb .kl-tokens { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-.kb .kl-token {
-  position: relative;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2px;
-  min-height: 48px;
-  min-width: 0;
-  padding: 5px 4px;
-  border-radius: 12px;
-}
-
-.kb .kl-token b {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 0.88rem;
-  font-weight: 800;
-}
-
-.kb .kl-token-num b { font: 800 1.35rem/1 var(--sb-num); }
-.kb .kl-token small { font-size: 0.69rem; line-height: 1; }
-
-.kb .kl-token-touched {
-  color: var(--kl-d-on);
-  background: linear-gradient(168deg, var(--kl-d-hi), var(--kl-d-core) 52%, var(--kl-d-lo));
-}
-
-.kb .kl-token-out { background: var(--kl-def-tint); }
-
-.kb .kl-order {
-  position: absolute;
-  top: 2px;
-  inset-inline-start: 3px;
-  display: grid;
-  place-items: center;
-  min-width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--se-color-ink);
-  color: var(--se-color-on-ink);
-  font: 800 0.62rem/1 var(--sb-num);
-}
-
 .kb .kl-group { display: grid; gap: 6px; }
 
 .kb .kl-label {
@@ -184,7 +71,11 @@
   text-transform: uppercase;
 }
 
-.kb :is(.kl-counts, .kl-results) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kb :is(.kl-counts, .kl-results) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
 
 .kb .kl-count {
   min-height: clamp(62px, 11svh, 105px);
@@ -201,6 +92,7 @@
 
 .kb .kl-count-back { font-size: 1.2rem; }
 
+/* 3+ opened: +3 .. +7 and "1 / 2" share one row, 48px targets at 360 wide */
 .kb .kl-counts:has(.kl-count-back) {
   --kl-count-size: 1.55rem;
   grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
@@ -213,36 +105,154 @@
 }
 
 .kb .kl-result {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 3px;
   min-width: 0;
-  min-height: 62px;
+  min-height: 52px;
   padding: 6px;
   border-radius: 14px;
+  font: 800 0.95rem/1.1 var(--se-font-display);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
-.kb .kl-result b { font: 800 1rem/1.08 var(--se-font-display); }
-
-.kb .kl-result small {
-  font-size: 0.72rem;
-  font-weight: 650;
-  line-height: 1.15;
-}
-
-.kb .kl-result-safe:enabled:not(.kl-result-idle) {
-  background: var(--kl-raid-colour);
-  color: var(--kl-r-on);
-}
-
 .kb :is(.kl-result-tackled, .kl-result-raiderOut):enabled { background: var(--kl-def-tint); }
+
+/* ---- Step 2: name the defenders (optional, after the raid is already saved) ---- */
+.kb .kl-detail {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--se-color-surface);
+  box-shadow: inset 0 0 0 1px var(--sb-hair), var(--se-lift);
+}
+
+.kb .kl-detail-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sb-hair);
+}
+
+.kb .kl-detail-head h2 {
+  margin: 0;
+  font: 800 1.2rem/1.1 var(--se-font-display);
+  letter-spacing: -0.02em;
+}
+
+.kb .kl-detail-head b {
+  margin-inline-start: auto;
+  color: var(--sb-ink-2);
+  font-size: 0.86rem;
+  font-weight: 750;
+  text-align: right;
+}
+
+.kb .kl-mode {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.kb .kl-mode button {
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.kb .kl-mode button[aria-pressed='true'] {
+  background: var(--se-color-ink);
+  color: var(--se-color-on-ink);
+}
+
+.kb .kl-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kb .kl-pick {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 48px;
+  min-width: 0;
+  padding: 5px 4px;
+  border-radius: 12px;
+}
+
+.kb .kl-pick b {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.kb .kl-pick small { font-size: 0.69rem; line-height: 1; }
+
+.kb .kl-pick-touched {
+  color: var(--kl-d-on);
+  background: linear-gradient(168deg, var(--kl-d-hi), var(--kl-d-core) 52%, var(--kl-d-lo));
+}
+
+.kb .kl-pick-out { background: var(--kl-def-tint); }
+
+.kb .kl-named {
+  margin: 0;
+  color: var(--sb-ink-2);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+/* ---- bottom bar: Undo | Last raid | More, fixed height so nothing above it moves ---- */
+.kb .kl-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+
+.kb :is(.kl-undo, .kl-more) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding-inline: 14px;
+  border-radius: 14px;
+  font-size: 0.95rem;
+}
+
+.kb .kl-lastraid {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  height: 52px;
+  min-width: 0;
+  text-align: center;
+}
+
+.kb .kl-lastraid b {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 800 1.05rem/1.1 var(--se-font-display);
+}
+
+@media (max-width: 380px) {
+  .kb :is(.kl-undo, .kl-more) { gap: 6px; padding-inline: 11px; }
+}
 
 @media (max-height: 800px) {
   .kb .ko-pad { padding-top: 8px; }
   .kb .kl-live { gap: 8px; }
-  .kb .kl-defenders { padding-bottom: 8px; }
   .kb .kl-count { min-height: 66px; }
 }

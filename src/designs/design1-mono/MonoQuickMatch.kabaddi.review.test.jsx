@@ -50,7 +50,6 @@ describe('kabaddi scorer review regressions with durable storage', () => {
     const rules = resolveKabaddiRules('custom', { ...resolveKabaddiRules('quick'), end: { kind: 'target', points: 1 } });
     store(createKabaddiMatch({ format: { kabaddiRules: rules }, names }));
     const first = render(<MonoQuickMatch />);
-    fireEvent.click(screen.getByRole('button', { name: 'Raid by Royals' }));
     fireEvent.click(within(screen.getByRole('group', { name: 'Quick touch count' })).getByRole('button', { name: '+1' }));
     expect(loadData(KEY).kabaddi.state.phase).toBe('finishReview');
     expect(loadData(KEY).gScore1).toBe(1);
@@ -137,14 +136,6 @@ describe('kabaddi scorer review regressions with durable storage', () => {
     expect(loadQuickMatchDrafts().filter(draft => draft.sport === 'kabaddi')).toEqual([]);
   });
 
-  it('hides Stepped out when the boundary rule is none', () => {
-    const rules = resolveKabaddiRules('custom', { ...resolveKabaddiRules('quick'), boundary: 'none' });
-    store(createKabaddiMatch({ format: { kabaddiRules: rules }, names }));
-    render(<MonoQuickMatch />);
-    fireEvent.click(screen.getByRole('button', { name: 'Raid by Royals' }));
-    expect(screen.queryByRole('button', { name: 'Stepped out' })).toBeNull();
-  });
-
   it('reopens a completed legacy goals-format result without changing its stored outcome', () => {
     saveQuickMatch({ id: ID, sport: 'kabaddi', status: 'completed', team1: names[0], team2: names[1], score1: 23, score2: 17, winner: names[0], format: { mode: 'free' } });
     const original = loadQuickMatch(ID);
@@ -153,7 +144,7 @@ describe('kabaddi scorer review regressions with durable storage', () => {
     const result = screen.getByRole('region', { name: 'Match result' });
     expect(within(result).getByText('Royals won. Won by 6 points. Royals 23, Strikers 17.')).toBeInTheDocument();
     expect(within(result).getByRole('heading', { name: 'Winner: Royals' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Raid by Royals' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Quick touch count' })).toBeNull();
     expect(loadQuickMatch(ID)).toEqual(original);
     expect(loadQuickMatchDrafts().filter(draft => draft.sport === 'kabaddi')).toEqual([]);
   });

@@ -72,25 +72,7 @@
   letter-spacing: -0.02em;
 }
 
-/* the preview of what the marks so far would score: a dashed tag in the card's own colour */
-.kb .k5-pend {
-  position: absolute;
-  top: 38px;
-  right: 10px;
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 9px;
-  border: 2px dashed currentColor;
-  border-radius: 999px;
-  font: 800 0.95rem/1 var(--sb-num);
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-
-.kb .k5-team-b .k5-pend { right: auto; left: 10px; }
-
-/* The inner 24px stays clear of the ring, even when the pending count grows. */
+/* The inner 24px stays clear of the ring. */
 .kb .k5-foot {
   position: relative;
   display: flex;
@@ -128,13 +110,9 @@
 }
 
 .kb .k5-pip.out,
-.kb .k5-pip.out-now,
-.kb .k5-pip.coming { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.kb .k5-pip.out-now { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
 .kb .k5-pip.out { opacity: 0.65; }
 .kb .k5-pip.out-now { opacity: 0.9; }
-/* a player the marks would send out: half solid, half empty */
-.kb .k5-pip.going { background: linear-gradient(90deg, transparent 50%, currentColor 50%); box-shadow: inset 0 0 0 1.5px currentColor; }
-.kb .k5-pip.coming { opacity: 0.9; }
 .kb .k5-pip.back { box-shadow: 0 0 0 2px var(--k5-bg), 0 0 0 3.5px currentColor; }
 
 /* the named moment: for a few seconds the count and pips are replaced by what just happened */
@@ -289,17 +267,12 @@
 
 .kb .k5-cue-super { background: var(--se-color-gold); color: var(--se-color-on-gold); }
 
-.kb .k5-moment { animation: k5-bump 320ms ease-out; }
-@keyframes k5-bump { 0% { transform: scale(1.04); } 100% { transform: scale(1); } }
-
 @media (max-width: 380px) {
   .kb .k5-strip { --k5-notch: 28px; padding-inline: 10px; }
   .kb .k5-team { padding: 8px 10px 8px; }
   .kb .k5-cues { padding-inline: 10px; grid-template-columns: minmax(0, 1fr) 66px minmax(0, 1fr); }
   .kb .k5-cue { padding: 0 8px; font-size: 0.74rem; letter-spacing: 0; }
   .kb .k5-cue-dod::before { margin-right: 5px; }
-  .kb .k5-pend { top: 34px; right: 8px; }
-  .kb .k5-team-b .k5-pend { left: 8px; }
 }
 
 @media (max-height: 680px) {
@@ -310,12 +283,10 @@
   .kb .k5-pip { height: 6px; }
   .kb .k5-ring-in b { font-size: 1.25rem; }
   .kb .k5-disc-mark { width: 24px; height: 18px; }
-  .kb .k5-pend { top: 28px; height: 22px; font-size: 0.85rem; }
   .kb .k5-cues { padding-top: 6px; }
   .kb .k5-cue { min-height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kb .k5-moment { animation: none; }
   .kb .k5-flash-wrap { animation-duration: 1ms; }
 }

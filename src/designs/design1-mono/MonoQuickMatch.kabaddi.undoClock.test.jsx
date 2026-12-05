@@ -27,13 +27,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it.each([false, true])('Undo walks clock actions then reopens saved raid marks, refresh=%s', refresh => {
+const scoreOne = () => fireEvent.click(screen.getByRole('button', { name: '+1' }));
+const undoHint = () => screen.getByRole('button', { name: 'Undo last action' });
+
+it.each([false, true])('Undo walks clock actions then takes back the saved raid, refresh=%s', refresh => {
   let mounted = render(<MonoQuickMatch />);
   const reload = () => { if (refresh) { mounted.unmount(); mounted = render(<MonoQuickMatch />); } };
-  fireEvent.click(screen.getByRole('button', { name: 'Raid by Royals' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
-  act(() => vi.advanceTimersByTime(1000));
-  fireEvent.click(screen.getByRole('button', { name: /Back safe/ }));
+  scoreOne();
   act(() => vi.advanceTimersByTime(4000));
   clockTap('Pause clock');
   act(() => vi.advanceTimersByTime(3000));
@@ -41,31 +41,30 @@ it.each([false, true])('Undo walks clock actions then reopens saved raid marks, 
   const journal = structuredClone(saved().events);
   const mat = structuredClone(saved().mat);
   reload();
-  expect(screen.getByRole('button', { name: 'Undo last action' })).toHaveTextContent('Resume clock');
+  expect(undoHint()).toHaveAccessibleDescription(/Resume clock/);
   undoTap();
   expect(saved().events.at(-1).targetId).toBe(journal.at(-1).id);
   expect(saved().teams.map(teamTotal)).toEqual([1, 0]);
   expect(saved().mat).toEqual(mat);
-  expect(remainingTime(saved(), Date.now())).toBe(1195000);
+  expect(remainingTime(saved(), Date.now())).toBe(1196000);
   reload();
-  expect(screen.getByRole('button', { name: 'Undo last action' })).toHaveTextContent('Pause clock');
+  expect(undoHint()).toHaveAccessibleDescription(/Pause clock/);
   undoTap();
   expect(saved().events.at(-1).targetId).toBe(journal.at(-2).id);
   expect(saved().teams.map(teamTotal)).toEqual([1, 0]);
-  expect(remainingTime(saved(), Date.now())).toBe(1195000);
+  expect(remainingTime(saved(), Date.now())).toBe(1196000);
   reload();
-  expect(screen.getByRole('button', { name: 'Undo last action' })).toHaveTextContent('Reopen raid');
+  expect(undoHint()).toHaveAccessibleDescription('Raid 1 · back to 0–0');
   undoTap();
   expect(saved().teams.map(teamTotal)).toEqual([0, 0]);
   expect(saved().mat.map(slots => slots.length)).toEqual([7, 7]);
   expect(saved().outQueue).toEqual([[], []]);
-  expect(saved().activeRaid.draft.marks).toEqual([{ slot: 'B1', kind: 'touched' }]);
+  expect(saved().activeRaid).toBeNull();
   expect(remainingTime(saved(), Date.now())).toBe(1200000);
-  expect(remainingTime(saved(), Date.now(), 'raid')).toBe(30000);
   expect(saved().events.slice(0, journal.length)).toEqual(journal);
   reload();
-  expect(screen.getByRole('button', { name: 'Player 1, touched' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Back safe/ }));
+  expect(screen.getByRole('heading', { name: 'Royals raid' })).toBeInTheDocument();
+  scoreOne();
   expect(saved().teams.map(teamTotal)).toEqual([1, 0]);
   expect(saved().mat).toEqual(mat);
   expect(saved().events.slice(0, journal.length)).toEqual(journal);
@@ -73,9 +72,7 @@ it.each([false, true])('Undo walks clock actions then reopens saved raid marks, 
 
 it.each([false, true])('Undo elapsed half time keeps 0:00 and the landed raid after refresh=%s', refresh => {
   let mounted = render(<MonoQuickMatch />);
-  fireEvent.click(screen.getByRole('button', { name: 'Raid by Royals' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
-  fireEvent.click(screen.getByRole('button', { name: /Back safe/ }));
+  scoreOne();
   const raid = structuredClone(saved());
   act(() => vi.advanceTimersByTime(1200000));
   clockTap('Call half time');
@@ -89,8 +86,8 @@ it.each([false, true])('Undo elapsed half time keeps 0:00 and the landed raid af
   expect(saved().mat).toEqual(raid.mat);
   expect(saved().outQueue).toEqual(raid.outQueue);
   expect(saved().events.slice(0, journal.length)).toEqual(journal);
-  expect(screen.getByRole('button', { name: 'Undo last action' })).toHaveTextContent('Reopen raid');
+  expect(undoHint()).toHaveAccessibleDescription('Raid 1 · back to 0–0');
   undoTap();
-  expect(saved().activeRaid.draft.marks).toEqual([{ slot: 'B1', kind: 'touched' }]);
+  expect(saved().activeRaid).toBeNull();
   expect(saved().teams.map(teamTotal)).toEqual([0, 0]);
 });
