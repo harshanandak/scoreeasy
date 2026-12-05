@@ -46,9 +46,9 @@ function outcomeWord(entry) {
     case 'bonus': return 'Bonus only';
     case 'empty': return 'Empty raid';
     case 'tackled': return super_ ? 'Super tackle' : 'Tackled';
-    case 'selfOut': return 'Raider out';
+    case 'selfOut': return super_ ? 'Super tackle' : 'Raider out';
     case 'doOrDieFailure': return 'Do or die lost';
-    case 'mixed': return raiderLost(entry) ? 'Raider out' : 'Back safe';
+    case 'mixed': return raiderLost(entry) ? (super_ ? 'Super tackle' : 'Raider out') : 'Back safe';
     default: return 'Recorded';
   }
 }
