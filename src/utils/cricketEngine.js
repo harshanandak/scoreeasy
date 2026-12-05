@@ -332,31 +332,34 @@ export function applyDelivery(innings, delivery, format) {
     };
   }
 
+  // Strip any carried replay snapshot so repeated edits never nest rawDelivery.
+  const { rawDelivery: _rawDelivery, ...cleanDelivery } = delivery;
+
   // ---- validation: house rules & free hit ----
-  if (delivery.wicket) {
-    requireBattingBatter(innings, delivery.wicket.out);
-    if (!ALL_WICKET_TYPES.has(delivery.wicket.type)) {
-      throw new Error(`Unknown wicket type: ${delivery.wicket.type}`);
+  if (cleanDelivery.wicket) {
+    requireBattingBatter(innings, cleanDelivery.wicket.out);
+    if (!ALL_WICKET_TYPES.has(cleanDelivery.wicket.type)) {
+      throw new Error(`Unknown wicket type: ${cleanDelivery.wicket.type}`);
     }
-    if (delivery.wicket.type === 'lbw' && hr.noLBW) {
+    if (cleanDelivery.wicket.type === 'lbw' && hr.noLBW) {
       throw new Error('LBW is disabled by house rules (noLBW)');
     }
-    const { type } = delivery.wicket;
+    const { type } = cleanDelivery.wicket;
     if (innings.freeHit && !NO_BALL_WICKETS.has(type)) {
       throw new Error(`Invalid dismissal on a free hit: ${type}`);
     }
-    if (hasNoBall(delivery) && !NO_BALL_WICKETS.has(type)) {
+    if (hasNoBall(cleanDelivery) && !NO_BALL_WICKETS.has(type)) {
       throw new Error(`Invalid dismissal on a no-ball: ${type}`);
     }
-    if (hasWide(delivery) && !WIDE_WICKETS.has(type)) {
+    if (hasWide(cleanDelivery) && !WIDE_WICKETS.has(type)) {
       throw new Error(`Invalid dismissal on a wide: ${type}`);
     }
   }
 
-  const scoring = usesRunOutRuns(delivery, format)
-    ? scoreRunOut(delivery, innings.target == null ? Infinity : innings.target - deriveInnings(innings, format).runs)
-    : delivery;
-  const legal = isLegalDelivery(delivery);
+  const scoring = usesRunOutRuns(cleanDelivery, format)
+    ? scoreRunOut(cleanDelivery, innings.target == null ? Infinity : innings.target - deriveInnings(innings, format).runs)
+    : cleanDelivery;
+  const legal = isLegalDelivery(cleanDelivery);
   const legalBefore = innings.deliveries.reduce((n, d) => n + (isLegalDelivery(d) ? 1 : 0), 0);
   const legalAfter = legalBefore + (legal ? 1 : 0);
   const overCompleted = legal && legalAfter % bpo === 0;
@@ -415,9 +418,12 @@ export function applyDelivery(innings, delivery, format) {
   }
 
   // ---- stamp snapshot + append ----
+  // Store effective scoring fields so board displays (over strip, partnership loops) stay
+  // consistent with deriveInnings, while keeping cleanDelivery in rawDelivery for replay.
   const stamped = {
-    ...makeDelivery(delivery),
-    ...delivery,
+    ...makeDelivery(scoring),
+    ...scoring,
+    ...(scoring !== cleanDelivery ? { rawDelivery: cleanDelivery } : {}),
     legal,
     striker: innings.striker,
     nonStriker: innings.nonStriker,
@@ -582,10 +588,15 @@ export function editDelivery(innings, index, newFields, format) {
   const beforeD = deriveInnings(innings, format);
   const before = { runs: beforeD.runs, wkts: beforeD.wkts, striker: innings.striker };
 
+  const unwrap = (d) => {
+    if (!d.rawDelivery) return d;
+    const { rawDelivery, ...rest } = d;
+    return { ...rest, ...rawDelivery };
+  };
   const at = innings.deliveries[index];
   const prefix = innings.deliveries.slice(0, index);
   const tail = innings.deliveries.slice(index + 1);
-  const edited = { ...at, ...newFields };
+  const edited = { ...unwrap(at), ...newFields };
 
   // Rewind to the state that existed BEFORE delivery[index] (its stored snapshot).
   let state = {
@@ -603,7 +614,7 @@ export function editDelivery(innings, index, newFields, format) {
   // Replay the tail from raw fields; restore each ball's own bowler snapshot first.
   for (const d of tail) {
     state = { ...state, bowler: d.bowler };
-    state = replay(state, d);
+    state = replay(state, unwrap(d));
   }
 
   const afterD = deriveInnings(state, format);
@@ -641,8 +652,9 @@ export function deriveInnings(innings, format) {
 
   for (const recorded of innings.deliveries) {
     if (recorded.deadBall) continue; // dead ball: no runs, no ball, no credit to anyone
-    const d = usesRunOutRuns(recorded, format)
-      ? scoreRunOut(recorded, innings.target == null ? Infinity : innings.target - runs)
+    const source = recorded.rawDelivery ? { ...recorded, ...recorded.rawDelivery } : recorded;
+    const d = usesRunOutRuns(source, format)
+      ? scoreRunOut(source, innings.target == null ? Infinity : innings.target - runs)
       : recorded;
     const legal = isLegalDelivery(d);
     const short = d.overthrow ? 0 : shortRunOf(d);
