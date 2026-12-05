@@ -1,54 +1,54 @@
 .tv-board {
-  --tv-gutter: clamp(16px, 2.8vw, 64px);
-  display: grid;
-  grid-template-rows: auto minmax(min-content, 1fr) auto;
-  gap: clamp(12px, 2vh, 28px);
-  min-height: 100dvh;
-  padding: max(12px, var(--se-safe-top)) var(--tv-gutter) max(16px, var(--se-safe-bottom));
-  background: #101216;
-  color: #fff;
-  font: 700 1rem/1.2 var(--se-font-display);
+  --tv-pad: clamp(16px, 3vw, 72px);
+  display: grid; grid-template-rows: auto minmax(min-content, 1fr) auto;
+  gap: clamp(12px, 2.2vh, 32px); min-height: 100dvh;
+  padding: max(14px, var(--se-safe-top)) var(--tv-pad) max(14px, var(--se-safe-bottom));
+  /* The projector needs the Kit scrim's ink as a fully opaque surface in either theme. */
+  background-color: var(--se-color-on-gold);
+  background-color: rgb(from var(--se-color-scrim) r g b / 1);
+  color: var(--se-color-inverse); font-family: var(--se-font-sans);
 }
-.tv-header, .tv-footer, .tv-brand, .tv-team-detail { display: flex; align-items: center; gap: 12px; }
+.tv-header, .tv-controls, .tv-identity, .tv-brand, .tv-footer, .tv-qr { display: flex; align-items: center; gap: 12px; }
 .tv-header, .tv-footer { justify-content: space-between; }
-.tv-brand { font-size: clamp(.95rem, 1.5vw, 2rem); }
+.tv-header h1 { font: 800 clamp(1.45rem, 3vw, 4.6rem)/1 var(--se-font-display); letter-spacing: -.035em; }
+.tv-identity .kit-badge { width: clamp(42px, 5vw, 110px); height: auto; aspect-ratio: 1; border-radius: 24%; }
+.tv-identity .kit-badge svg { width: 66%; height: 66%; }
+.tv-brand { gap: 5px; margin-bottom: 5px; font: 650 clamp(.75rem, 1vw, 1.25rem) var(--se-font-sans); }
 .tv-brand .kit-brand-mark { color: inherit; }
-.tv-header h1, .tv-status, .tv-team-detail, .tv-qr span {
-  font: 700 clamp(.75rem, 1.25vw, 2rem)/1.3 var(--se-font-mono);
-}
-.tv-header h1, .tv-status { text-transform: uppercase; letter-spacing: .085em; }
-.tv-exit {
-  min-height: 44px; padding: 0 12px; border: 1px solid #79818d; border-radius: var(--se-radius-card);
-  background: transparent; color: #f3f4f6; font: 600 .9rem var(--se-font-sans); cursor: pointer;
-}
-.tv-board :focus-visible { outline: 3px solid white; outline-offset: 3px; }
-.tv-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 24px); }
-.tv-team {
-  display: grid; align-content: center; justify-items: start; gap: clamp(8px, 2vh, 32px);
-  padding: clamp(16px, 3.5vw, 76px); border-radius: var(--se-ctl-radius);
-  background: linear-gradient(145deg, var(--tv-team-hi), var(--tv-team-core) 55%, var(--tv-team-lo));
-  color: var(--tv-team-on);
-}
-.tv-team h2 { font: 800 clamp(1.5rem, 3.7vw, 6rem)/1.05 var(--se-font-display); overflow-wrap: anywhere; }
-.tv-team strong {
-  font: 800 clamp(4.25rem, min(18vw, 32vh), 28rem)/.98 var(--se-font-num);
-  font-variant-numeric: tabular-nums; background-color: var(--tv-team-scrim);
-  padding: 0 .09em .045em; border-radius: .08em;
-}
-.tv-team-detail { flex-wrap: wrap; min-height: 1.3em; }
-.tv-team-detail span + span::before { content: '·'; margin-right: 12px; }
-.tv-footer { gap: var(--tv-gutter); }
+.tv-status { display: flex; align-items: center; gap: .5em; text-transform: uppercase;
+  font: 650 clamp(.7rem, 1.2vw, 2rem)/1 var(--se-font-mono); letter-spacing: .06em; }
+.tv-status[data-live="true"]::before { content: ''; height: .6em; aspect-ratio: 1; background: var(--se-color-live-soft); border-radius: 50%; }
+.tv-exit.se-ctl { background: transparent; color: inherit; border: 1px solid currentColor; box-shadow: none; min-height: 48px; }
+.tv-board :focus-visible { outline: 3px solid var(--se-color-inverse); outline-offset: 3px; }
+.tv-board .broadcast-teams { gap: clamp(8px, 1vw, 22px); }
+.tv-board .broadcast-team, .tv-board .broadcast-innings { padding: clamp(20px, 4vw, 88px); gap: clamp(8px, 2vh, 32px); }
+.tv-board .broadcast-team h2, .tv-board .broadcast-innings h2 {
+  font-size: clamp(1.4rem, 3.7vw, 6rem); line-height: 1.05; }
+.tv-board .broadcast-team > strong, .tv-board .broadcast-innings > strong {
+  font-size: clamp(4.2rem, min(18vw, 32vh), 30rem); }
+.tv-board .broadcast-detail, .tv-board .broadcast-innings-meta, .tv-board .broadcast-facts h2 {
+  font-size: clamp(.85rem, 1.6vw, 2.5rem); }
+.tv-board .broadcast-facts strong { font-size: clamp(1.75rem, 3vw, 4.8rem); }
+.tv-board .broadcast-cricket { grid-template-rows: 1fr auto; }
+.tv-board .broadcast-innings { padding-block: clamp(14px, 2.5vh, 46px); gap: clamp(8px, 1.2vh, 22px); }
+.tv-board .broadcast-innings > strong { font-size: clamp(4.2rem, min(16vw, 24vh), 24rem); }
+.tv-board .broadcast-mat { gap: 0; }
+.tv-board .broadcast-raid { width: clamp(48px, 8vw, 180px); }
+.tv-board .broadcast-raid b { font-size: clamp(1.5rem, 3vw, 5rem); }
+.tv-board .broadcast-squad { gap: .6em; }
+.tv-board .broadcast-squad i { width: clamp(4px, .7vw, 16px); }
+.tv-board .broadcast-squad small { font-size: clamp(.7rem, 1.2vw, 2.2rem); }
 .tv-context { min-width: 0; overflow-wrap: anywhere; }
-.tv-context p { font-size: clamp(1.25rem, 3vw, 5rem); margin: .22em 0 0; font-variant-numeric: tabular-nums; }
-.tv-status { color: #d7dce4; }
-.tv-status[data-live="true"] { color: var(--se-color-action-on-ink); }
-.tv-qr { flex: none; display: grid; justify-items: center; gap: 5px; color: white; text-decoration: none; }
-.tv-qr svg { width: clamp(86px, min(12vw, 19vh), 248px); height: auto; }
-.tv-qr span { font-size: clamp(.69rem, .92vw, 1.4rem); }
+.tv-context p { font: 750 clamp(1.25rem, 2.8vw, 4.5rem)/1.15 var(--se-font-display); font-variant-numeric: tabular-nums; }
+.tv-qr { flex: none; color: inherit; text-decoration: none; flex-direction: row-reverse; }
+.tv-qr svg { width: clamp(85px, min(12vw, 18vh), 248px); height: auto; border-radius: 8px; }
+.tv-qr span { max-width: 8ch; font: 600 clamp(.75rem, 1.2vw, 2rem)/1.2 var(--se-font-sans); }
 @media (max-width: 600px) and (orientation: portrait) {
-  .tv-teams { grid-template-columns: 1fr; }
-  .tv-team { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .tv-team-detail { grid-column: 1 / -1; }
-  .tv-brand { gap: 5px; }
-  .tv-brand .kit-brand-mark { display: none; }
+  .tv-controls { flex-direction: column-reverse; align-items: end; gap: 8px; }
+  .tv-board .broadcast-teams:not(.broadcast-mat) { grid-template-columns: 1fr; }
+  .tv-board .broadcast-team:not(.broadcast-mat .broadcast-team) { grid-template-columns: 1fr auto; align-items: center; }
+  .tv-board .broadcast-detail { grid-column: 1 / -1; }
+  .tv-board .broadcast-mat .broadcast-team { padding-inline: 10px; }
+  .tv-qr { flex-direction: column; gap: 4px; }
+  .tv-qr span { max-width: none; }
 }

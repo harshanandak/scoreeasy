@@ -28,53 +28,6 @@
 .kw-status { display: inline-flex; flex: none; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 750; white-space: nowrap; }
 .kw-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
-/* ---- score strip: two gradient team cards, a ring between them ---- */
-.kw-strip { display: grid; grid-template-columns: var(--kw-cols); gap: 4px; align-items: stretch; }
-.kw-team {
-  grid-row: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0;
-  padding: 11px 13px 12px; border-radius: 20px;
-  box-shadow: inset 0 0 0 1px var(--kw-hair), var(--se-lift);
-}
-.kw-team-a {
-  grid-column: 1; align-items: flex-start; color: var(--team-a-on);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, white 7%, transparent), transparent 40%),
-    linear-gradient(168deg, var(--team-a-hi), var(--team-a-core) 52%, var(--team-a-lo));
-}
-.kw-team-b {
-  grid-column: 3; align-items: flex-end; color: var(--team-b-on);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, white 7%, transparent), transparent 40%),
-    linear-gradient(168deg, var(--team-b-hi), var(--team-b-core) 52%, var(--team-b-lo));
-}
-.kw-team.is-raiding { box-shadow: inset 0 0 0 1px var(--kw-hair), var(--se-lift), 0 0 0 3px var(--se-color-canvas), 0 0 0 5px color-mix(in oklab, currentColor 38%, transparent); }
-.kw-name { max-width: 100%; min-width: 0; font-size: 0.95rem; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* player pips: small and quiet; on the mat = filled, out = dashed outline */
-.kw-squad { display: inline-flex; gap: 3px; }
-.kw-team-b .kw-squad { flex-direction: row-reverse; }
-.kw-squad svg { width: 9px; height: 12.5px; overflow: visible; }
-.kw-squad svg.on { fill: currentColor; opacity: 0.92; }
-.kw-squad svg.off { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 1.6 1.6; opacity: 0.42; }
-.kw-squad-gap { height: 12.5px; }
-.kw-won { padding: 0 9px; border-radius: 999px; background: var(--se-color-surface); color: var(--se-color-ink); font-size: 0.74rem; font-weight: 800; line-height: 16px; }
-.kw-score { font: 800 clamp(3.3rem, 17vw, 4.3rem)/0.88 var(--kw-num); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-
-/* centre: the ring (raid clock around the kabaddi mark), the match clock, the half */
-.kw-mid { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; }
-.kw-mid b { font: 800 1.45rem/1 var(--kw-num); font-variant-numeric: tabular-nums; }
-.kw-mid small { min-height: 1em; color: var(--kw-ink-2); font-size: 0.74rem; font-weight: 700; line-height: 1; white-space: nowrap; }
-.kw-ring { --kw-core: var(--team-a-core); position: relative; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 2px; border-radius: 50%; background: var(--se-color-surface); box-shadow: inset 0 0 0 1px var(--kw-hair), var(--se-lift); }
-.kw-ring-b { --kw-core: var(--team-b-core); }
-.kw-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.kw-ring-track { fill: none; stroke: color-mix(in oklab, var(--kw-core) 16%, transparent); stroke-width: 3.2; }
-.kw-ring-arc { fill: none; stroke: var(--kw-core); stroke-width: 3.2; stroke-linecap: round; opacity: 0.4; transition: stroke-dasharray 1s linear; }
-.kw-ring.is-raid .kw-ring-arc { opacity: 1; }
-.kw-mark {
-  display: block; width: 24px; height: 19px; background: var(--kw-core);
-  -webkit-mask: var(--sport-mark) center / contain no-repeat; mask: var(--sport-mark) center / contain no-repeat;
-}
-
 /* under each card: who comes back first, or the named "off the court" moment */
 .kw-next-row { display: grid; grid-template-columns: var(--kw-cols); gap: 4px; padding-top: 8px; }
 .kw-side { min-width: 0; min-height: 20px; }
@@ -90,7 +43,7 @@
 @keyframes kw-pop { from { opacity: 0; transform: scale(0.94); } }
 
 /* ---- cards, tabs ---- */
-.kw-card { box-sizing: border-box; border: 1px solid var(--kw-hair); border-radius: 22px; background: var(--se-color-surface); }
+.kw-card { box-shadow: var(--se-lift); box-sizing: border-box; border: 1px solid var(--kw-hair); border-radius: 22px; background: var(--se-color-surface); }
 .kw-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .kw-card-head h2 { font: 750 1rem/1.15 var(--se-font-display); }
 .kw-tabs { margin-top: 12px; }
@@ -283,10 +236,6 @@
 /* ---- short phones (360x640): the strip gives up height so the Live tab fits ---- */
 @media (max-height: 700px) {
   .kw-top { min-height: 52px; padding: 8px 0 6px; }
-  .kw-team { gap: 5px; padding: 8px 11px 9px; }
-  .kw-score { font-size: 3.1rem; }
-  .kw-ring { width: 40px; height: 40px; }
-  .kw-mark { width: 20px; height: 16px; }
   .kw-next-row { padding-top: 6px; }
   .kw-tabs { margin-top: 8px; }
   .kw-body { padding-top: 8px; }
@@ -296,6 +245,4 @@
 }
 @media (max-width: 370px) {
   .kw { --kw-cols: minmax(0, 1fr) 66px minmax(0, 1fr); }
-  .kw-squad svg { width: 8.5px; }
-  .kw-team { padding-left: 11px; padding-right: 11px; }
 }

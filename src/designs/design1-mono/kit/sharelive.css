@@ -1,7 +1,7 @@
 /* Scorer-side live controls. Consent stays inside the scorer's existing options sheet. */
 .kit-live-offer,
 .kit-live-bar,
-.mono-sheet.kit-share-sheet {
+.kit-share-sheet {
   color: var(--se-color-ink);
   font-family: var(--se-font-sans);
 }
@@ -95,7 +95,7 @@
   background: var(--se-color-scrim);
 }
 
-.mono-sheet.kit-share-sheet {
+.kit-share-sheet {
   box-sizing: border-box;
   width: 100%;
   max-width: 440px;
@@ -129,6 +129,7 @@
 }
 
 .kit-share-livebar .se-ctl {
+  margin-inline-start: auto;
   padding: 0 14px;
 }
 

@@ -1,0 +1,72 @@
+.broadcast-teams, .broadcast-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.broadcast-team, .broadcast-innings {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px var(--se-color-line-soft), var(--se-lift);
+}
+:is(.broadcast-team, .broadcast-innings)[data-side="A"] {
+  background: linear-gradient(168deg, var(--team-a-hi), var(--team-a-core) 52%, var(--team-a-lo));
+  color: var(--team-a-on);
+}
+:is(.broadcast-team, .broadcast-innings)[data-side="B"] {
+  background: linear-gradient(168deg, var(--team-b-hi), var(--team-b-core) 52%, var(--team-b-lo));
+  color: var(--team-b-on);
+}
+.broadcast-team h2, .broadcast-innings h2, .broadcast-facts h2 {
+  margin: 0; font: 800 clamp(1.05rem, 4.4vw, 1.45rem)/1.12 var(--se-font-display);
+  letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+.broadcast-team > strong, .broadcast-innings > strong {
+  font: 800 clamp(3.6rem, 14vw, 5.2rem)/.95 var(--se-font-num);
+  font-variant-numeric: tabular-nums;
+}
+.broadcast-detail, .broadcast-innings-meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+  font: 650 .78rem/1.35 var(--se-font-sans);
+}
+.broadcast-serve { display: inline-flex; align-items: center; gap: .35em; }
+.broadcast-serve::before { content: ''; width: .45em; height: .45em; border-radius: 50%; background: currentColor; }
+.broadcast-mark {
+  pointer-events: none; position: absolute; z-index: -1; right: -18%; bottom: -8%;
+  width: 85%; aspect-ratio: 1.4; mask: var(--sport-mark) center / contain no-repeat;
+}
+.broadcast-team[data-side="A"] .broadcast-mark { background: var(--team-a-motif); }
+.broadcast-team[data-side="B"] .broadcast-mark { background: var(--team-b-motif); }
+.broadcast-cricket { display: grid; gap: 10px; height: 100%; }
+.broadcast-innings { padding: 15px 16px; background: var(--se-color-surface); color: var(--se-color-ink); }
+.broadcast-innings-meta { width: 100%; gap: 1em; border-top: 1px solid currentColor; padding-top: .5em; }
+.broadcast-facts { padding: 12px 0; background: var(--se-color-surface); color: var(--se-color-ink);
+  border: 1px solid var(--se-color-line-soft); border-radius: 18px; box-shadow: var(--se-lift); }
+.broadcast-facts section { padding: 0 14px; min-width: 0; }
+.broadcast-facts section + section { border-inline-start: 1px solid var(--se-color-line-soft); }
+.broadcast-facts h2 { font-size: .95rem; }
+.broadcast-facts strong { font: 750 1.6rem var(--se-font-num); }
+.broadcast-mat { gap: 0; position: relative; border-radius: 22px; overflow: hidden; box-shadow: var(--se-lift); }
+.broadcast-mat .broadcast-team { border-radius: 0; box-shadow: none; padding: 18px 26px 18px 12px; }
+.broadcast-mat .broadcast-team[data-side="B"] { padding: 18px 12px 18px 26px; text-align: right; justify-items: end; }
+.broadcast-raid {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center;
+  width: 50px; aspect-ratio: 1; border-radius: 50%; background: var(--se-color-surface); color: var(--se-color-ink);
+}
+.broadcast-raid svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.broadcast-raid circle { fill: none; stroke: var(--se-color-line-soft); stroke-width: 3; }
+.broadcast-raid circle[data-side="A"] { stroke: var(--team-a-core); }
+.broadcast-raid circle[data-side="B"] { stroke: var(--team-b-core); }
+.broadcast-raid b { font: 750 1.45rem/1 var(--se-font-num); font-variant-numeric: tabular-nums; }
+.broadcast-squad, .broadcast-squad > span { display: flex; align-items: center; gap: 2px; }
+.broadcast-squad { gap: 5px; }
+.broadcast-squad i { width: clamp(3px, 1vw, 6px); aspect-ratio: 1; border-radius: 50%; border: 1px solid currentColor; }
+.broadcast-squad i[data-on="true"] { background: currentColor; }
+.broadcast-squad small { font: 650 .68rem/1 var(--se-font-sans); }

@@ -5,7 +5,7 @@ export const APP_CONFIRM_FOCUSABLE_SELECTOR = 'button, [href], input, select, te
 // Shared modal-surface selector. The MonoSheet bottom-sheet primitive reuses the
 // app-confirm focus-trap machinery, so both surfaces must qualify as "topmost"
 // modals for stacking-aware Escape/Tab handling.
-export const APP_MODAL_SURFACE_SELECTOR = '.app-confirm-dialog, .mono-sheet';
+export const APP_MODAL_SURFACE_SELECTOR = '.app-confirm-dialog, .mono-sheet, .kit-share-sheet';
 
 export function isTopmostModalSurface(surfaceElement, selector = APP_MODAL_SURFACE_SELECTOR) {
   if (!surfaceElement?.isConnected) return false;

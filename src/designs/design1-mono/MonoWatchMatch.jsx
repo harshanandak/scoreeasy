@@ -27,28 +27,19 @@ import PropTypes from 'prop-types';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useQuery, usePaginatedQuery, useConvexConnectionState } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
-import VolleyballScorebug from './scorecard/VolleyballScorebug';
-import TennisScorebug from './scorecard/TennisScorebug';
-import LineScore from './scorecard/LineScore';
-import GenericTimeline from './scorecard/GenericTimeline';
-import { tabularNums, eyebrowStyle } from './scorecard/scorecardStyles';
+import { BrandMark, SportBadge } from './kit/KitParts';
+import { sportIdentityVars } from '../../lib/sportIdentity';
+import ShareLiveMatch from './live/ShareLiveMatch';
+import BroadcastTeams from './live/BroadcastTeams';
 import ReportMatch from './live/ReportMatch';
 import { getSportById } from '../../models/sportRegistry';
 import './kit/history.css';
-import './mono.css';
+import './kit/live.css';
+import './live/watchMatch.css';
 import TvScoreboard from './live/TvScoreboard';
 import { useTvControls } from './live/useTvControls';
 
-// A live match with no event in this window reads as PAUSED / DELAY (research
-// §2 "Stale / paused"). 90s mirrors the spec.
 const STALE_MS = 90000;
-
-// How often we re-render purely so the staleness clock advances. The staleness
-// cue (PAUSED) is derived from `Date.now() - lastEventAt`; without a periodic
-// re-render it would only flip when a NEW snapshot arrives — which by definition
-// never happens once the operator goes quiet. A coarse 15s tick is enough to
-// surface PAUSED within the ~90s window without being a busy loop.
-const STALE_TICK_MS = 15000;
 
 const TABS = ['Feed', 'Scorecard', 'Stats'];
 
@@ -56,21 +47,6 @@ const TABS = ['Feed', 'Scorecard', 'Stats'];
 // link answers in well under a second; 10s is long enough for a slow court
 // connection and short enough that nobody stares at grey bars wondering.
 const SNAPSHOT_WAIT_MS = 10000;
-
-/**
- * Forces a re-render on a fixed interval so time-derived UI (the PAUSED / stale
- * cue) updates even when no new data arrives. Returns a monotonically rising
- * tick the caller can read to keep the value "live"; the value itself is unused
- * beyond triggering the render. The interval is cleared on unmount.
- */
-function useStaleTick(intervalMs = STALE_TICK_MS) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return tick;
-}
 
 /**
  * Derives a coarse connection status from Convex's connectionState() for the
@@ -88,39 +64,11 @@ function deriveConnectionStatus(state) {
   return 'offline';
 }
 
-/**
- * Calm banner shown when the spectator's live connection drops. Distinct copy
- * for the transient reconnecting state vs a sustained offline outage; reuses the
- * mono.css alert surface. role=status + aria-live=polite so screen readers are
- * notified without stealing focus.
- */
 function ConnectionBanner({ status }) {
   if (status === 'online') return null;
-  const reconnecting = status === 'reconnecting';
-  return (
-    <div
-      className="mono-alert mono-alert-info"
-      role="status"
-      aria-live="polite"
-      style={{ margin: 0, padding: '8px 16px', borderRadius: 0, textAlign: 'center' }}
-    >
-      <p
-        className="font-mono"
-        style={{
-          margin: 0,
-          fontSize: '0.6875rem',
-          fontWeight: 700,
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          color: 'var(--muted-foreground)',
-        }}
-      >
-        {reconnecting
-          ? 'Reconnecting to live updates…'
-          : 'You’re offline — scores may be out of date'}
-      </p>
-    </div>
-  );
+  return <p className="watch-connection" role="status" aria-live="polite">
+    {status === 'reconnecting' ? 'Reconnecting to live updates…' : 'You’re offline — scores may be out of date'}
+  </p>;
 }
 
 ConnectionBanner.propTypes = {
@@ -136,214 +84,37 @@ function formatClock(at) {
   return `${hh}:${mm}`;
 }
 
-/** Winner label from the snapshot: sets are primary, points break ties only. */
-function winnerName(snapshot, nameA, nameB) {
-  if (snapshot.setsA !== snapshot.setsB) {
-    return snapshot.setsA > snapshot.setsB ? nameA : nameB;
+function PinnedScorebug({ snapshot, meta, now }) {
+  const sport = getSportById(snapshot.sport);
+  const { periodClock: clock, periodLabel, status } = snapshot;
+  const final = status === 'final';
+  const paused = status === 'paused' || (clock
+    ? clock.startedAt == null || clock.phase !== 'playing'
+    : now - snapshot.lastEventAt > STALE_MS);
+  const badge = final ? (isAbandoned(snapshot) ? ABANDONED_LABEL : 'FINAL') : paused ? 'PAUSED' : 'LIVE';
+  const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'games' : 'sets';
+  let period = periodLabel || (sport.engine === 'sets' ? `${snapshot.setsA}–${snapshot.setsB} ${unit}` : '');
+  if (snapshot.sport === 'cricket' && periodLabel && snapshot.currentUnit) period = `Innings ${snapshot.currentUnit}`;
+  if (clock) {
+    const time = final ? `${formatPeriodClock(clock.playedSeconds ?? clock.elapsed)} played` :
+      clock.startedAt == null ? 'paused' : formatPeriodClock(clockRemaining(clock, now));
+    period = [period, time].filter(Boolean).join(' · ');
   }
-  if (snapshot.pointsA !== snapshot.pointsB) {
-    return snapshot.pointsA > snapshot.pointsB ? nameA : nameB;
-  }
-  return null;
-}
-
-/** Live-pulse dot — solid green when live; dimmed + static when stale/final. */
-function PulseDot({ dim }) {
   return (
-    <span
-      aria-hidden="true"
-      style={{
-        display: 'inline-block',
-        width: 8,
-        height: 8,
-        borderRadius: '50%',
-        background: dim ? 'var(--muted-foreground)' : 'var(--primary)',
-      }}
-    />
-  );
-}
-
-PulseDot.propTypes = {
-  dim: PropTypes.bool.isRequired,
-};
-
-/**
- * Pinned scorebug — driven ENTIRELY by the snapshot (correct current state)
- * plus names from getMeta. Deliberately NOT a per-sport scorebug: those
- * recompute from the full event log, which the egress contract keeps off this
- * reactive path. Sticky, var(--card), 2px bottom rule, no shadow (chrome gets
- * hairlines, not shadows).
- */
-function PinnedScorebug({ snapshot, nameA, nameB, kiosk }) {
-  // Re-render on a timer so the staleness clock advances even when no new
-  // snapshot arrives — otherwise PAUSED would never appear after the operator
-  // goes quiet (see useStaleTick). The tick value itself is intentionally unused.
-  useStaleTick();
-  const [, tickClock] = useState(0);
-  useEffect(() => {
-    if (!snapshot.periodClock || snapshot.status === 'final') return;
-    const interval = setInterval(() => tickClock(v => v + 1), 1000);
-    return () => clearInterval(interval);
-  }, [snapshot.periodClock, snapshot.status]);
-
-  const isFinal = snapshot.status === 'final';
-  const stale = !isFinal && !snapshot.periodClock && Date.now() - snapshot.lastEventAt > STALE_MS;
-
-  let eyebrow = 'LIVE';
-  if (isFinal) eyebrow = isAbandoned(snapshot) ? ABANDONED_LABEL : 'FINAL';
-  else if (snapshot.periodClock && (snapshot.periodClock.startedAt == null || snapshot.periodClock.phase !== 'playing')) eyebrow = 'PAUSED';
-  else if (snapshot.status === 'paused') eyebrow = 'PAUSED';
-
-  const winner = isFinal && !isAbandoned(snapshot) ? winnerName(snapshot, nameA, nameB) : null;
-  const periodLine = snapshot.periodClock ? `${snapshot.periodLabel || `Q${snapshot.currentUnit}`} · ${isFinal ? `${formatPeriodClock(snapshot.periodClock.playedSeconds ?? snapshot.periodClock.elapsed)} played` : snapshot.periodClock.startedAt == null ? 'paused' : formatPeriodClock(clockRemaining(snapshot.periodClock, Date.now()))}` : snapshot.periodLabel
-    ? snapshot.periodLabel
-    : getSportById(snapshot.sport)?.engine === 'sets'
-      ? `${snapshot.setsA}–${snapshot.setsB} sets`
-      : getSportById(snapshot.sport)?.name;
-
-  const scoreSize = kiosk ? '3.25rem' : '2rem';
-
-  // Single spoken summary of the live score + status, announced politely and
-  // atomically whenever any part changes. The visual score below is built from
-  // many decorative spans (serve dot, en-dash, winner caret) that read poorly
-  // one-by-one, so this dedicated string is the screen-reader source of truth.
-  const statusWord = stale ? 'paused' : eyebrow.toLowerCase();
-  const spokenScore = `${nameA} ${snapshot.pointsA}, ${nameB} ${snapshot.pointsB}. ${periodLine}. ${statusWord}.`;
-
-  return (
-    <header
-      aria-label="Match scorebug"
-      style={{
-        // Stickiness is owned by the wrapper in the page body so the scorebug and
-        // the tab bar pin together; this header only paints its own surface.
-        background: 'var(--card)',
-        borderBottom: '2px solid var(--foreground)',
-        padding: kiosk ? '20px 24px' : '12px 16px',
-      }}
-    >
-      {/* Screen-reader source of truth for the live score + status. Polite +
-          atomic so it re-announces the whole line on every change without
-          interrupting; the visual rows below are aria-hidden to avoid the
-          decorative spans being read out one fragment at a time. */}
+    <header aria-label="Match scorebug" className="watch-score">
       <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {spokenScore}
+        {meta?.teamA?.name ?? 'Team A'} {snapshot.pointsA}, {meta?.teamB?.name ?? 'Team B'} {snapshot.pointsB}. {periodLabel}. {badge.toLowerCase()}.
       </p>
-
-      <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        {/* Team A */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          {snapshot.servingTeam === 'A' ? (
-            <span
-              role="img"
-              aria-label="Serving"
-              style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)', flexShrink: 0 }}
-            />
-          ) : null}
-          <span
-            style={{
-              fontWeight: winner === nameA ? 900 : 700,
-              fontSize: kiosk ? '1.125rem' : '0.9375rem',
-              color: 'var(--foreground)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {winner === nameA ? `▸ ${nameA}` : nameA}
-          </span>
-        </div>
-
-        {/* Center score */}
-        <div
-          className="font-mono"
-          style={{
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: 8,
-            fontSize: scoreSize,
-            fontWeight: 800,
-            letterSpacing: '-0.02em',
-            color: 'var(--foreground)',
-            ...tabularNums,
-          }}
-        >
-          <span>{snapshot.pointsA}</span>
-          <span style={{ color: 'var(--muted-foreground)' }}>–</span>
-          <span>{snapshot.pointsB}</span>
-        </div>
-
-        {/* Team B */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-          <span
-            style={{
-              fontWeight: winner === nameB ? 900 : 700,
-              fontSize: kiosk ? '1.125rem' : '0.9375rem',
-              color: 'var(--foreground)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {winner === nameB ? `▸ ${nameB}` : nameB}
-          </span>
-          {snapshot.servingTeam === 'B' ? (
-            <span
-              role="img"
-              aria-label="Serving"
-              style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)', flexShrink: 0 }}
-            />
-          ) : null}
-        </div>
+      <div className="watch-heading">
+        <SportBadge sportId={snapshot.sport} />
+        <div><h1>{sport.name}</h1>{period && <p>{period}</p>}</div>
+        <span className={badge === 'LIVE' ? 'kit-live-status' : 'kit-live-paused'}>{badge}</span>
       </div>
-
-      {/* Status + period summary line (visual only; spoken via the live region
-          above so screen readers get one clean summary, not the badge spans). */}
-      <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-        <p style={{ ...eyebrowStyle }}>{periodLine}</p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {stale ? (
-            <span
-              className="font-mono"
-              style={{
-                padding: '1px 8px',
-                border: '1px solid var(--foreground)',
-                borderRadius: 'var(--radius)',
-                fontSize: '0.625rem',
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                color: 'var(--muted-foreground)',
-              }}
-            >
-              PAUSED
-            </span>
-          ) : null}
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <PulseDot dim={isFinal || stale} />
-            <span
-              style={{
-                fontFamily: 'var(--se-font-mono, monospace)',
-                fontSize: '0.6875rem',
-                fontWeight: 800,
-                letterSpacing: '0.08em',
-                color: isFinal ? 'var(--foreground)' : 'var(--primary)',
-              }}
-            >
-              {eyebrow}
-            </span>
-          </span>
-        </div>
-      </div>
+      <BroadcastTeams snapshot={snapshot} meta={meta} />
     </header>
   );
 }
-
-PinnedScorebug.propTypes = {
-  snapshot: PropTypes.object.isRequired,
-  nameA: PropTypes.string.isRequired,
-  nameB: PropTypes.string.isRequired,
-  kiosk: PropTypes.bool.isRequired,
-};
+PinnedScorebug.propTypes = { snapshot: PropTypes.object.isRequired, meta: PropTypes.object, now: PropTypes.number.isRequired };
 
 /**
  * The Feed: list of public events (timestamp + description + score-after),
@@ -359,7 +130,7 @@ function FeedPanel({ events, nameA, nameB, loadMore, canLoadMore }) {
 
   if (rows.length === 0) {
     return (
-      <p style={{ margin: 0, padding: '16px 0', fontSize: '0.875rem', color: 'var(--muted-foreground)' }}>
+      <p className="watch-empty">
         No plays yet.
       </p>
     );
@@ -367,7 +138,7 @@ function FeedPanel({ events, nameA, nameB, loadMore, canLoadMore }) {
 
   return (
     <section aria-label="Commentary feed">
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      <ol className="watch-feed">
         {rows.map((e) => {
           const team = e.team === 'A' ? nameA : e.team === 'B' ? nameB : null;
           // servingAfter names the team holding serve once this event settled.
@@ -384,31 +155,10 @@ function FeedPanel({ events, nameA, nameB, loadMore, canLoadMore }) {
                     ? 'Correction (undo)'
                     : e.type.replace(/_/g, ' ');
           return (
-            <li
-              key={e.seq}
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: 10,
-                padding: '10px 0',
-                borderBottom: '1px solid color-mix(in oklch, var(--foreground) 14%, transparent)',
-              }}
-            >
-              <span
-                className="font-mono"
-                style={{ fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.04em', color: 'var(--muted-foreground)', ...tabularNums }}
-              >
-                {formatClock(e.at)}
-              </span>
-              <span style={{ flex: 1, minWidth: 0, fontSize: '0.875rem', color: 'var(--foreground)' }}>
-                {e.commentary ? e.commentary : description}
-              </span>
-              <span
-                className="font-mono"
-                style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--foreground)', ...tabularNums }}
-              >
-                {e.runningA}–{e.runningB}
-              </span>
+            <li key={e.seq}>
+              <time>{formatClock(e.at)}</time>
+              <span>{e.commentary || description}</span>
+              <strong>{e.runningA}–{e.runningB}</strong>
             </li>
           );
         })}
@@ -417,21 +167,7 @@ function FeedPanel({ events, nameA, nameB, loadMore, canLoadMore }) {
         <button
           type="button"
           onClick={() => loadMore(30)}
-          className="font-mono cursor-pointer"
-          style={{
-            marginTop: 12,
-            minHeight: 40,
-            width: '100%',
-            background: 'transparent',
-            border: '1px solid color-mix(in oklch, var(--border) 22%, transparent)',
-            borderRadius: 'var(--radius)',
-            fontSize: '0.6875rem',
-            fontWeight: 700,
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-            color: 'var(--primary)',
-          }}
-        >
+          className="se-ctl watch-load">
           Load earlier plays
         </button>
       ) : null}
@@ -447,127 +183,46 @@ FeedPanel.propTypes = {
   canLoadMore: PropTypes.bool.isRequired,
 };
 
-/**
- * The Scorecard tab — driven ENTIRELY by the operator-pushed SNAPSHOT, never by
- * the event log. listEvents is a paginated tail (the feed), so deriving a
- * scorecard from a single page would show a partial/stale picture; the snapshot
- * is always current and config-independent (§87d). Per-period line scores and
- * cricket's batting/bowling card need the complete ORDERED log (which the public
- * whitelist also strips for cricket) and have no snapshot field yet — tracked in
- * scoreeasy-rvc.
- */
-function ScorecardPanel({ scorecardKind, snapshot, nameA, nameB }) {
-  if (scorecardKind === 'volleyball') {
-    const state = {
-      currentSet: snapshot.currentUnit,
-      unitLabel: snapshot.periodLabel?.startsWith('Game ') ? 'Game' : 'Set',
-      pointsA: snapshot.pointsA,
-      pointsB: snapshot.pointsB,
-      setsA: snapshot.setsA,
-      setsB: snapshot.setsB,
-      servingTeam: snapshot.servingTeam ?? null,
-      pointState: 'normal',
-    };
-    return <VolleyballScorebug state={state} teamA={nameA} teamB={nameB} />;
+/** All rows come from the same public snapshot, including after an undo. */
+function ScorecardPanel({ snapshot, nameA, nameB }) {
+  const { sport, setScores = [], pointsA, pointsB, periodLabel, periodClock } = snapshot;
+  const setSport = getSportById(sport)?.engine === 'sets';
+  const tennis = sport === 'tennis';
+  const cricket = sport === 'cricket';
+  const final = snapshot.status === 'final' && !isAbandoned(snapshot);
+  const unit = ['badminton', 'tabletennis'].includes(sport) ? 'Game' : 'Set';
+  const rows = [];
+  if (setSport || periodClock) {
+    setScores.forEach(({ a, b }, i) => {
+      const label = setSport ? `${unit} ${i + 1}` : i >= periodClock.regulationCount
+        ? `Extra ${i + 1 - periodClock.regulationCount}` : sport === 'football' ? `Half ${i + 1}` : `Q${i + 1}`;
+      rows.push({ label, a, b });
+    });
   }
-  if (scorecardKind === 'tennis') {
-    // From the snapshot (§87d): games -> currentSet, sets -> setScores, current
-    // game points -> periodLabel ("40-30"), parsed back into the ladder labels.
-    const [labelA = '0', labelB = '0'] = (snapshot.periodLabel || '0-0').split('-');
-    const state = {
-      sets: snapshot.setScores,
-      currentSet: { gamesA: snapshot.pointsA, gamesB: snapshot.pointsB },
-      currentGame: { labelA, labelB },
-      server: snapshot.servingTeam ?? null,
-      isMatchPoint: false,
-      isSetPoint: false,
-      isBreakPoint: false,
-    };
-    return <TennisScorebug state={state} teamA={nameA} teamB={nameB} />;
-  }
-  if (scorecardKind === 'goals' || scorecardKind === 'lines') {
-    // Legacy snapshots stay total-only — take the
-    // authoritative totals straight from the snapshot (re-summing a partial event
-    // page would be wrong). isFinalResult gates the winner highlight so a LIVE
-    // match isn't shown as decided.
-    return (
-      <>
-        {snapshot.periodClock && <table aria-label="Period scores" style={{ width: '100%', marginBottom: 16 }}>
-          <caption>Score by period</caption><thead><tr><th>Period</th><th>{nameA}</th><th>{nameB}</th></tr></thead>
-          <tbody>{snapshot.setScores.map((score, i) => <tr key={i}><th>{i >= snapshot.periodClock.regulationCount ? `Extra ${i + 1 - snapshot.periodClock.regulationCount}` : snapshot.sport === 'football' ? `Half ${i + 1}` : `Q${i + 1}`}</th><td>{score.a}</td><td>{score.b}</td></tr>)}</tbody>
-        </table>}
-      <LineScore
-        totals={{ a: snapshot.pointsA, b: snapshot.pointsB }}
-        isFinalResult={snapshot.status === 'final' && !isAbandoned(snapshot)}
-        teamA={nameA}
-        teamB={nameB}
-      />
-      </>
-    );
-  }
-  return <SnapshotSummary snapshot={snapshot} nameA={nameA} nameB={nameB} />;
+  if (setSport) {
+    if (snapshot.currentUnit > setScores.length) rows.push({ label: `${unit} ${snapshot.currentUnit}`, a: pointsA, b: pointsB });
+    if (tennis && periodLabel) {
+      const [a, b] = periodLabel.split('-');
+      if (a !== undefined && b !== undefined) rows.push({ label: 'Game points', a, b });
+    }
+    rows.push({ label: unit === 'Game' ? 'Games won' : 'Sets won', a: snapshot.setsA, b: snapshot.setsB });
+  } else rows.push({ label: cricket ? 'Runs' : final ? 'Final' : 'Total', a: pointsA, b: pointsB });
+  const region = cricket ? 'Match summary' : setSport ? 'Set scores' : 'Line score';
+  return <section className="watch-card" aria-label={region}>
+    <table className="watch-table" aria-label={periodClock ? 'Period scores' : region}>
+      <thead><tr><th scope="col">{setSport ? unit : periodClock ? 'Period' : 'Score'}</th>
+        <th scope="col">{nameA}</th><th scope="col">{nameB}</th></tr></thead>
+      <tbody>{rows.map(({ label, a, b }) => <tr key={label}>
+        <th scope="row">{label}</th>
+        <td data-winner={label === 'Final' && a > b || undefined}>{a}</td>
+        <td data-winner={label === 'Final' && b > a || undefined}>{b}</td>
+      </tr>)}</tbody>
+    </table>
+    {cricket && periodLabel && <p className="watch-note">{periodLabel}</p>}
+    {setSport && !snapshot.servingTeam && !final && <p className="watch-note">Server unknown</p>}
+  </section>;
 }
-
-ScorecardPanel.propTypes = {
-  scorecardKind: PropTypes.string.isRequired,
-  snapshot: PropTypes.object.isRequired,
-  nameA: PropTypes.string.isRequired,
-  nameB: PropTypes.string.isRequired,
-};
-
-/**
- * Generic / cricket fallback scorecard: the authoritative snapshot score line.
- * Cricket's per-ball card + narrative stats (lead changes, biggest run, scoring
- * rate) need the complete ordered log the public surface doesn't expose — those
- * are tracked in scoreeasy-rvc; here we show what is always correct.
- */
-function SnapshotSummary({ snapshot, nameA, nameB }) {
-  // Per-side score only. We deliberately do NOT render "X leads by N": cricket is
-  // the only real consumer of this fallback, and there pointsA/pointsB are each
-  // side's CUMULATIVE runs — so during the first innings the not-yet-batted side
-  // is structurally 0, and "leads by 150" / a "150–0" margin would be misleading
-  // (a chase is also won by wickets, not the run delta). The periodLabel carries
-  // the authoritative live line ("India 150/3 (25.2 ov)").
-  // Key by SIDE, not name — team names are user data and can legitimately collide
-  // (intra-squad scrimmage, identical placeholders), which would dup the React key.
-  const rows = [
-    { side: 'A', name: nameA, score: snapshot.pointsA },
-    { side: 'B', name: nameB, score: snapshot.pointsB },
-  ];
-  return (
-    <section aria-label="Match summary" style={{ borderTop: '2px solid var(--foreground)', paddingTop: 12 }}>
-      {rows.map((r) => (
-        <div
-          key={r.side}
-          style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '6px 0' }}
-        >
-          <span
-            style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--foreground)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-          >
-            {r.name}
-          </span>
-          <span
-            className="font-mono"
-            style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--foreground)', ...tabularNums }}
-          >
-            {r.score}
-          </span>
-        </div>
-      ))}
-      {snapshot.periodLabel ? (
-        <p style={{ margin: '8px 0 0', fontSize: '0.875rem', color: 'var(--muted-foreground)' }}>
-          {snapshot.periodLabel}
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-SnapshotSummary.propTypes = {
-  snapshot: PropTypes.object.isRequired,
-  nameA: PropTypes.string.isRequired,
-  nameB: PropTypes.string.isRequired,
-};
+ScorecardPanel.propTypes = { snapshot: PropTypes.object.isRequired, nameA: PropTypes.string.isRequired, nameB: PropTypes.string.isRequired };
 
 /**
  * Stats tab — authoritative aggregates from the always-current SNAPSHOT (never
@@ -585,24 +240,14 @@ function StatsPanel({ snapshot, nameA, nameB }) {
     { id: 'b-points', label: `${nameB} points`, value: snapshot.pointsB },
     ...(hasSets ? [{ id: 'sets', label: 'Sets', value: `${snapshot.setsA}–${snapshot.setsB}` }] : []),
     { id: 'period', label: engine === 'goals' ? 'Match format' : 'Period', value: snapshot.periodLabel || (hasSets ? `#${snapshot.currentUnit}` : '—') },
-    { id: 'serving', label: 'Serving', value: serving },
+    ...(hasSets ? [{ id: 'serving', label: 'Serving', value: serving }] : []),
   ];
 
   return (
-    <section aria-label="Match stats" style={{ borderTop: '2px solid var(--foreground)', paddingTop: 12 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
-        {cells.map((c) => (
-          <div key={c.id} style={{ minWidth: 0 }}>
-            <p style={eyebrowStyle}>{c.label}</p>
-            <p
-              className="font-mono"
-              style={{ margin: '2px 0 0', fontSize: '1.125rem', fontWeight: 800, color: 'var(--foreground)', ...tabularNums }}
-            >
-              {c.value}
-            </p>
-          </div>
-        ))}
-      </div>
+    <section className="watch-card" aria-label="Match stats">
+      <dl className="watch-stats">{cells.map(({ id, label, value }) =>
+        <div key={id}><dt>{label}</dt><dd>{value}</dd></div>
+      )}</dl>
     </section>
   );
 }
@@ -615,33 +260,10 @@ StatsPanel.propTypes = {
 
 /** Loading skeleton — neutral bars, no spinner. */
 function WatchSkeleton() {
-  const bar = (w) => (
-    <div
-      style={{
-        height: 14,
-        width: w,
-        borderRadius: 'var(--radius)',
-        background: 'color-mix(in oklch, var(--foreground) 8%, transparent)',
-      }}
-    />
-  );
-  return (
-    <div aria-busy="true" aria-label="Loading match" style={{ minHeight: '100vh', background: 'var(--background)' }}>
-      <div style={{ background: 'var(--card)', borderBottom: '2px solid var(--foreground)', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          {bar('30%')}
-          {bar('20%')}
-          {bar('30%')}
-        </div>
-        {bar('40%')}
-      </div>
-      <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {bar('100%')}
-        {bar('90%')}
-        {bar('95%')}
-      </div>
-    </div>
-  );
+  return <div className="kit-screen watch-skeleton" aria-busy="true" aria-label="Loading match">
+    <div className="watch-skeleton-heading" />
+    <div className="broadcast-teams"><i /><i /></div>
+  </div>;
 }
 
 /**
@@ -653,7 +275,7 @@ function WatchDeadEnd({ titleId, title, message, onRetry }) {
   return (
     <div className="kit-screen" data-screen="watch-dead-end" style={{ minHeight: '100vh', paddingTop: 72 }}>
       <section className="kit-card kit-empty" aria-labelledby={titleId}>
-        <p style={{ ...eyebrowStyle, marginBottom: 8 }}>Live match</p>
+        <p className="watch-note">Live match</p>
         <h1 id={titleId} style={{ margin: 0, font: '800 1.3rem/1.15 var(--se-font-display)', letterSpacing: '-0.02em' }}>
           {title}
         </h1>
@@ -742,7 +364,7 @@ function WatchMatchPage({ onRetry }) {
   }, [location.pathname, location.search, location.hash, navigate]);
   const exitTv = useCallback(() => setTv(false), [setTv]);
   useTvControls(tv, exitTv);
-  const tvButton = <button type="button" className="se-ctl" onClick={() => setTv(!tv)}>{tv ? 'Exit TV view' : 'TV / Projector'}</button>;
+  const tvButton = <button type="button" className="se-ctl watch-tv-control" onClick={() => setTv(!tv)}>{tv ? 'Exit TV view' : 'TV / Projector'}</button>;
 
   // SPLIT-QUERY CONTRACT (see file header). getByToken is the only per-point
   // reactive surface; getMeta is read-once names; listEvents is paginated.
@@ -763,6 +385,7 @@ function WatchMatchPage({ onRetry }) {
   useEffect(() => { const id = setInterval(() => setViewerNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const [tab, setTab] = useState('Feed');
   const [ctaDismissed, setCtaDismissed] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   // Give the snapshot SNAPSHOT_WAIT_MS to arrive; after that the skeleton becomes a retry screen.
   // The timer only matters while the snapshot is undefined and is cleared the moment it lands.
@@ -791,6 +414,15 @@ function WatchMatchPage({ onRetry }) {
   if (isKabaddi && !match) return waitingView(<UnsupportedSportScreen />);
   if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} token={token} now={viewerNow}
     onExit={exitTv} connectionStatus={connectionStatus} />;
+  const navigation = !kiosk && <nav className="watch-nav kit-top" aria-label="Site">
+    <Link className="kit-brand" to={getHomePath(isAuthenticated)} aria-label="Score Easy home"><BrandMark />Score Easy</Link>
+    <Link className="watch-link" to="/live">Live now</Link><Link className="watch-link" to="/play">Score a match</Link>
+  </nav>;
+  const actions = !kiosk && <div className="watch-actions">
+    <button type="button" className="se-ctl" onClick={() => setSharing(true)}>Share link</button>
+    {tvButton}
+    {sharing && <ShareLiveMatch token={token} teamA={nameA} teamB={nameB} showPublicStatus={false} onClose={() => setSharing(false)} />}
+  </div>;
   if (match) {
     const roster = ['A', 'B'].map(team => {
       const players = (meta?.players ?? []).filter(p => p.team === team);
@@ -798,223 +430,41 @@ function WatchMatchPage({ onRetry }) {
       players.forEach((p, i) => { const index = p.slotId ? Number(p.slotId.slice(1)) - 1 : i; if (index >= 0 && index < names.length) names[index] = p.name; });
       return names;
     });
-    return <>
+    return <div className="watch-kabaddi watch-wash" style={sportIdentityVars(snapshot.sport)}>
+      <div className="watch-wrap">{navigation}</div>
       <ConnectionBanner status={connectionStatus} />
-      {tvButton}
-      <KabaddiWatch match={match} now={viewerNow} roster={roster} />
+      <KabaddiWatch match={match} now={viewerNow} roster={roster} actions={actions} />
       {canLoadMore && <div className="kw-load"><p>Showing loaded raids. Score and point totals include the whole match.</p><button type="button" className="se-ctl" onClick={() => loadMore(50)}>Load earlier raids</button></div>}
-      <ReportMatch token={token} />
-    </>;
+      <footer className="watch-footer"><ReportMatch token={token} /></footer>
+    </div>;
   }
 
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--background)', color: 'var(--foreground)' }}>
-      {/* Brand / home bar — gives a spectator who landed cold on a share link a
-          way to identify the product and step into the app. Hidden in kiosk mode
-          (a fixed display surface, not a navigable session). */}
-      {!kiosk ? (
-        <nav
-          aria-label="Site"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '8px 16px',
-            background: 'var(--background)',
-            borderBottom: '1px solid color-mix(in oklch, var(--foreground) 12%, transparent)',
-          }}
-        >
-          <Link
-            to={getHomePath(isAuthenticated)}
-            aria-label="Score Easy home"
-            className="cursor-pointer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              minHeight: 44,
-              padding: '0 4px',
-              fontWeight: 900,
-              fontSize: '1rem',
-              letterSpacing: '-0.02em',
-              color: 'var(--foreground)',
-              textDecoration: 'none',
-            }}
-          >
-            Score Easy
-          </Link>
-          {tvButton}
-          <Link
-            to="/app"
-            className="font-mono cursor-pointer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              minHeight: 44,
-              padding: '0 14px',
-              background: 'var(--primary)',
-              color: 'var(--primary-foreground)',
-              borderRadius: 'var(--radius)',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              textDecoration: 'none',
-            }}
-          >
-            Open app
-          </Link>
-        </nav>
-      ) : null}
-
-      {/* Scorebug + tab bar are ONE sticky unit. Previously each stuck to top:0
-          independently, so on scroll the higher-z scorebug overlapped the tab bar
-          and the tabs became unclickable. Wrapping pins them together as a block. */}
-      <div style={{ position: 'sticky', top: 'var(--se-safe-top)', zIndex: 50 }}>
-      <ConnectionBanner status={connectionStatus} />
-      <PinnedScorebug snapshot={snapshot} nameA={nameA} nameB={nameB} kiosk={kiosk} />
-
-      {!kiosk ? (
-        <div
-          role="tablist"
-          aria-label="Match views"
-          style={{
-            display: 'flex',
-            gap: 16,
-            padding: '0 16px',
-            background: 'var(--background)',
-            borderBottom: '1px solid color-mix(in oklch, var(--foreground) 14%, transparent)',
-          }}
-        >
-          {TABS.map((label) => {
-            const selected = tab === label;
-            return (
-              <button
-                key={label}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setTab(label)}
-                className="font-mono cursor-pointer"
-                style={{
-                  // >=44px touch target (WCAG 2.5.5 / mobile-first): the visible
-                  // underline still sits at the bottom edge, but the hit area now
-                  // fills a full 44px-tall tap zone instead of ~28px.
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  minHeight: 44,
-                  background: 'transparent',
-                  border: 0,
-                  borderBottom: selected ? '2px solid var(--primary)' : '2px solid transparent',
-                  padding: '6px 4px',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  color: selected ? 'var(--primary)' : 'var(--muted-foreground)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+    <div className="kit-screen watch-page" style={sportIdentityVars(snapshot.sport)}>
+      {navigation}
+      <div className="watch-pinned watch-wash">
+        <ConnectionBanner status={connectionStatus} />
+        <PinnedScorebug snapshot={snapshot} meta={meta} now={viewerNow} />
+        {actions}
+        {!kiosk && <div className="kit-seg watch-tabs" role="tablist" aria-label="Match views">
+          {TABS.map(label => <button type="button" key={label} role="tab" aria-selected={label === tab}
+            style={{ minHeight: '44px' }} onClick={() => setTab(label)}>{label}</button>)}
+        </div>}
       </div>
-
-      <main style={{ padding: kiosk ? '16px 24px 40px' : '16px 16px 96px', maxWidth: 720, margin: '0 auto' }}>
-        {kiosk ? (
-          <ScorecardPanel scorecardKind={snapshot.scorecardKind} snapshot={snapshot} nameA={nameA} nameB={nameB} />
-        ) : tab === 'Feed' ? (
-          <FeedPanel events={eventRows} nameA={nameA} nameB={nameB} loadMore={loadMore} canLoadMore={canLoadMore} />
-        ) : tab === 'Scorecard' ? (
-          <ScorecardPanel scorecardKind={snapshot.scorecardKind} snapshot={snapshot} nameA={nameA} nameB={nameB} />
-        ) : (
-          <StatsPanel snapshot={snapshot} nameA={nameA} nameB={nameB} />
-        )}
-
-        {/* Signed-out moderation report affordance (q7k / Apple 1.2). */}
-        {!kiosk ? (
-          <footer
-            style={{
-              marginTop: 24,
-              paddingTop: 16,
-              borderTop: '1px solid color-mix(in oklch, var(--foreground) 12%, transparent)',
-              display: 'flex',
-              justifyContent: 'center',
-            }}
-          >
-            <ReportMatch token={token} />
-          </footer>
-        ) : null}
+      <main className="watch-body">
+        {kiosk || tab === 'Scorecard' ? <ScorecardPanel snapshot={snapshot} nameA={nameA} nameB={nameB} /> :
+          tab === 'Feed' ? <FeedPanel events={eventRows} nameA={nameA} nameB={nameB} loadMore={loadMore} canLoadMore={canLoadMore} /> :
+            <StatsPanel snapshot={snapshot} nameA={nameA} nameB={nameB} />}
       </main>
-
-      {!kiosk && !ctaDismissed ? (
-        <div
-          role="region"
-          aria-label="Account invitation"
-          style={{
-            position: 'fixed',
-            left: 12,
-            right: 12,
-            bottom: 12,
-            zIndex: 60,
-            maxWidth: 560,
-            margin: '0 auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            background: 'var(--card)',
-            border: '1px solid var(--foreground)',
-            borderRadius: 'calc(var(--radius) + 4px)',
-            boxShadow: '4px 4px 0 var(--primary)',
-            padding: '12px 14px',
-          }}
-        >
-          <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: 'var(--foreground)' }}>
-            Save your matches — create a free account
-          </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => navigate('/signup')}
-              className="font-mono cursor-pointer"
-              style={{
-                minHeight: 40,
-                padding: '8px 12px',
-                background: 'var(--primary)',
-                color: 'var(--primary-foreground)',
-                border: 0,
-                borderRadius: 'var(--radius)',
-                fontSize: '0.75rem',
-                fontWeight: 800,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}
-            >
-              Sign up
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss"
-              onClick={() => setCtaDismissed(true)}
-              className="cursor-pointer"
-              style={{
-                minHeight: 40,
-                minWidth: 40,
-                background: 'transparent',
-                border: 0,
-                fontSize: '1.125rem',
-                color: 'var(--muted-foreground)',
-              }}
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {!kiosk && <footer className="watch-footer">
+        {!ctaDismissed && <section className="watch-invite" aria-label="Account invitation">
+          <p>Save your matches — create a free account</p>
+          <div><Link className="watch-link" to="/signup">Sign up</Link>
+            <button type="button" className="watch-link" aria-label="Dismiss" onClick={() => setCtaDismissed(true)}>Dismiss</button></div>
+        </section>}
+        <ReportMatch token={token} />
+      </footer>}
     </div>
   );
 }

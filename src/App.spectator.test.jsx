@@ -5,15 +5,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AuthContext } from './auth/AuthContext';
 import App from './App';
 
-const { construct, reads } = vi.hoisted(() => {
+const { publicProvider, reads } = vi.hoisted(() => {
   vi.stubEnv('VITE_CONVEX_URL', 'https://public-fixture.convex.cloud');
-  return { construct: vi.fn(), reads: vi.fn() };
+  return { publicProvider: vi.fn(), reads: vi.fn() };
 });
 
 vi.mock('convex/react', async importOriginal => ({
   ...await importOriginal(),
-  ConvexReactClient: class { constructor(url) { construct(url); } },
-  ConvexProvider: ({ children }) => children,
+  ConvexReactClient: class { constructor(url) { this.url = url; } },
+  ConvexProvider: ({ client, children }) => { publicProvider(client.url); return children; },
   useQuery(ref, args) {
     const name = getFunctionName(ref);
     reads(name, args);
@@ -36,6 +36,6 @@ it.each([
     <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
   </AuthContext.Provider>);
   expect(await screen.findByRole('heading', { name: heading }, { timeout: 8000 })).toBeInTheDocument();
-  expect(construct).toHaveBeenCalledWith('https://public-fixture.convex.cloud');
+  expect(publicProvider).toHaveBeenCalledWith('https://public-fixture.convex.cloud');
   expect(new Set(reads.mock.calls.map(([name]) => name))).toEqual(new Set(allowed));
 }, 10000);

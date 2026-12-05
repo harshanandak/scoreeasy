@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import MonoWatchMatch from './MonoWatchMatch';
 import { api } from '../../../convex/_generated/api';
 import { createKabaddiMatch } from '../../utils/kabaddiQuickMatch';
+import { resolveKabaddiRules } from '../../utils/kabaddiRules';
 import { beginLiveRaid, landRaid, markDefender } from '../../utils/kabaddiBoardModel';
 import { kabaddiSnapshot } from '../../utils/kabaddiBroadcast';
 
@@ -139,7 +140,7 @@ describe('TV / Projector', () => {
     [{ ...GOALS_SNAPSHOT, sport: 'hockey', periodLabel: 'Q2' }, 'Q2'],
     [{ ...GOALS_SNAPSHOT, sport: 'basketball', periodLabel: 'Q3',
       periodClock: { phase: 'playing', startedAt: 1000, elapsed: 35, duration: 600 } }, '9:25'],
-    [{ ...CRICKET_SNAPSHOT, currentUnit: 2, periodLabel: 'Blues 92/4 (14.2 ov) · Target 151' }, 'Target 151'],
+    [{ ...CRICKET_SNAPSHOT, currentUnit: 2, pointsB: 92, periodLabel: 'Blues 92/4 (14.2 ov) · Target 151' }, 'Target 151'],
   ])('opens the published $sport scoreboard directly', (snapshot, detail) => {
     mocks.snapshot = snapshot;
     mocks.meta = META;
@@ -187,6 +188,20 @@ describe('TV / Projector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exit TV view' }));
     await act(async () => resolveLock({ release }));
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the same timed raid and mat counts when moving from phone to projector', () => {
+    const match = createKabaddiMatch({ names: ['Reds', 'Blues'], format: { kabaddiRules: resolveKabaddiRules('standard') } });
+    const raid = beginLiveRaid(match, { atMs: 1000 });
+    mocks.snapshot = { ...GOALS_SNAPSHOT, sport: 'kabaddi', scorecardKind: 'kabaddi', pointsA: 0, pointsB: 0, kabaddi: kabaddiSnapshot(raid) };
+    mocks.meta = META;
+    Date.now.mockReturnValue(6000);
+    renderAt();
+    expect(screen.getByLabelText('Raid clock: 25 seconds')).toHaveTextContent('25');
+    fireEvent.click(screen.getByRole('button', { name: 'TV / Projector' }));
+    const tv = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(tv.getByLabelText('Raid clock: 25 seconds')).toHaveTextContent('25');
+    expect(tv.getAllByText('7 on mat')).toHaveLength(2);
   });
 });
 
@@ -509,8 +524,23 @@ describe('MonoWatchMatch', () => {
     const siteNav = screen.getByRole('navigation', { name: 'Site' });
     const home = within(siteNav).getByRole('link', { name: 'Score Easy home' });
     expect(home).toHaveAttribute('href', '/');
-    const cta = within(siteNav).getByRole('link', { name: /open app/i });
-    expect(cta).toHaveAttribute('href', '/app');
+    expect(within(siteNav).getByRole('link', { name: 'Live now' })).toHaveAttribute('href', '/live');
+    expect(within(siteNav).getByRole('link', { name: 'Score a match' })).toHaveAttribute('href', '/play');
+  });
+
+  it('lets a spectator copy the ordinary watch link from the Kit share sheet', async () => {
+    mocks.snapshot = VOLLEY_SNAPSHOT;
+    mocks.meta = META;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(window, 'navigator', 'get').mockReturnValue(Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    renderAt();
+    fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Share the live score' }));
+    await act(async () => fireEvent.click(sheet.getByRole('button', { name: 'Copy link' })));
+    expect(writeText).toHaveBeenCalledWith('https://scoreeasy.app/live/ABC123');
+    expect(sheet.queryByRole('button', { name: 'Stop sharing' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('does not render the brand bar in kiosk mode', () => {

@@ -7,6 +7,7 @@ import {
   clockText, halfStory, liveNow, playerLabel, raidStory,
 } from '../../../utils/kabaddiLiveModel';
 import { HandUnderline, SportBadge } from '../kit/KitParts';
+import { KabaddiTeams } from './BroadcastTeams';
 import KabaddiCourt, { useCourtStage } from './KabaddiCourt';
 import KabaddiProgress from './KabaddiProgress';
 import KabaddiRaids from './KabaddiRaids';
@@ -17,12 +18,7 @@ import '../kit/kit.css';
 import '../kit/live.css';
 import './kabaddiWatch.css';
 
-// Kabaddi live viewer, ported from the reviewed k2 round-five design.
-// Game progression first. Live: the score strip (team gradients, small player pips, a raid-clock ring
-// with the kabaddi mark between the cards; the score is the only big number) over a broadcast-style
-// court that plays a single raid animation. Raids: a two-sided timeline, one line per raid. Stats:
-// how the game is going. Read-only. Every number comes from kabaddiLiveModel.js,
-// which folds the raid engine's state and journal.
+// The read-only court, scoreboard and raid history share the scorer's rules and journal.
 
 function resultOf(live) {
   if (live.resultType === 'abandoned') return { winner: null, line: 'Abandoned \u00b7 no result', margin: 0 };
@@ -35,13 +31,13 @@ function resultOf(live) {
 
 /* ------------------------------------------------------------------ top: header, score strip */
 
-function Header({ live, halfMins }) {
+function Header({ live }) {
   const status = live.resultType === 'abandoned' ? 'No result' : isEnded(live.phase) ? 'Full time' : live.phase === 'halfTime' ? 'Half time' : live.phase === 'paused' ? 'Paused' : 'Live';
   return (
     <header className="kw-top">
       <SportBadge sportId="kabaddi" />
       <div className="kw-top-t">
-        <h1>{live.names[0]} v {live.names[1]}</h1>
+        <h1>Kabaddi</h1>
         <p>{kabaddiRulesLine(live.rules)}</p>
       </div>
       <span className={status === 'Live' ? 'kit-live-status kw-status' : 'kit-live-paused kw-status'}>
@@ -50,67 +46,16 @@ function Header({ live, halfMins }) {
     </header>
   );
 }
-Header.propTypes = { live: PropTypes.object.isRequired, halfMins: PropTypes.number.isRequired };
-
-/**
- * Seven players as small pips: a head and shoulders each, filled while on the mat, a dashed outline
- * when out. Deliberately small and quiet; the score is the only big number on the card.
- */
-function Squad({ on, seats }) {
-  return (
-    <span className="kw-squad" aria-hidden="true">
-      {Array.from({ length: seats }, (_, i) => (
-        <svg key={i} viewBox="0 0 10 14" className={i < on ? 'on' : 'off'}>
-          <circle cx="5" cy="3.3" r="2.7" />
-          <path d="M0.9 13.2v-2.6a4.1 4.1 0 0 1 8.2 0v2.6z" />
-        </svg>
-      ))}
-    </span>
-  );
-}
-Squad.propTypes = { on: PropTypes.number.isRequired };
-
-/**
- * The centre mark: the kabaddi mark in a ring. The ring is the raid clock (it drains over 30 s in the
- * raiding team's colour); between raids it rests in the next raiding team's colour.
- */
-function RaidRing({ live }) {
-  const team = live.raider;
-  const fill = live.raid ? (live.raid.leftMs === null ? 1 : live.raid.leftMs / live.raid.durationMs) : 1;
-  return (
-    <span className={`kw-ring kw-ring-${sideKey(team)}${live.raid ? ' is-raid' : ''}`} aria-hidden="true">
-      <svg viewBox="0 0 48 48">
-        <circle className="kw-ring-track" cx="24" cy="24" r="21" />
-        <circle className="kw-ring-arc" cx="24" cy="24" r="21" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(1, fill)) * 100} 100`} />
-      </svg>
-      <i className="kw-mark" />
-    </span>
-  );
-}
-RaidRing.propTypes = { live: PropTypes.object.isRequired };
+Header.propTypes = { live: PropTypes.object.isRequired };
 
 function ScoreStrip({ live, result, roster, outs }) {
   const mid = result ? [result.line === 'Abandoned \u00b7 no result' ? 'No result' : 'Full time', 'FT'] : live.phase === 'halfTime' ? ['Half time', 'HT'] : [live.rules.end.kind === 'target' ? `First to ${live.rules.end.points}` : live.rules.end.kind === 'raids' ? `${live.rules.end.raidsPerTeam} raids each` : halfName(live.half), live.halfLeftMs === null ? `Raid ${live.nextRaidNumber}` : clockText(live.halfLeftMs)];
-  const spoken = `${live.names[0]} ${live.totals[0]}, ${live.names[1]} ${live.totals[1]}. ${result ? result.line : `${mid[0]}, ${mid[1]} left.`}`;
+  const spoken = `${live.names[0]} ${live.totals[0]}, ${live.names[1]} ${live.totals[1]}. ${result ? result.line : mid[0]}.`;
   return (
     <>
-      <section className="kw-strip" aria-label="Score">
-        <p className="sr-only" aria-live="polite" aria-atomic="true">{spoken}</p>
-        {[0, 1].map((team) => (
-          <div key={team} className={`kw-team kw-team-${sideKey(team)}${live.raider === team && live.inPlay ? ' is-raiding' : ''}`} aria-hidden="true">
-            <span className="kw-name">{live.names[team]}</span>
-            {result
-              ? (result.winner === team ? <span className="kw-won">Won</span> : <span className="kw-squad-gap" />)
-              : live.rules.strategy === 'rectangularOuts' && <Squad on={live.mat[team]} seats={live.rules.initialPlayers} />}
-            <span className="kw-score">{live.totals[team]}</span>
-          </div>
-        ))}
-        <div className="kw-mid" aria-hidden="true">
-          {!result && <RaidRing live={live} />}
-          <b>{mid[1]}</b>
-          <small>{result || live.phase === 'halfTime' ? mid[0] : live.raid ? `Raid ${live.raid.number}` : mid[0]}</small>
-        </div>
-      </section>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">{spoken}</p>
+      <KabaddiTeams live={live} result={result} />
+      <p className="watch-note kw-period">{mid.join(' · ')}{live.raid && !result ? ` · Raid ${live.raid.number}` : ''}</p>
       {!result && live.rules.strategy === 'rectangularOuts' && (
         <div className="kw-next-row" aria-label="On the mat">
           {[0, 1].map((team) => {
@@ -236,7 +181,7 @@ Result.propTypes = {
  * pins the court to a moment ('idle' | 'raid' | 'result'); a real page leaves it unset and the court
  * follows the raids as they arrive.
  */
-export default function KabaddiWatch({ match, now, roster, initialTab = 'live', showOut = false, courtStage }) {
+export default function KabaddiWatch({ match, now, roster, actions, initialTab = 'live', showOut = false, courtStage }) {
   const [tab, setTab] = useState(initialTab);
   const vars = useMemo(() => {
     const [A, B] = match.state.teams.map((t) => t.colours);
@@ -271,10 +216,11 @@ export default function KabaddiWatch({ match, now, roster, initialTab = 'live', 
   }
 
   return (
-    <div className="kit-screen kw" style={vars}>
-      <Header live={live} halfMins={Math.round(halfMs / 60000)} />
+    <div className="kit-screen kw watch-wash" style={vars}>
+      <Header live={live} />
       <ScoreStrip live={live} result={result} roster={roster} outs={outs} />
-      <div className="kit-seg kw-tabs" role="tablist" aria-label="Match views" style={{ '--kit-seg-cols': tabs.length }}>
+      {actions}
+      <div className="kit-seg kw-tabs watch-tabs" role="tablist" aria-label="Match views" style={{ '--kit-seg-cols': tabs.length }}>
         {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={current === id} onClick={() => setTab(id)}>{label}</button>
         ))}
@@ -287,6 +233,7 @@ export default function KabaddiWatch({ match, now, roster, initialTab = 'live', 
 KabaddiWatch.propTypes = {
   match: PropTypes.object.isRequired,
   now: PropTypes.number.isRequired,
+  actions: PropTypes.node,
   roster: PropTypes.array,
   initialTab: PropTypes.oneOf(['live', 'raids', 'stats']),
   showOut: PropTypes.bool,
