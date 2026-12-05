@@ -13,6 +13,7 @@ import PropTypes from 'prop-types';
 import { useScoringBoard } from '../scoring/scoringProgressContext';
 import { NEUTRAL, colourVars, deriveTeamColours } from '../../../lib/teamColour';
 import { sportIdentityVars } from '../../../lib/sportIdentity';
+import ShareScoreCardButton from '../components/ShareScoreCardButton';
 import { GoArrow } from './KitParts';
 import './finish.css';
 
@@ -144,7 +145,7 @@ TeamRow.propTypes = {
  * @param {boolean} [props.reduceMotion] override for prefers-reduced-motion
  */
 export default function KitFinish({
-  model, sportId, sportName, meta, team1Colour, team2Colour,
+  model, sportId, sportName, meta, date, venue, team1Colour, team2Colour,
   primary, secondary = [], onDone, doneLabel = 'Done', notices, footer, reduceMotion,
 }) {
   useScoringBoard();
@@ -245,22 +246,21 @@ export default function KitFinish({
             <GoArrow />
           </button>
         )}
-        {secondary.length > 0 && (
-          <div className="kit-fin-ctls">
-            {secondary.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                className="se-ctl"
-                disabled={action.disabled}
-                aria-disabled={action.disabled || undefined}
-                onClick={action.onClick}
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="kit-fin-ctls">
+          <ShareScoreCardButton card={{ model, sportName, meta, date, venue, team1Colour, team2Colour }} />
+          {secondary.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className="se-ctl"
+              disabled={action.disabled}
+              aria-disabled={action.disabled || undefined}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
         {footer}
       </div>
       {notices && <div className="kit-fin-notices">{notices}</div>}
@@ -283,6 +283,8 @@ KitFinish.propTypes = {
   }).isRequired,
   sportId: PropTypes.string,
   sportName: PropTypes.string,
+  date: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  venue: PropTypes.string,
   meta: PropTypes.string,
   team1Colour: PropTypes.string,
   team2Colour: PropTypes.string,

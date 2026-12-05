@@ -55,7 +55,6 @@ const decided = {
   onDone: vi.fn(),
   onRematch: vi.fn(),
   onScorecard: vi.fn(),
-  onShare: vi.fn(),
   onSignIn: vi.fn(),
 };
 
@@ -119,19 +118,17 @@ describe('MonoMatchResultView — actions', () => {
     expect(screen.getByRole('button', { name: /rematch/i })).toHaveClass('se-go');
   });
 
-  it('disables Match details and Share until those screens exist, as Mono-strength controls', () => {
+  it('enables the share control while Match details is unavailable', () => {
     render(<MonoMatchResultView {...decided} />);
     expect(screen.getByRole('button', { name: /match details/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /share/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /share/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /share/i })).toHaveClass('se-ctl');
   });
 
-  it('enables Match details and Share when ready', () => {
-    render(<MonoMatchResultView {...decided} scorecardReady shareReady />);
+  it('opens Match details when ready', () => {
+    render(<MonoMatchResultView {...decided} scorecardReady />);
     fireEvent.click(screen.getByRole('button', { name: /match details/i }));
-    fireEvent.click(screen.getByRole('button', { name: /share/i }));
     expect(decided.onScorecard).toHaveBeenCalledTimes(1);
-    expect(decided.onShare).toHaveBeenCalledTimes(1);
   });
 
   it('offers an honest Sign in CTA for guests only (no promise to save THIS match)', () => {
@@ -220,6 +217,29 @@ describe('MonoMatchResult — Sets container wiring', () => {
     expect(screen.getByTestId('winner-card')).toHaveTextContent('3–1');
     expect(screen.getByText('Volleyball · Best of 5')).toBeInTheDocument();
     expect(screen.getByText(/25–20/)).toBeInTheDocument();
+  });
+
+  it('uses the saved cricket innings and chase margin when the second team batted first', () => {
+    rt.params.sport = 'cricket';
+    rt.tournaments = [{ ...completedTournament, matches: [{
+      id: 'm1', team1Id: 1, team2Id: 2, winner: 1, status: 'completed', battingOrder: [2, 1],
+      team1Score: { runs: 101, wickets: 6 }, team2Score: { runs: 100, wickets: 9 },
+      format: { players: 11 },
+    }] }];
+    render(<MonoMatchResult />);
+    expect(screen.getByTestId('winner-card')).toHaveTextContent('101/6');
+    expect(screen.getByTestId('winner-card')).toHaveTextContent('Won by 4 wickets');
+    expect(screen.getByRole('status')).toHaveTextContent('Beta 100/9');
+  });
+
+  it('uses the sport scoring unit for a tournament goal or points margin', () => {
+    rt.params.sport = 'basketball';
+    rt.tournaments = [{ ...completedTournament, matches: [{
+      id: 'm1', team1Id: 1, team2Id: 2, winner: 2, status: 'completed', score1: 59, score2: 65,
+    }] }];
+    render(<MonoMatchResult />);
+    expect(screen.getByTestId('winner-card')).toHaveTextContent('Won by 6 points');
+    expect(screen.getByRole('status')).toHaveTextContent('Alpha 59, Beta 65');
   });
 
   // MonoTennisLiveScore's tournament save persists sets[] + winner and NO

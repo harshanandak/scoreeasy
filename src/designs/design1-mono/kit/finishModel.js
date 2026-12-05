@@ -167,16 +167,16 @@ function finishFromQuickResultBase(result, { kind, unit = 'point', maxWickets = 
 }
 
 /**
- * A tournament sets match, from matchVerdict's output plus the stored sets (MonoMatchResult).
- * @param {object} verdict  matchVerdict() output (kind 'sets')
- * @param {{team1Name: string, team2Name: string, sets?: object[]}} context
+ * A tournament result, using its persisted verdict and sport-specific scores.
  * @returns {FinishModel}
  */
-export function finishFromVerdict(verdict, { team1Name = 'Team 1', team2Name = 'Team 2', sets } = {}) {
+export function finishFromVerdict(verdict, { team1Name = 'Team 1', team2Name = 'Team 2', sets, match, scoringUnit } = {}) {
   const v = verdict || {};
-  const [a = '0', b = '0'] = String(v.scoreLine || '').split(DASH).map((s) => s.trim());
-  const team1 = { name: team1Name, score: a, unit: null };
-  const team2 = { name: team2Name, score: b, unit: null };
+  const cricket = match && v.detailLabel === 'runs';
+  const [a = '0', b = '0'] = cricket ? cricketScorePair(match) : String(v.scoreLine || '').split(DASH).map((s) => s.trim());
+  const unit = cricket ? 'innings' : null;
+  const team1 = { name: team1Name, score: a, unit };
+  const team2 = { name: team2Name, score: b, unit };
   const chips = setChips(sets).map(chip => v.status === 'abandoned' ? { ...chip, side: null } : chip);
   if (v.status === 'abandoned') {
     return finish({ outcome: 'none', winnerSide: null, headline: ABANDONED_LABEL, detail: null, team1, team2, chips });
@@ -184,11 +184,14 @@ export function finishFromVerdict(verdict, { team1Name = 'Team 1', team2Name = '
   if (!v.isDecided) {
     return finish({ outcome: 'draw', winnerSide: null, headline: v.headline || 'Match drawn', detail: null, team1, team2, chips });
   }
+  let detail = lastSetLine(sets, v.winnerSide);
+  if (cricket) detail = match.winDesc || getLimitedOversResult(match) || null;
+  else if (v.detailLabel === 'goals') detail = `Won by ${plural(Math.abs(num(a) - num(b)), scoringUnit || 'goal')}`;
   return finish({
     outcome: 'win',
     winnerSide: v.winnerSide,
     headline: v.winnerName || (v.winnerSide === 'team1' ? team1Name : team2Name),
-    detail: lastSetLine(sets, v.winnerSide),
+    detail,
     team1, team2, chips,
   });
 }

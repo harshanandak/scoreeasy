@@ -2,6 +2,7 @@ import { broadcastServer, endChangeDue, firstServerForSet, freezeSetsFormat, ser
 import SetsRulesControls, { ServerChoice } from './SetsRulesControls';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isSetsMatchDecided } from '../../../utils/quickMatchSets';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { useMatchCompletion } from '../../../hooks/useMatchCompletion';
 import { useState, useEffect, useRef } from 'react';
@@ -59,6 +60,7 @@ export default function MonoSetsLiveScore() {
   const [sidesSwapped, setSidesSwapped] = useState(false);
   const [saveWarning, setSaveWarning] = useState('');
   const completion = useMatchCompletion();
+  useWakeLock(Boolean(match && match.status !== 'completed' && !completion.isCompleting));
   const scoringPrompt = useAppScoringPrompt(completion);
   const isInteractionLocked = scoringPrompt.isInteractionLocked;
   const [servingTeam, setServingTeam] = useState(1);

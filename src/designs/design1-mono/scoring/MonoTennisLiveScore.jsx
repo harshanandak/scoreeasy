@@ -1,5 +1,6 @@
 import { isTennisMatchDecided } from '../../../utils/tennisQuickMatch';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { isCompletedMatch, useMatchCompletion } from '../../../hooks/useMatchCompletion';
 import { useState, useEffect, useRef, useMemo, useId } from 'react';
@@ -344,6 +345,7 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
   const milestoneRef = useRef(null);
   const milestoneTimerRef = useRef(null);
   const completion = useMatchCompletion();
+  useWakeLock(Boolean(match && match.status !== 'completed' && !completion.isCompleting));
   const scoringPrompt = useAppScoringPrompt(completion);
 
   // Live broadcast (dkt/b0z/6fj/87d): mirror each point/undo to the public watch

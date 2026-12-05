@@ -3,6 +3,7 @@ import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './Boa
 import { useTeamColours } from './useTeamColours';
 import { sportIdentity } from '../../../lib/sportIdentity';
 import './cricketBoard.css';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { useMatchCompletion } from '../../../hooks/useMatchCompletion';
 import PropTypes from 'prop-types';
@@ -81,6 +82,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   const [showActions, setShowActions] = useState(false);
   const [showCard, setShowCard] = useState(false);
   const completion = useMatchCompletion();
+  useWakeLock(Boolean(match && match.status !== 'completed' && !completion.isCompleting));
   const scoringPrompt = useAppScoringPrompt(completion);
 
   const inningsRef = useRef(innings);
