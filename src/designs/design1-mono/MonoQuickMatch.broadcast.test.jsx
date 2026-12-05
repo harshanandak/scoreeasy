@@ -443,7 +443,6 @@ describe('review regression: terminal quick clocks', () => {
     try {
       seedRunning(); render(<MonoQuickMatch />);
       act(() => vi.advanceTimersByTime(10000));
-      fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Reds' }));
       act(() => vi.advanceTimersByTime(20000));
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
@@ -461,6 +460,7 @@ describe('review regression: terminal quick clocks', () => {
     try {
       seedRunning(); render(<MonoQuickMatch />);
       act(() => vi.advanceTimersByTime(10000));
+      fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
       fireEvent.click(screen.getByRole('button', { name: 'End half' }));
       fireEvent.click(screen.getByRole('button', { name: 'Confirm period end' }));
       fireEvent.click(screen.getByRole('button', { name: 'Start next period' }));
