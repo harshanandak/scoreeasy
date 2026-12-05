@@ -3,9 +3,11 @@ const { join } = require('node:path');
 
 const read = (name) => readFileSync(join(__dirname, name), 'utf8');
 const reviewStyles = `
-  .review-intro { padding: 16px 0 8px; }
-  .sport-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .review-intro { padding: 16px 0 8px; display: grid; gap: 8px; }
+  .sport-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
   .sport-list .key { padding-inline: 3px; }
+  .skin-list { display: grid; gap: 6px; }
+  .skin-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .screen { --review-vh: 8.44px; }
   #sheet { --review-vh: 8.44px; }
 `;
@@ -22,6 +24,7 @@ const review = read('index.html')
   .replace('<header class="board-head"', `<section class="review-intro" aria-label="Review scoring boards">
     <h2 class="panel-title">Review scoring boards</h2>
     <nav id="review-sports" class="sport-list" aria-label="Choose a sport to review"></nav>
+    <div id="review-skins" class="skin-list" aria-label="Choose a component style and theme"></div>
     <noscript>Open this file in a browser with JavaScript enabled to try the scoring boards.</noscript>
   </section>
   <header class="board-head"`)

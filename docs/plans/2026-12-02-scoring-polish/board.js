@@ -25,7 +25,10 @@
   const requestedLayout = query.get('layout');
   let pointLayout = ['row', 'stack'].includes(requestedLayout) ? requestedLayout : 'picker';
   // Tap-key look for cricket runs, Kabaddi points and basketball 1-2-3: a flat, b lifted, c one ruled strip.
-  let keyStyle = ['a', 'b', 'c'].includes(query.get('keys')) ? query.get('keys') : 'c';
+  let keyStyle = ['a', 'b', 'c'].includes(query.get('keys')) ? query.get('keys') : 'b';
+  // Component visual style direction: kit-craft, sport-pro, bold-court, or base (prior v2).
+  let skin = ['kit-craft', 'sport-pro', 'bold-court', 'base'].includes(query.get('skin')) ? query.get('skin') : 'kit-craft';
+  let theme = query.get('theme') === 'dark' ? 'dark' : 'light';
   // Without a roster, the optional "who and how" step never appears.
   let roster = query.get('roster') !== '0';
   // Kabaddi score display: one joined scoreboard with the timer in a notch below, or framed between the teams.
@@ -37,6 +40,7 @@
   const review = document.querySelector('#review');
   const reviewBody = document.querySelector('#review-body');
   const reviewPicker = document.querySelector('#review-sports');
+  const reviewSkinPicker = document.querySelector('#review-skins');
   const announcement = document.querySelector('#announcement');
   const sheet = document.querySelector('#sheet');
   const bare = query.get('bare') === '1';
@@ -315,6 +319,12 @@
     const active = document.activeElement;
     const action = keepFocus && active?.dataset.action;
     const select = keepFocus && active?.id === 'sport-picker';
+    document.documentElement.dataset.skin = skin;
+    document.documentElement.dataset.theme = theme;
+    screen.dataset.skin = skin;
+    screen.dataset.theme = theme;
+    sheet.dataset.skin = skin;
+    sheet.dataset.theme = theme;
     screen.dataset.keys = keyStyle;
     screen.style.setProperty('--sport', identity[sport]);
     screen.style.setProperty('--sport-on', darkOnSport.includes(sport) ? 'var(--ink)' : '#fff');
@@ -327,6 +337,13 @@
     if (reviewPicker) {
       for (const button of reviewPicker.querySelectorAll('button')) {
         button.setAttribute('aria-pressed', String(button.dataset.action === `sport-${sport}`));
+      }
+    }
+    if (reviewSkinPicker) {
+      for (const button of reviewSkinPicker.querySelectorAll('button')) {
+        const act = button.dataset.action;
+        if (act?.startsWith('skin-')) button.setAttribute('aria-pressed', String(act === `skin-${skin}`));
+        if (act?.startsWith('theme-')) button.setAttribute('aria-pressed', String(act === `theme-${theme}`));
       }
     }
     review.hidden = bare;
@@ -499,6 +516,15 @@
   if (reviewPicker) {
     reviewPicker.innerHTML = Object.entries(sportNames).map(([id, label]) => key(label, `sport-${id}`)).join('');
   }
+  if (reviewSkinPicker) {
+    reviewSkinPicker.innerHTML = `<div class="skin-row">${[
+      ['kit-craft', 'A · Kit Craft'],
+      ['sport-pro', 'B · Sport Pro'],
+      ['bold-court', 'C · Bold Court'],
+      ['base', 'Prior v2'],
+    ].map(([id, label]) => key(label, `skin-${id}`)).join('')}</div>
+    <div class="two">${key('Light', 'theme-light')}${key('Dark', 'theme-dark')}</div>`;
+  }
   screen.addEventListener('change', (event) => {
     if (event.target.id === 'sport-picker') selectSport(event.target.value);
   });
@@ -514,6 +540,12 @@
       openChoice({ team: action.at(-1) }, opener);
     } else if (action.startsWith('sport-')) {
       selectSport(action.slice(6));
+    } else if (action.startsWith('skin-')) {
+      skin = action.slice(5);
+      render();
+    } else if (action.startsWith('theme-')) {
+      theme = action.slice(6);
+      render();
     } else if (action.startsWith('keys-')) {
       keyStyle = action.slice(5);
       render();

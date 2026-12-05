@@ -1,0 +1,329 @@
+/* Sport Pro. The tray, key face and bottom lip carry the same lighting across both sports. */
+html[data-skin="sport-pro"] {
+  color-scheme: light;
+  --canvas: #f3f4f4;
+  --surface: #fff;
+  --warm: #e8ebec;
+  --ink: #14151a;
+  --soft: #414952;
+  --muted: #5b636c;
+  --line: #d9dddf;
+  --go: #00662a;
+  --go-soft: #e1f5e8;
+  --gold-ink: #714b06;
+  --gold-soft: #fff1c2;
+  --danger: #a31336;
+  --danger-soft: #ffe4e9;
+  --sp-tray: #e2e5e6;
+  --sp-key: #f6f7f6;
+  --sp-crown: #fff;
+  --sp-edge: #ccd0d1;
+  --sp-foot: #a5abae;
+  --sp-rim: rgb(255 255 255 / 90%);
+  --sp-glint: rgb(255 255 255 / 32%);
+  --sp-bed: inset 0 2px 3px rgb(27 35 45 / 16%), inset 0 -1px 0 rgb(255 255 255 / 78%);
+  --sp-lift: 0 2px 3px -2px rgb(19 27 33 / 23%), 0 8px 18px -13px rgb(19 27 33 / 42%);
+  --sp-ambient: rgb(16 24 32 / 25%);
+  --sp-tint-amount: 12%;
+  --sp-radius: 12px;
+  --sp-depth: 3px;
+  --header-height: 74px;
+}
+
+html[data-skin="sport-pro"][data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0d0f14;
+  --surface: #161a21;
+  --warm: #232933;
+  --ink: #f5f6f8;
+  --soft: #c6cbd4;
+  --muted: #a0a8b6;
+  --line: #303641;
+  --go: #80e6a5;
+  --go-soft: #123323;
+  --gold-ink: #ffda80;
+  --gold-soft: #423316;
+  --danger: #ff9db1;
+  --danger-soft: #46202c;
+  --sp-tray: #07080b;
+  --sp-key: #1a1e28;
+  --sp-crown: #272d38;
+  --sp-edge: #3b424e;
+  --sp-foot: #0b0e14;
+  --sp-rim: rgb(255 255 255 / 9%);
+  --sp-glint: rgb(255 255 255 / 21%);
+  --sp-bed: inset 0 2px 4px rgb(0 0 0 / 76%), inset 0 -1px 0 rgb(255 255 255 / 9%);
+  --sp-lift: inset 0 1px 0 rgb(255 255 255 / 5%), 0 5px 16px -8px rgb(0 0 0 / 65%);
+  --sp-ambient: rgb(0 0 0 / 58%);
+  --sp-tint-amount: 23%;
+}
+
+html[data-skin="sport-pro"] body { background: var(--canvas); color: var(--ink); }
+
+html[data-skin="sport-pro"] #prototype {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sport) 7%, var(--canvas)), var(--canvas) 136px);
+}
+
+html[data-skin="sport-pro"] :is(#prototype, #sheet) {
+  :is(button, select, summary, a.key) { min-height: 48px; }
+  :is(button, select, summary, a):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  :is(.panel, .review) {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--sp-lift);
+  }
+
+  :is(.tap-row, .tap-grid, .act-row, .kb-roster, .cricket-extras, .segmented) {
+    gap: 7px;
+    padding: 5px 5px 8px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--sp-tray);
+    box-shadow: var(--sp-bed);
+    overflow: visible;
+  }
+
+  :is(.key:not(.team-key), .chip-toggle) {
+    border: 1px solid var(--edge, var(--sp-edge));
+    border-radius: var(--sp-radius);
+    color: var(--legend, var(--ink));
+    background: linear-gradient(170deg, var(--crown, var(--sp-crown)), var(--face, var(--sp-key)) 74%);
+    box-shadow: inset 0 1px 0 var(--rim, var(--sp-rim)), 0 var(--sp-depth) 0 var(--foot, var(--sp-foot)),
+      0 calc(var(--sp-depth) + 2px) 5px -3px var(--sp-ambient);
+    font-family: var(--display);
+    font-weight: 800;
+  }
+
+  .tap-key:not(.team-key) {
+    font: 800 clamp(2.25rem, 8vw, 3rem)/1 var(--num);
+    letter-spacing: -.025em;
+  }
+
+  :is(.scoring-accent, .cricket-extras .act-key, .cricket-players > div:first-child dt) {
+    --legend: color-mix(in srgb, var(--team-core) 30%, var(--ink));
+    --crown: color-mix(in srgb, var(--team-core) 7%, var(--sp-crown));
+    --face: color-mix(in srgb, var(--team-core) var(--sp-tint-amount), var(--surface));
+    --edge: color-mix(in srgb, var(--team-core) 26%, var(--sp-edge));
+    --foot: color-mix(in srgb, var(--team-core) 56%, var(--sp-foot));
+  }
+
+  :is(.scoring-fill, .kb-pad [data-action^="kabaddi-quick-"], .boundary, .kb-roster [aria-pressed="true"]) {
+    --legend: var(--team-on);
+    --crown: var(--team-hi);
+    --face: var(--team-core);
+    --edge: var(--team-lo);
+    --foot: var(--team-edge);
+    --rim: var(--sp-glint);
+  }
+
+  :is([data-action="kabaddi-counts"], [data-action="cricket-extras"], .segmented [aria-pressed="true"]) {
+    --legend: #fff;
+    --crown: #363c47;
+    --face: #14151a;
+    --edge: #424955;
+    --foot: #090b10;
+    --rim: var(--sp-glint);
+  }
+
+  .key.danger {
+    --legend: #fff;
+    --crown: #c92648;
+    --face: #a11032;
+    --edge: #94102d;
+    --foot: #6e0a22;
+    --rim: var(--sp-glint);
+  }
+
+  .key.primary:not(:disabled) {
+    --legend: #fff;
+    --crown: #087937;
+    --face: #00662a;
+    --edge: #095b2d;
+    --foot: #003e1c;
+    --rim: var(--sp-glint);
+  }
+
+  .chip-toggle {
+    --sp-depth: 2px;
+    min-height: 48px;
+    padding-inline: 12px;
+    border-radius: 12px;
+    font-size: .83rem;
+  }
+  .chip-toggle[aria-pressed="true"] {
+    --legend: var(--gold-ink);
+    --crown: var(--gold-soft);
+    --face: color-mix(in srgb, #f5b700 24%, var(--gold-soft));
+    --foot: #98690a;
+    --edge: #b5871c;
+  }
+
+  .key[aria-pressed="true"]:not(.kb-player, .segmented .key) {
+    --edge: var(--ink);
+    outline: 1px solid var(--ink);
+    outline-offset: -2px;
+  }
+  :is(.key:not(.team-key), .chip-toggle):is(:enabled:active, .hit) {
+    translate: 0 var(--sp-depth);
+    background: linear-gradient(170deg, var(--crown, var(--sp-crown)), var(--face, var(--sp-key)) 60%);
+    color: var(--legend, var(--ink));
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 17%), inset 0 -1px 0 var(--foot, var(--sp-foot));
+  }
+  .key:disabled {
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: var(--warm);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 6%);
+  }
+}
+
+/* The alternative decks retain their open numeral and continuous-strip constructions. */
+html[data-skin="sport-pro"] #prototype[data-keys="a"] :is(.tap-row, .tap-grid) {
+  --sp-depth: 0px;
+  --sp-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+}
+html[data-skin="sport-pro"] #prototype[data-keys="a"] .tap-key:not(.team-key, .boundary, [data-action^="kabaddi-quick-"], [data-action="kabaddi-counts"]):not(:active, .hit) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-skin="sport-pro"] #prototype[data-keys="c"] :is(.tap-row, .tap-grid, .act-row) {
+  --sp-depth: 1px;
+  --sp-radius: 4px;
+  gap: 2px;
+  padding: 4px 4px 5px;
+  border-radius: 9px;
+}
+
+html[data-skin="sport-pro"] #prototype {
+  .board-header-mark { box-shadow: inset 0 1px 0 var(--sp-glint), var(--sp-lift); }
+  .board-head { padding-block: 8px; }
+  .board-title h1 { letter-spacing: -.035em; }
+  .mono-label { letter-spacing: .095em; }
+
+  .kb-card, .cricket-hero {
+    box-shadow: inset 0 1px 0 var(--sp-glint), inset 0 -1px 0 rgb(0 0 0 / 17%), var(--sp-lift);
+  }
+  .kb-ring {
+    border-radius: 50%;
+    background: var(--canvas);
+    box-shadow: inset 0 1px 1px var(--sp-rim), 0 2px 3px var(--sp-ambient);
+  }
+  .kb-strip[data-shape="notch"] .kb-ring {
+    box-shadow: 0 0 0 7px var(--canvas), inset 0 0 0 1px var(--line), inset 0 2px 2px var(--sp-rim);
+  }
+  .kb-ring-disc { fill: #121419; stroke: #333944; stroke-width: 1; }
+  .kb-ring-track { stroke: color-mix(in srgb, var(--ink) 18%, var(--warm)); }
+  .kb-clock { letter-spacing: .015em; }
+  .kb-card strong { letter-spacing: -.035em; }
+  .kb-pad { gap: 11px; }
+  .kb-pad .act-key { min-height: 52px; }
+  :is(.kb-pad [data-action^="kabaddi-quick-"], [data-action="cricket-run-4"]):not(:active, .hit) {
+    background: linear-gradient(165deg, var(--team-hi), var(--team-core) 54%, var(--team-lo));
+  }
+
+  .steps { gap: 7px; }
+  .steps li { gap: 5px; letter-spacing: .055em; font-size: .65rem; }
+  .steps li + li::before { border-top: 1px solid var(--muted); min-width: 12px; }
+  .steps li[aria-current="step"] > span { color: var(--canvas); }
+  .steps li[data-done] > span { background: var(--go-soft); color: var(--go); }
+  .steps small { font-size: .56rem; }
+  .who-result {
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 8px;
+    box-shadow: inset 3px 0 0 var(--go);
+    background: linear-gradient(90deg, var(--go-soft), color-mix(in srgb, var(--go-soft) 55%, var(--surface)));
+  }
+  .who-result .who-award { font-variant-numeric: tabular-nums; }
+  .kb-who { padding: 10px; gap: 7px; }
+  .kb-who-hint { margin-inline: 2px; }
+  .segmented { padding: 3px; gap: 2px; border-radius: 12px; }
+  .segmented .key { --sp-radius: 9px; --sp-depth: 1px; }
+  .segmented .key[aria-pressed="false"] { border-color: transparent; background: transparent; box-shadow: none; }
+  .kb-roster { gap: 6px; padding: 4px 4px 6px; }
+  .kb-player { --sp-depth: 2px; --sp-radius: 10px; min-height: 48px; }
+  .kb-player small { color: inherit; font-weight: 750; }
+  .board.kabaddi:has(.kb-who) { gap: 8px; }
+  .board.kabaddi:has(.kb-who) .kb-strip { max-height: clamp(182px, 27svh, 250px); }
+  .board.kabaddi:has(.kb-who) .kb-card strong { --score-size: clamp(3.25rem, 8svh, 4.5rem); }
+
+  .cricket-hero { gap: 6px; padding: 14px 16px; }
+  .hero-mark { display: none; }
+  .cricket-hero .hero-score {
+    --score-size: clamp(3.8rem, 17vw, 4.75rem);
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    letter-spacing: -.035em;
+  }
+  .cricket-hero .hero-score span { letter-spacing: -.02em; }
+  .hero-chase span {
+    border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    background: color-mix(in srgb, var(--team-lo) 64%, transparent);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
+    padding: 3px 8px;
+  }
+
+  .cricket-players dt { display: inline-block; padding-block: 3px; }
+  .cricket-players > div:first-child dt {
+    padding-inline: 6px;
+    border-radius: 99px;
+    background: var(--face);
+    color: var(--legend);
+  }
+  .cricket-over li:not(.pip-empty) { box-shadow: inset 0 0 0 1px var(--line); }
+  .cricket-over li.pip-boundary { box-shadow: inset 0 0 0 1px #b78c24; }
+  .cricket-over li.pip-wicket { box-shadow: inset 0 0 0 1px var(--danger); }
+  .cricket-pad .boundary[data-action="cricket-run-6"] {
+    --legend: #2f230b;
+    --crown: #ffe49a;
+    --face: #f5b700;
+    --edge: #be8a12;
+    --foot: #8e691b;
+  }
+  .cricket-pad:has(> .inline-choice) {
+    flex: 0 0 auto;
+    grid-template-rows: max-content;
+    align-content: start;
+  }
+  .cricket-pad > .inline-choice { gap: 6px; padding: 10px; }
+  .inline-choice-head { border-bottom: 1px solid var(--line); }
+  .inline-choice-body { padding-block: 2px; }
+  .cricket-extras { padding: 7px; }
+  .cricket-extras .more-link { margin-left: 0; }
+  .cricket-extras .two { gap: 7px; }
+
+  .utility { align-items: center; padding-top: 3px; }
+  .utility .key { --sp-depth: 2px; min-height: 50px; }
+  .set-progress { gap: 3px; }
+  .set-progress h2 { font-size: .63rem; }
+}
+
+html[data-skin="sport-pro"] dialog#sheet {
+  padding: 16px;
+  border: 1px solid var(--sp-edge);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--sp-rim), 0 18px 60px rgb(0 0 0 / 33%);
+}
+html[data-skin="sport-pro"] #sheet::backdrop { background: rgb(8 12 18 / 64%); }
+html[data-skin="sport-pro"] #sheet .sheet-head { border-bottom: 1px solid var(--line); }
+
+html[data-skin="sport-pro"][data-theme="dark"] #prototype {
+  .cricket-over li.pip-empty { box-shadow: inset 0 0 0 1px var(--sp-edge); }
+  .board-header-mark { color: #fff; }
+  .board-head:has(+ :is(.tennis, .vb, .hockey, .basketball)) .board-header-mark { color: #11141a; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="sport-pro"] :is(#prototype, #sheet) button { transition: none; }
+}
