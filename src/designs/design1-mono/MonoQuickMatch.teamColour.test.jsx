@@ -199,6 +199,8 @@ describe('quick match team colour: volleyball board', () => {
     await waitFor(() => expect(reds).toHaveTextContent('0'));
     expect(screen.getByRole('button', { name: 'Undo last action' })).toBeDisabled();
 
+    // Wait past the 150ms double-tap debounce before scoring again on fast runners.
+    await new Promise((r) => setTimeout(r, 160));
     fireEvent.click(reds);
     await waitFor(() => expect(reds).toHaveTextContent('1'));
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));

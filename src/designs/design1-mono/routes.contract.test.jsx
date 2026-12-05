@@ -868,7 +868,10 @@ describe('navigation decisions (2026-10-21)', () => {
     await settleRoute();
     const { draftKey: key, entryPath } = loadInProgressMatches()[0];
     if (sport === 'kabaddi') fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
-    else if (sport === 'basketball') fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
+    else if (sport === 'basketball') {
+      fireEvent.click(screen.getByRole('button', { name: 'Choose points for Red' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
+    }
     else fireEvent.click(screen.getByRole('button', { name: goals ? 'Add 1 to Red' : 'Add point for Red' }));
     await waitFor(() => expect(nativeBack.install).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
@@ -1028,6 +1031,7 @@ describe('navigation decisions (2026-10-21)', () => {
     if (mode === 'quick' && sport === 'kabaddi') {
       fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
     } else if (mode === 'quick' && sport === 'basketball') {
+      fireEvent.click(screen.getByRole('button', { name: 'Choose points for Red' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
     } else fireEvent.click(screen.getByRole('button', { name: score }));
     await waitFor(() => expect(nativeBack.install).toHaveBeenCalled());

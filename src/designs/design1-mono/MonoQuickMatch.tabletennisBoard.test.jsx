@@ -60,7 +60,7 @@ describe('tabletennis team board', () => {
     render(<MonoQuickMatch />);
     await screen.findByRole('button', { name: 'Add point for Royals' });
     expect(board()).toHaveTextContent('Set 1');
-    expect(board()).toHaveTextContent('Sets 0–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('0 – 0');
     expect(board().style.getPropertyValue('--sport-mark')).toBe(sportMarkMaskUrl('tabletennis'));
     expect(screen.queryByText('Serving')).toBeNull();
     expect(board().querySelector('.tsb-mark')).toBeNull();
@@ -76,7 +76,7 @@ describe('tabletennis team board', () => {
     const view = render(<MonoQuickMatch />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add point for Royals' }));
     await waitFor(() => expect(board()).toHaveTextContent('Set 2'));
-    expect(board()).toHaveTextContent('Sets 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
     expect(undo()).toHaveTextContent(`back to ${score1}–${score2}`);
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByLabelText('Completed sets')).toHaveTextContent(`Set 1 ${score1 + 1}–${score2}`);
@@ -85,10 +85,10 @@ describe('tabletennis team board', () => {
     view.unmount();
     render(<MonoQuickMatch />);
     await screen.findByRole('button', { name: 'Add point for Royals' });
-    expect(board()).toHaveTextContent('Sets 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
     fireEvent.click(undo());
     expect(board()).toHaveTextContent('Set 1');
-    expect(board()).toHaveTextContent('Sets 0–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('0 – 0');
     expect(key('Royals').querySelector('.tsb-big')).toHaveTextContent(String(score1));
     expect(key('Strikers').querySelector('.tsb-big')).toHaveTextContent(String(score2));
     expect(ctx.saved.servingTeam).toBe(1);
@@ -119,12 +119,12 @@ describe('tabletennis team board', () => {
     render(<MonoQuickMatch />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add point for Royals' }));
     expect(key('Royals').querySelector('.tsb-big')).toHaveTextContent('10');
-    expect(board()).toHaveTextContent('Sets 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
     fireEvent.click(undo());
     expect(key('Royals').querySelector('.tsb-big')).toHaveTextContent('9');
     expect(ctx.saved.servingTeam).toBe(2);
     expect(board()).toHaveTextContent('Set 2');
-    expect(board()).toHaveTextContent('Sets 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
   });
 
   it('keeps colours and serve attached to the team across a side swap and manual Finish', async () => {

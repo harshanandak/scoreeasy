@@ -101,12 +101,14 @@ const renderScorer = async () => {
 describe('MonoTennisLiveScore render', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it('renders a serving indicator dot on the serving team', async () => {
+  it('renders the background sport watermark and serving indicator on the serving team only', async () => {
     const { container } = await renderScorer();
     // Set 1 was 6-4 (10 games, even) -> set 2 first game: team 1 (Alpha, left) serves.
-    const overlines = container.querySelectorAll('.tsb-who');
-    expect(overlines[0].textContent).toContain('●');
-    expect(overlines[1].textContent).not.toContain('●');
+    const keys = container.querySelectorAll('.tsb-key');
+    expect(keys[0].querySelector('.tsb-mark')).toBeTruthy();
+    expect(keys[0].querySelector('.tsb-srv')?.textContent).toBe('Serving');
+    expect(keys[1].querySelector('.tsb-mark')).toBeNull();
+    expect(keys[1].querySelector('.tsb-srv')).toBeNull();
   });
 
   it('shows a completed-set history strip', async () => {

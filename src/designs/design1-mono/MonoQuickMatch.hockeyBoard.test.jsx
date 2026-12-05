@@ -58,12 +58,12 @@ describe('Hockey shared goals board', () => {
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('9:48');
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('9:47');
-    expect(board().querySelector('.tgb-sport-mark')).toBeInTheDocument();
+    expect(board().querySelector('.sb-top .kit-badge')).toBeInTheDocument();
     expect(board().style.getPropertyValue('--sport-mark')).toBe(sportMarkMaskUrl('hockey'));
     for (const name of ['Strikers', 'United']) {
       const key = screen.getByRole('button', { name: `Add 1 to ${name}` });
       expect(key).toHaveClass('tgb-team');
-      expect(key.querySelector('.tgb-sport-mark')).toBeNull();
+      expect(key.querySelector('.kit-badge')).toBeNull();
     }
     expect(screen.queryByText('Half Time')).toBeNull();
     expect(undo()).toBeDisabled();
