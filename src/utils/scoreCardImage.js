@@ -18,8 +18,21 @@ export function renderScoreCardImage({ model, sportName, meta, date, venue, team
     ctx.fillStyle = colour;
     ctx.font = `${weight} ${size}px system-ui, sans-serif`;
     const measured = ctx.measureText(value).width;
-    if (measured > width) ctx.font = `${weight} ${Math.max(24, Math.floor(size * width / measured))}px system-ui, sans-serif`;
-    ctx.fillText(value, x, y, width);
+    let label = value;
+    if (measured > width) {
+      ctx.font = `${weight} ${Math.max(24, Math.floor(size * width / measured))}px system-ui, sans-serif`;
+      if (ctx.measureText(value).width > width) {
+        if (ctx.measureText('…').width > width) return;
+        let prefix = '';
+        for (const character of value) {
+          const next = prefix + character;
+          if (ctx.measureText(next + '…').width > width) break;
+          prefix = next;
+        }
+        label = prefix + '…';
+      }
+    }
+    ctx.fillText(label, x, y);
   }
 
   rect(0, 0, 1080, 1350, kit.canvas);

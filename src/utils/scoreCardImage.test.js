@@ -37,6 +37,21 @@ describe('score card PNG', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('ellipsizes a long winning team name at 24px within the space beside the winner badge', () => {
+    const name = 'Westfield University '.repeat(8).trim();
+    const drawn = [];
+    ctx.measureText = value => ({ width: Array.from(value).length * Number(/(\d+)px/.exec(ctx.font)[1]) / 2 });
+    ctx.fillText.mockImplementation((...args) => drawn.push({ args, font: ctx.font, width: ctx.measureText(args[0]).width }));
+    renderScoreCardImage({ model: { ...model, team2: { ...model.team2, name } } });
+
+    const label = drawn.find(({ args }) => args[0].startsWith('Westfield'));
+    expect(label.font).toContain('24px');
+    expect(label.args).toHaveLength(3);
+    expect(label.args[0]).toMatch(/…$/u);
+    expect(name.startsWith(label.args[0].slice(0, -1))).toBe(true);
+    expect(label.width).toBeLessThanOrEqual(640);
+  });
+
   it.each(['Match drawn', 'Match tied', 'Match abandoned'])('prints %s without awarding a winner', headline => {
     renderScoreCardImage({ model: { ...model, outcome: 'none', winnerSide: null, headline } });
     const labels = ctx.fillText.mock.calls.map(([label]) => label);
