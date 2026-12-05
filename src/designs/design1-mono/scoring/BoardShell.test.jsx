@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { parse } from 'postcss';
+import { createRef } from 'react';
+import SpectatorOptions from '../live/SpectatorOptions';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 
 // The scorer chrome every sport's board reuses (Kit F0). Sport-specific boards are tested on
@@ -75,25 +77,36 @@ describe('boardShell.css', () => {
     expect(shellCss).not.toMatch(/\.sb-(finish|sheet-close)\s*\{[^}]*min-height/);
   });
 
-  it('applies the disabled hairline and reduced-motion press only to scoring board controls', () => {
+  it('applies Craft to both scoring roots and leaves the spectator portal on the standard Kit', () => {
     const { container } = render(<>
-      <div className="sb"><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
-      <div className="sb sb-sheet-layer"><button className="se-ctl" disabled /><button className="se-go" /></div>
+      <div className="sb" data-team-board=""><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
+      <div className="sb crb"><button className="se-ctl" disabled /><button className="se-go" /></div>
+      <SpectatorOptions buttonRef={createRef()} token="preview" tv={false} onSwitchView={vi.fn()} />
     </>);
-    const [boardUndo, lockedForward, forward, spectatorDone, spectatorForward] = container.querySelectorAll('button');
+    const [teamUndo, teamLocked, teamForward, cricketUndo, cricketForward] = container.querySelectorAll('.sb button');
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    const spectatorDone = screen.getByRole('button', { name: 'Done' });
+    const spectatorHost = spectatorDone.closest('.sb');
+    expect(spectatorHost).toHaveClass('watch-options-host');
+
+    const washes = [];
+    const lifts = [];
     const hairlines = [];
     const reducedPresses = [];
     parse(shellCss).walkRules((rule) => {
       rule.walkDecls((declaration) => {
+        if (declaration.prop === 'background' && declaration.value.includes('radial-gradient(')) washes.push(rule.selector);
+        if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair), var(--sb-lift)') lifts.push(rule.selector);
         if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair)') hairlines.push(rule.selector);
         if (declaration.prop === 'transform' && declaration.value === 'none' && rule.parent.params === '(prefers-reduced-motion: reduce)') {
           reducedPresses.push(rule.selector.replace(':active', ''));
         }
       });
     });
-    expect([boardUndo, lockedForward, forward, spectatorDone].map(button => hairlines.some(selector => button.matches(selector))))
-      .toEqual([true, true, false, false]);
-    expect([forward, spectatorForward].map(button => reducedPresses.some(selector => button.matches(selector))))
-      .toEqual([true, false]);
+    const matches = (rules, elements) => elements.map(element => rules.some(selector => element.matches(selector)));
+    expect(matches(washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorHost])).toEqual([true, true, false]);
+    expect(matches(lifts, [teamForward, cricketForward, spectatorDone])).toEqual([true, true, false]);
+    expect(matches(hairlines, [teamUndo, teamLocked, cricketUndo, teamForward])).toEqual([true, true, true, false]);
+    expect(matches(reducedPresses, [teamForward, cricketForward, spectatorDone])).toEqual([true, true, false]);
   });
 });
