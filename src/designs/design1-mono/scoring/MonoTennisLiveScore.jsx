@@ -766,11 +766,11 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
   ];
 
   return (
-    <div className="sb tsb tennis-board" style={colourStyle} data-team-board="" data-tennis-board="">
+    <div className="sb tsb tennis-board" style={{ ...colourStyle, '--sport-core': sportIdentity(sport)?.core }} data-team-board="" data-tennis-board="">
       <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
       {saveWarning && <div className="mono-alert mono-alert-danger">{saveWarning}</div>}
       {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-      <BoardHeader title={`${team1Name} v ${team2Name}`} subtitle="Tennis" sportColour={sportIdentity(sport)?.core} isLive={live.isLive} onFinish={saveMatch} />
+      <BoardHeader title={`${team1Name} v ${team2Name}`} subtitle="Tennis" isLive={live.isLive} onFinish={saveMatch} />
       <div className="tennis-state" aria-live="polite">
         <b className={isTiebreakMode && !isMatchComplete ? 'tennis-tiebreak' : ''}>{status}</b>
         <p>{leftSetsWon} &ndash; {rightSetsWon} sets &middot; best of {sets.length}</p>

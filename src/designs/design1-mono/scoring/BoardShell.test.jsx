@@ -9,7 +9,7 @@ import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './Boa
 const shellCss = readFileSync(`${import.meta.dirname}/boardShell.css`, 'utf8');
 
 describe('BoardHeader', () => {
-  it('shows the title, Live only while shared, and a Mono-strength Finish', () => {
+  it('shows the title, Live only while shared, and a neutral Finish control', () => {
     const onFinish = vi.fn();
     const { rerender } = render(<BoardHeader title="Sharks v Jets" subtitle="Volleyball" onFinish={onFinish} />);
     expect(screen.getByText('Sharks v Jets')).toBeInTheDocument();
@@ -23,11 +23,9 @@ describe('BoardHeader', () => {
     expect(screen.getByText('Live')).toHaveClass('sb-live');
   });
 
-  it('draws the sport dot only when the board passes a sport colour', () => {
-    const { container, rerender } = render(<BoardHeader title="A v B" subtitle="Cricket" onFinish={() => {}} />);
-    expect(container.querySelector('.sb-sport-dot')).toBeNull();
-    rerender(<BoardHeader title="A v B" subtitle="Cricket" sportColour="var(--sport-core)" onFinish={() => {}} />);
-    expect(container.querySelector('.sb-sport-dot')).toHaveStyle({ '--sb-sport': 'var(--sport-core)' });
+  it('keeps the sport subtitle as plain text when an existing caller passes a sport colour', () => {
+    render(<BoardHeader title="A v B" subtitle="Cricket" sportColour="var(--sport-core)" onFinish={() => {}} />);
+    expect(screen.getByText('Cricket').children).toHaveLength(0);
   });
 });
 

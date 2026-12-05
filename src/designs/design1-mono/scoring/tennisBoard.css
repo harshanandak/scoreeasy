@@ -56,7 +56,3 @@
   text-align: left;
   font-size: 0.76rem;
 }
-
-.tennis-board .tsb-key:disabled {
-  cursor: default;
-}

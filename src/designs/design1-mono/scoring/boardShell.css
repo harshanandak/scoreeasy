@@ -1,7 +1,7 @@
 /* Board shell: the scorer chrome every sport's board shares (BoardShell.jsx; Kit plan 2026-10-22,
    F0). Factored out of the volleyball board (PR #157, "Refined Soft with Mono-strength controls"):
-   calm neutral chrome, sentence-case labels, hairlines instead of frames. The controls you press
-   (Finish, Undo, More, Done, dialog buttons) are the app's .se-ctl (index.css).
+   calm neutral chrome, sentence-case labels, hairlines instead of frames. Kit Craft softens the
+   app's .se-ctl inside the board only.
 
    A board's root carries `sb`; the confirm dialogs it opens carry `sb-confirm` on their backdrop
    (they render outside the root, so the variables are declared on both).
@@ -23,7 +23,10 @@
   max-width: 560px;
   margin: 0 auto;
   padding-bottom: var(--se-safe-bottom);
-  background: var(--se-color-canvas);
+  background:
+    radial-gradient(ellipse 90% 150px at 15% 0, color-mix(in srgb, var(--sport-core, transparent) 13%, transparent), transparent),
+    radial-gradient(ellipse 75% 116px at 100% 0, color-mix(in srgb, var(--sport-core, transparent) 8%, transparent), transparent),
+    var(--se-color-canvas);
   color: var(--sb-ink);
   font-family: var(--se-font-sans);
 }
@@ -36,8 +39,29 @@
   }
 }
 
-/* reset only the shell's own plain buttons; .se-ctl styles itself, and embedded app controls
-   (the live bar) keep their styles */
+.sb .se-ctl {
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--sb-hair), var(--sb-lift);
+}
+
+.sb .se-ctl:disabled {
+  border: 0;
+  background: var(--se-color-surface-warm);
+  color: var(--se-color-ink-muted);
+  box-shadow: inset 0 0 0 1px var(--sb-hair);
+}
+
+.sb .se-ctl:enabled:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb .se-ctl:enabled:active {
+    transform: none;
+  }
+}
+
+/* Reset only the shell's own plain buttons. */
 .sb :where(.sb-row, .sb-scrim) {
   font: inherit;
   color: inherit;
@@ -78,18 +102,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* the sport's identity as a 9px dot before the subtitle; the subtitle names the sport too */
-.sb-sport-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--sb-sport);
-  box-shadow: inset 0 0 0 1px var(--sb-hair);
-  vertical-align: 0.02em;
 }
 
 /* Live: the word plus a dot, never colour alone */
@@ -162,6 +174,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sb-undo:disabled .sb-undo-w {
+  color: inherit;
 }
 
 /* ---- options sheet: soft surface, hairline groups ---- */

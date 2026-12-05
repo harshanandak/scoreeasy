@@ -1,5 +1,4 @@
-/* Team-colour scorer for sets sports, "Refined Soft with Mono-strength controls" (Harsha 2026-10-21;
-   the framing BLEND-GOVERNANCE §7 leaves to the scorer's own design). The shared chrome (header,
+/* Kit Craft team-colour scorer for sets sports and tennis. The shared chrome (header,
    Undo/More bar, options sheet, confirm skin) is the board shell (boardShell.css); this file is
    only what is specific to a two-key sets board: the status line, the two team-colour keys, the
    sport mark and the completed-set chips.
@@ -87,7 +86,7 @@
   overflow: hidden;
   min-width: 0;
   min-height: 240px;
-  border-radius: 24px;
+  border-radius: 22px;
   box-shadow: inset 0 0 0 1px var(--sb-hair), var(--sb-lift);
   display: flex;
   flex-direction: column;
@@ -99,8 +98,13 @@
   transition: transform 80ms ease;
 }
 
-.tsb .tsb-key:active {
-  transform: scale(0.985);
+.tsb .tsb-key:enabled:active {
+  transform: scale(0.97);
+}
+
+.tsb .tsb-key:disabled {
+  cursor: default;
+  box-shadow: inset 0 0 0 1px var(--sb-hair);
 }
 
 .tsb .tsb-key-a {
@@ -212,30 +216,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* the winner's colour as a dot; colour is never the only cue (the score and sr text say it) */
-.tsb-set::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--sb-hair);
-}
-
-.tsb-win-a::before {
-  background: var(--team-a-core);
-}
-
-.tsb-win-b::before {
-  background: var(--team-b-core);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tsb .tsb-key,
-  .tsb .tsb-key:active {
+  .tsb .tsb-key {
     transition: none;
   }
 
-  .tsb .tsb-key:active {
+  .tsb .tsb-key:enabled:active {
     transform: none;
   }
 }

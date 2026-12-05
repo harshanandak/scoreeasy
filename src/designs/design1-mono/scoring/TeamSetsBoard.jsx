@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useParams } from 'react-router-dom';
+import { sportIdentity } from '../../../lib/sportIdentity';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 import './teamBoard.css';
 
-// Team-colour scorer for sets sports: "Refined Soft with Mono-strength controls" (Harsha,
-// 2026-10-21). Calm neutral chrome and sentence-case type around two bold team-colour gradient
-// keys; the controls you press (Finish, Undo, More) keep Mono's hard ink edge and offset shadow.
+// Team-colour scorer for sets sports. Kit Craft pairs neutral controls with team-colour keys.
 // The chrome is the shared board shell (BoardShell.jsx); this file adds what a two-key sets board
 // needs: the status line, the two point keys, the sport mark and the completed-set chips.
 // Presentational only: every number, label and handler comes from the scorer that owns the rules
@@ -43,11 +43,13 @@ export default function TeamSetsBoard({
 }) {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const sheetId = useId();
+  const { sport } = useParams();
+  const sportCore = sportColour ?? sportIdentity(sport)?.core;
   const hasMark = Boolean(colourStyle['--sport-mark']);
 
   return (
-    <div className="sb tsb" style={colourStyle} data-team-board="">
-      <BoardHeader title={title} subtitle={subtitle} sportColour={sportColour} isLive={isLive} onFinish={onFinish} finishDisabled={controlsDisabled} />
+    <div className="sb tsb" style={{ '--sport-core': sportCore, ...colourStyle }} data-team-board="">
+      <BoardHeader title={title} subtitle={subtitle} isLive={isLive} onFinish={onFinish} finishDisabled={controlsDisabled} />
       {notice}
 
       <p className="tsb-meta">
@@ -97,7 +99,7 @@ export default function TeamSetsBoard({
         {setHistory.length > 0 && (
           <div className="tsb-sets" aria-label={`Completed ${setUnit.toLowerCase()}s`}>
             {setHistory.map((s) => (
-              <span key={s.label} className={`tsb-set tsb-win-${s.winnerKey}`}>
+              <span key={s.label} className="tsb-set">
                 {s.label} <b>{s.left}&ndash;{s.right}</b>
                 <span className="sr-only">, {s.winnerName} won</span>
               </span>

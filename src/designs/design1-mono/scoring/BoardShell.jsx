@@ -3,24 +3,19 @@ import PropTypes from 'prop-types';
 import './boardShell.css';
 
 // The scorer chrome every sport's board shares (Kit plan 2026-10-22, F0): the header (title,
-// optional sport dot, Live, Finish), the bottom thumb bar (Undo with where it goes back to, and
+// subtitle, Live, Finish), the bottom thumb bar (Undo with where it goes back to, and
 // More), and the options sheet with Discard in its own group. A board renders these inside a root
 // with the `sb` class and puts its own sport-specific surface (point keys, run pad, ...) between
 // the header and the bar. Presentational only: every label and handler comes from the scorer that
 // owns the rules, so the chrome can't disagree with the match state.
 
-/** Header: title + subtitle, an optional sport dot, Live (only while shared live) and Finish. */
-export function BoardHeader({ title, subtitle, sportColour, isLive, onFinish, finishDisabled = false }) {
+/** Header: title + subtitle, Live (only while shared live) and Finish. */
+export function BoardHeader({ title, subtitle, isLive, onFinish, finishDisabled = false }) {
   return (
     <header className="sb-top">
       <div className="sb-title">
         <b>{title}</b>
-        {subtitle && (
-          <small>
-            {sportColour && <i className="sb-sport-dot" style={{ '--sb-sport': sportColour }} aria-hidden="true" />}
-            {subtitle}
-          </small>
-        )}
+        {subtitle && <small>{subtitle}</small>}
       </div>
       {isLive && <span className="sb-live">Live</span>}
       <button type="button" className="se-ctl sb-finish" onClick={onFinish} disabled={finishDisabled}>Finish</button>
@@ -32,13 +27,13 @@ BoardHeader.propTypes = {
   finishDisabled: PropTypes.bool,
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,
-  // The sport's identity colour (a CSS colour or var()); the dot is never the only cue.
+  // Still accepted from older callers. The wash takes --sport-core from the board root.
   sportColour: PropTypes.string,
   isLive: PropTypes.bool,
   onFinish: PropTypes.func.isRequired,
 };
 
-/** Bottom thumb bar: Undo is always visible (disabled, dashed, when there is nothing to undo). */
+/** Bottom thumb bar: Undo stays visible when there is nothing to undo. */
 export function BoardBar({ canUndo, undoHint, onUndo, sheetId, sheetOpen, onMore, undoLabel = 'Undo last action', moreLabel = 'Match options' }) {
   return (
     <div className="sb-bar">
