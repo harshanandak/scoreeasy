@@ -10,12 +10,16 @@
 .kb .k5-team {
   position: relative;
   grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
   min-width: 0;
-  padding: 12px;
+  height: clamp(190px, 27svh, 238px);
+  padding: 14px 12px 14px;
+  text-align: center;
   box-shadow: inset 0 0 0 1px var(--sb-hair);
 }
 
@@ -30,7 +34,6 @@
 
 .kb .k5-team-b {
   grid-column: 2;
-  align-items: flex-end;
   border-radius: 4px 20px 20px 3px;
   background: var(--k5-sheen), linear-gradient(168deg, var(--team-b-hi), var(--team-b-core) 52%, var(--team-b-lo));
   color: var(--team-b-on);
@@ -41,67 +44,75 @@
 .kb .k5-name {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
-  font: 800 1.12rem/1.1 var(--se-font-display);
+  min-height: 2.3em;
+  font: 800 1.12rem/1.15 var(--se-font-display);
+  text-align: center;
 }
-
-.kb .k5-team-b .k5-name { flex-direction: row-reverse; }
 
 .kb .k5-name-text {
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-align: center;
 }
 
-.kb .k5-mark {
-  display: inline-block;
-  flex: none;
-  width: 20px;
-  height: 16px;
-  background: currentColor;
+.kb .k5-watermark {
+  position: absolute;
+  z-index: -1;
+  bottom: 16%;
+  right: 6%;
+  width: 76%;
+  height: 56%;
   -webkit-mask: var(--sport-mark) center / contain no-repeat;
   mask: var(--sport-mark) center / contain no-repeat;
+  pointer-events: none;
+}
+
+.kb .k5-team-a .k5-watermark { background: var(--team-a-motif); }
+
+.kb .k5-team-b .k5-watermark {
+  right: auto;
+  left: 6%;
+  background: var(--team-b-motif);
+  transform: scaleX(-1);
 }
 
 .kb .k5-score {
-  font: 800 clamp(3.6rem, 18vw, 4.6rem)/0.9 var(--sb-num);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  align-self: center;
+  text-align: center;
+  font: 800 clamp(4rem, min(22vw, 10svh), 5.4rem)/0.92 var(--sb-num);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
-/* the preview of what the marks so far would score: a dashed tag in the card's own colour */
-.kb .k5-pend {
-  position: absolute;
-  top: 38px;
-  right: 10px;
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 9px;
-  border: 2px dashed currentColor;
-  border-radius: 999px;
-  font: 800 0.95rem/1 var(--sb-num);
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-
-.kb .k5-team-b .k5-pend { right: auto; left: 10px; }
-
-/* The inner 24px stays clear of the ring, even when the pending count grows. */
+/* The inner 28px stays clear of the ring. */
 .kb .k5-foot {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  width: calc(100% - 24px);
+  width: calc(100% - 28px);
   min-height: 18px;
   margin-top: 5px;
+  align-self: end;
 }
 
-.kb .k5-team-b .k5-foot { flex-direction: row-reverse; }
+.kb .k5-team-a .k5-foot { justify-self: start; }
+.kb .k5-team-b .k5-foot { justify-self: end; flex-direction: row-reverse; }
 
 .kb .k5-count {
   font: 800 1rem/1 var(--sb-num);
@@ -111,7 +122,7 @@
 
 .kb .k5-pips {
   display: flex;
-  gap: 3px;
+  gap: 5px;
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -128,14 +139,10 @@
 }
 
 .kb .k5-pip.out,
-.kb .k5-pip.out-now,
-.kb .k5-pip.coming { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.kb .k5-pip.out-now { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
 .kb .k5-pip.out { opacity: 0.65; }
 .kb .k5-pip.out-now { opacity: 0.9; }
-/* a player the marks would send out: half solid, half empty */
-.kb .k5-pip.going { background: linear-gradient(90deg, transparent 50%, currentColor 50%); box-shadow: inset 0 0 0 1.5px currentColor; }
-.kb .k5-pip.coming { opacity: 0.9; }
-.kb .k5-pip.back { box-shadow: 0 0 0 2px var(--k5-bg), 0 0 0 3.5px currentColor; }
+.kb .k5-pip.back { box-shadow: 0 0 0 1.5px var(--k5-bg), 0 0 0 2.5px currentColor; }
 
 /* the named moment: for a few seconds the count and pips are replaced by what just happened */
 .kb .k5-flash-wrap {
@@ -149,12 +156,11 @@
   font-size: 0.8rem;
   font-weight: 800;
   white-space: nowrap;
+  justify-content: center;
   overflow: hidden;
   animation: k5-flash 4200ms ease-out forwards;
   pointer-events: none;
 }
-
-.kb .k5-team-b .k5-flash-wrap { justify-content: flex-end; }
 .kb .k5-flash { overflow: hidden; text-overflow: ellipsis; --kit-underline: currentColor; }
 
 @keyframes k5-flash {
@@ -199,14 +205,12 @@
   border-radius: 50%;
   background: var(--se-color-canvas);
 }
-.kb .k5-ring-a { --k5-line: var(--team-a-line); }
-.kb .k5-ring-b { --k5-line: var(--team-b-line); }
+.kb .k5-ring-a { --k5-fill: color-mix(in oklab, var(--team-a-core) 82%, var(--se-color-ink)); }
+.kb .k5-ring-b { --k5-fill: color-mix(in oklab, var(--team-b-core) 82%, var(--se-color-ink)); }
+.kb .k5-ring-low { --k5-fill: var(--se-color-danger); }
 .kb .k5-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
-.kb .k5-track { fill: none; stroke: var(--sb-hair); stroke-width: 5; }
-.kb .k5-arc { fill: none; stroke: var(--k5-line); stroke-width: 5; stroke-linecap: round; }
-.kb .k5-ring-low .k5-arc { stroke: var(--se-color-danger); }
-.kb .k5-ring-idle .k5-track { stroke: var(--k5-line); opacity: 0.45; }
 .kb .k5-disc { fill: var(--se-color-ink); }
+.kb .k5-fill { fill: none; stroke: var(--k5-fill); stroke-width: 28; }
 
 .kb .k5-ring-in {
   position: absolute;
@@ -289,33 +293,24 @@
 
 .kb .k5-cue-super { background: var(--se-color-gold); color: var(--se-color-on-gold); }
 
-.kb .k5-moment { animation: k5-bump 320ms ease-out; }
-@keyframes k5-bump { 0% { transform: scale(1.04); } 100% { transform: scale(1); } }
-
 @media (max-width: 380px) {
   .kb .k5-strip { --k5-notch: 28px; padding-inline: 10px; }
-  .kb .k5-team { padding: 8px 10px 8px; }
   .kb .k5-cues { padding-inline: 10px; grid-template-columns: minmax(0, 1fr) 66px minmax(0, 1fr); }
   .kb .k5-cue { padding: 0 8px; font-size: 0.74rem; letter-spacing: 0; }
   .kb .k5-cue-dod::before { margin-right: 5px; }
-  .kb .k5-pend { top: 34px; right: 8px; }
-  .kb .k5-team-b .k5-pend { left: 8px; }
 }
 
 @media (max-height: 680px) {
   .kb .k5-strip { --k5-notch: 25px; padding-top: 2px; }
-  .kb .k5-team { padding-top: 6px; padding-bottom: 6px; gap: 0; }
-  .kb .k5-score { font-size: 3.1rem; }
+  .kb .k5-team { height: clamp(150px, 24svh, 176px); }
   .kb .k5-foot { gap: 3px; margin-top: 1px; }
   .kb .k5-pip { height: 6px; }
   .kb .k5-ring-in b { font-size: 1.25rem; }
   .kb .k5-disc-mark { width: 24px; height: 18px; }
-  .kb .k5-pend { top: 28px; height: 22px; font-size: 0.85rem; }
   .kb .k5-cues { padding-top: 6px; }
   .kb .k5-cue { min-height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kb .k5-moment { animation: none; }
   .kb .k5-flash-wrap { animation-duration: 1ms; }
 }

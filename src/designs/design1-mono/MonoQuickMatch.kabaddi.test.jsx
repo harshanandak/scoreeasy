@@ -28,14 +28,18 @@ beforeEach(() => {
     kabaddi: createKabaddiMatch({ format, names: ['Royals', 'Strikers'], colours: [undefined, undefined] }) };
 });
 afterEach(() => vi.useRealTimers());
-const start = () => fireEvent.click(screen.getByRole('button', { name: 'Raid by Royals' }));
+const ready = () => screen.getByRole('group', { name: 'Quick touch count' });
+const tap = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const saved = () => ctx.draft.kabaddi.state;
+const lastWord = () => document.querySelector('.kl-lastraid b').textContent;
+const raids = () => saved().events.filter((e) => e.type === 'raid');
 
 describe('kabaddi raid route', () => {
   it('keeps a failed early Finish local instead of publishing abandonment', () => {
     render(<MonoQuickMatch />); ctx.fail = true;
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     fireEvent.click(screen.getByRole('button', { name: 'End match' }));
-    expect(screen.getByRole('button', { name: 'Raid by Royals' })).toBeInTheDocument();
+    expect(ready()).toBeInTheDocument();
     expect(ctx.point).not.toHaveBeenCalled();
   });
 
@@ -67,77 +71,267 @@ describe('kabaddi raid route', () => {
     render(<MonoQuickMatch />);
     expect(ctx.draft).toEqual(original);
     expect(ctx.writes).toEqual([]);
-    expect(screen.queryByRole('button', { name: 'Raid by Royals' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Quick touch count' })).toBeNull();
   });
 
-  it('shows no clocks or bonus for Quick casual and scores a one-touch raid in two taps', () => {
+
+  it('is always ready: no Raid by gate, no numbered player tokens, and a one-tap Quick score', () => {
     render(<MonoQuickMatch />);
+    expect(screen.queryByRole('button', { name: /Raid by/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Player 1' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Royals raid' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bonus +1' })).toBeNull();
     expect(screen.queryByText(/second clock/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /clock|0:00/i })).toBeNull();
-    start();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Quick touch count' })).getByRole('button', { name: '+1' }));
+    tap('+1');
     expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
-    expect(ctx.draft.kabaddi.state.mat.map(m => m.length)).toEqual([5, 5]);
+    expect(saved().mat.map(m => m.length)).toEqual([5, 5]);
+    expect(raids()).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Strikers raid' })).toBeInTheDocument();
+    expect(lastWord()).toBe('Back safe');
   });
 
-  it('puts the quick counts in a labelled row and opens the available 3+ counts without scoring', () => {
-    render(<MonoQuickMatch />); start();
-    const counts = screen.getByRole('group', { name: 'Quick touch count' });
+  it('scores +2 in one tap and opens 3+ inline without scoring', () => {
+    render(<MonoQuickMatch />);
+    const counts = ready();
     expect(counts).toHaveAttribute('aria-describedby', screen.getByText('Touches · back safe').id);
     const more = within(counts).getByRole('button', { name: '3+' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(more);
     expect(within(counts).getByRole('button', { name: /1 \/ 2/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(counts).getAllByRole('button').map(b => b.textContent)).toEqual(['+3', '+4', '+5', '1 / 2']);
     expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
+    expect(raids()).toHaveLength(0);
     fireEvent.click(within(counts).getByRole('button', { name: '+4' }));
     expect(screen.getByLabelText('Royals score')).toHaveTextContent('4');
-    expect(ctx.draft.kabaddi.state.mat[1]).toHaveLength(5);
+    expect(within(ready()).getByRole('button', { name: '3+' })).toHaveAttribute('aria-expanded', 'false');
+    tap('+2');
+    expect(screen.getByLabelText('Strikers score')).toHaveTextContent('2');
   });
 
-  it('keeps named defender marks pending and preserves the engine readback on landing', () => {
+  it.each([['Empty raid', 'Empty raid', [0, 0]], ['Tackled', 'Tackled', [0, 1]], ['Raider out', 'Raider out', [0, 1]]])(
+    'ends the raid in one tap: %s', (name, word, score) => {
+      const format = { kabaddiRules: resolveKabaddiRules('standard') };
+      ctx.draft.format = format;
+      ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'] });
+      render(<MonoQuickMatch />);
+      tap(name);
+      expect(screen.getByLabelText('Royals score')).toHaveTextContent(String(score[0]));
+      expect(screen.getByLabelText('Strikers score')).toHaveTextContent(String(score[1]));
+      expect(raids()).toHaveLength(1);
+      expect(lastWord()).toBe(word);
+    });
+
+  it('Bonus +1 is a toggle that resets after a raid records and rides on the next outcome', () => {
     const format = { kabaddiRules: resolveKabaddiRules('standard') };
     ctx.draft.format = format;
-    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'], rosters: [[], ['Maya', 'Asha']] });
-    render(<MonoQuickMatch />); start();
-    expect(screen.queryByRole('group', { name: 'Quick touch count' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Maya' }));
-    expect(screen.getByRole('button', { name: 'Maya, touched' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText('1 pending')).toBeInTheDocument();
-    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
-    const endings = screen.getByRole('group', { name: 'Or the raid ended' });
-    expect(within(endings).getByRole('button', { name: /Tackled.*1 touch not counted/ })).toBeEnabled();
-    fireEvent.click(within(endings).getByRole('button', { name: /Back safe/ }));
-    expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
-    expect(screen.getByText('Recorded').closest('[role=status]')).toHaveTextContent(/Recorded.*Raid 1.*Undo reopens it.*Maya out/);
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'] });
+    render(<MonoQuickMatch />);
+    const bonus = screen.getByRole('button', { name: 'Bonus +1' });
+    expect(bonus).toBeEnabled();
+    fireEvent.click(bonus);
+    expect(bonus).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(bonus);
+    expect(bonus).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(bonus);
+    tap('+1');
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('2');
+    expect(screen.getByRole('button', { name: 'Bonus +1' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Bonus +1' }));
+    tap('Empty raid');
+    expect(screen.getByLabelText('Strikers score')).toHaveTextContent('1');
+    expect(lastWord()).toBe('Bonus only');
   });
 
-  it('restores live marks and reopens a landed raid after refresh', () => {
-    let mounted = render(<MonoQuickMatch />); start();
-    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
+  it('Bonus +1 is off when the defenders started the raid below six', () => {
+    const format = { kabaddiRules: resolveKabaddiRules('standard') };
+    ctx.draft.format = format;
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'] });
+    render(<MonoQuickMatch />);
+    tap('+2');
+    expect(screen.getByRole('button', { name: 'Bonus +1' })).toBeEnabled();
+    tap('Empty raid');
+    expect(saved().mat[1]).toHaveLength(5);
+    expect(screen.getByRole('button', { name: 'Bonus +1' })).toBeDisabled();
+  });
+
+  it('shows Do or die and ends an empty do-or-die raid with the raider out', () => {
+    const format = { kabaddiRules: resolveKabaddiRules('standard') };
+    ctx.draft.format = format;
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'] });
+    render(<MonoQuickMatch />);
+    for (let i = 0; i < 4; i += 1) tap('Empty raid');
+    expect(screen.getByText(/Do or die · Royals/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empty raid' })).toHaveAttribute('title', expect.stringContaining('Do or die: raider out'));
+    tap('Empty raid');
+    expect(screen.getByLabelText('Strikers score')).toHaveTextContent('1');
+    expect(lastWord()).toBe('Do or die lost');
+  });
+
+  it('survives a refresh and keeps the next raid ready on Step 1', () => {
+    let mounted = render(<MonoQuickMatch />);
+    tap('+2');
     mounted.unmount(); mounted = render(<MonoQuickMatch />);
-    expect(screen.getByRole('button', { name: 'Player 1, touched' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: /Back safe/ }));
-    expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
-    mounted.unmount(); render(<MonoQuickMatch />);
-    fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
-    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
-    expect(screen.getByRole('button', { name: 'Player 1, touched' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('2');
+    expect(screen.getByRole('heading', { name: 'Strikers raid' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Name the defenders' })).toBeNull();
   });
 
-  it('refuses to acknowledge a mark when storage is full', () => {
-    render(<MonoQuickMatch />); start(); ctx.fail = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
-    expect(screen.getByRole('button', { name: 'Player 1' })).toHaveAttribute('aria-pressed', 'false');
+  it('refuses to acknowledge a tap when storage is full', () => {
+    render(<MonoQuickMatch />); ctx.fail = true;
+    tap('+1');
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
     expect(screen.getByText(/last tap was not accepted/)).toBeInTheDocument();
   });
 
-  it('steps Undo through the live mark and then cancels the raid', () => {
-    render(<MonoQuickMatch />); start();
-    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
+  it('Undo takes back the recorded raid and keeps the clock journal in order', () => {
+    const format = { kabaddiRules: resolveKabaddiRules('standard') };
+    ctx.draft.format = format;
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'] });
+    render(<MonoQuickMatch />);
+    expect(screen.getByRole('button', { name: 'Undo last action' })).toBeDisabled();
+    tap('+2');
+    const undo = screen.getByRole('button', { name: 'Undo last action' });
+    expect(undo).toHaveAccessibleDescription('Raid 1 · back to 0–0');
+    fireEvent.click(undo);
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
+    expect(saved().mat.map(m => m.length)).toEqual([7, 7]);
+    expect(saved().activeRaid).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Royals raid' })).toBeInTheDocument();
+    expect(lastWord()).toBe('None yet');
+  });
+
+  it('keeps the bar to Undo, Last raid and More, with More opening the match options', () => {
+    render(<MonoQuickMatch />);
+    expect(screen.getByText('Last raid')).toBeInTheDocument();
+    expect(screen.getByText('None yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    expect(screen.getByRole('dialog', { name: 'Match options' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discard match' })).toBeInTheDocument();
+  });
+});
+
+describe('kabaddi Step 2: name the defenders (named roster only)', () => {
+  const named = (rules = 'standard', rosters = [[], ['Maya', 'Asha', 'Ria']]) => {
+    const format = { kabaddiRules: resolveKabaddiRules(rules) };
+    ctx.draft.format = format;
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'], rosters });
+  };
+  const step2 = () => screen.queryByRole('region', { name: 'Name the defenders' });
+
+  it('stays on Step 1 when the defending team has no roster', () => {
+    named('standard', [['A', 'B'], []]);
+    render(<MonoQuickMatch />);
+    tap('+2');
+    expect(step2()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Strikers raid' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('2');
+  });
+
+  it('opens after a back-safe raid with the recorded outcome, the award and no Skip', () => {
+    named();
+    render(<MonoQuickMatch />);
+    tap('+2');
+    const card = within(step2());
+    expect(card.getByText('Recorded')).toBeInTheDocument();
+    expect(card.getByRole('heading', { name: 'Back safe' })).toBeInTheDocument();
+    expect(card.getByText('Royals +2')).toBeInTheDocument();
+    expect(card.getByText('Strikers on the mat')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Touched' })).toHaveAttribute('aria-pressed', 'true');
+    expect(card.getByRole('button', { name: 'Stepped out' })).toBeInTheDocument();
+    expect(card.getByText('0 of 2 touches named')).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: /skip/i })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Quick touch count' })).toBeNull();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('2');
+    expect(raids()).toHaveLength(1);
+  });
+
+  it('never opens after Tackled, Raider out or Empty raid', () => {
+    named();
+    render(<MonoQuickMatch />);
+    tap('Tackled');
+    expect(step2()).toBeNull();
+  });
+
+  it('names the touched defenders through the saved raid without changing the score', () => {
+    named();
+    render(<MonoQuickMatch />);
+    tap('+2');
+    const card = within(step2());
+    fireEvent.click(card.getByRole('button', { name: 'Ria' }));
+    expect(card.getByText('1 of 2 touches named')).toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: 'Asha' }));
+    expect(within(step2()).getByText('2 of 2 touches named')).toBeInTheDocument();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('2');
+    const live = raids().filter(r => !saved().events.some(e => e.type === 'undo' && e.targetId === r.id));
+    expect(live).toHaveLength(1);
+    expect(live[0].input.outsInOrder).toEqual(['B3', 'B2']);
+    expect(saved().mat[1]).not.toContain('B2');
+    expect(saved().mat[1]).not.toContain('B3');
+    expect(saved().mat[1]).toContain('B1');
+  });
+
+  it('keeps the raid when Done dismisses the card, and when the page reloads mid-card', () => {
+    named();
+    let mounted = render(<MonoQuickMatch />);
+    tap('+1');
+    mounted.unmount(); mounted = render(<MonoQuickMatch />);
+    expect(step2()).toBeNull();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
+    tap('+1');
+    tap('+1');
+    expect(step2()).not.toBeNull();
+    fireEvent.click(within(step2()).getByRole('button', { name: 'Done' }));
+    expect(step2()).toBeNull();
+    expect(screen.getByLabelText('Strikers score')).toHaveTextContent('1');
+    expect(raids()).toHaveLength(3);
+  });
+
+  it('records a stepped-out defender with the same points', () => {
+    named();
+    render(<MonoQuickMatch />);
+    tap('+1');
+    fireEvent.click(within(step2()).getByRole('button', { name: 'Stepped out' }));
+    fireEvent.click(within(step2()).getByRole('button', { name: 'Maya' }));
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
+    const live = raids().filter(r => !saved().events.some(e => e.type === 'undo' && e.targetId === r.id));
+    expect(live[0].input.dismissals).toEqual([{ team: 1, slotId: 'B1', category: 'defenderOut' }]);
+    expect(within(step2()).getByRole('button', { name: 'Maya, stepped out of the court' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('un-naming goes back to the counted raid', () => {
+    named();
+    render(<MonoQuickMatch />);
+    tap('+1');
+    fireEvent.click(within(step2()).getByRole('button', { name: 'Asha' }));
+    const first = raids().filter(r => !saved().events.some(e => e.type === 'undo' && e.targetId === r.id));
+    expect(first[0].input.outsInOrder).toEqual(['B2']);
+    fireEvent.click(within(step2()).getByRole('button', { name: 'Asha, touched' }));
+    const after = raids().filter(r => !saved().events.some(e => e.type === 'undo' && e.targetId === r.id));
+    expect(after[0].input.outsInOrder).toBeUndefined();
+    expect(within(step2()).getByText('0 of 1 touch named')).toBeInTheDocument();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
+  });
+
+  it('Undo during Step 2 takes back the recorded raid cleanly', () => {
+    named();
+    render(<MonoQuickMatch />);
+    tap('+2');
+    fireEvent.click(within(step2()).getByRole('button', { name: 'Asha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
-    expect(screen.getByRole('button', { name: 'Player 1' })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
-    expect(screen.getByRole('button', { name: 'Raid by Royals' })).toBeInTheDocument();
+    expect(step2()).toBeNull();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
+    expect(saved().mat.map(m => m.length)).toEqual([7, 7]);
+    expect(screen.getByRole('heading', { name: 'Royals raid' })).toBeInTheDocument();
+  });
+
+  it('hides Stepped out when the boundary rule is none', () => {
+    const rules = resolveKabaddiRules('custom', { ...resolveKabaddiRules('quick'), boundary: 'none' });
+    const format = { kabaddiRules: rules };
+    ctx.draft.format = format;
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'], rosters: [[], ['Maya', 'Asha']] });
+    render(<MonoQuickMatch />);
+    tap('+1');
+    expect(within(step2()).getByRole('button', { name: 'Touched' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stepped out' })).toBeNull();
   });
 });

@@ -3,17 +3,13 @@ import { HandUnderline } from '../kit/KitParts';
 import './kabaddiScoreStrip.css';
 
 const side = (team) => (team === 0 ? 'a' : 'b');
-const RING = 2 * Math.PI * 27;
+const PIE = 2 * Math.PI * 14;
 
-/** Pip states left to right from the card's outer edge: on, then out. A raid's marks, and the last
- *  raid's changes, only recolour pips; the row never changes width. */
-function pipStates(seats, on, flag, change) {
+/** Pip states left to right from the card's outer edge: on, then out. The last raid's changes only
+ *  recolour pips; the row never changes width. */
+function pipStates(seats, on, flag) {
   return Array.from({ length: seats }, (_, i) => {
-    if (i < on) {
-      if (change < 0 && i >= on + change) return 'going';
-      return i >= on - flag.back ? 'back' : 'on';
-    }
-    if (change > 0 && i < on + change) return 'coming';
+    if (i < on) return i >= on - flag.back ? 'back' : 'on';
     return i < on + flag.out ? 'out-now' : 'out';
   });
 }
@@ -27,7 +23,7 @@ function Flash({ flag }) {
 }
 Flash.propTypes = { flag: PropTypes.object.isRequired };
 
-export default function KabaddiScoreStrip({ view, names, clock, halfWord, scoring, flags, flashId, momentTeam, pending, onClock }) {
+export default function KabaddiScoreStrip({ view, names, clock, halfWord, scoring, flags, flashId, momentTeam, onClock }) {
   const raider = scoring ? view.raidingTeam : null;
   const secs = view.raidMs === null ? null : Math.ceil(view.raidMs / 1000);
   const frac = view.raidMs === null ? 0 : Math.max(0, Math.min(1, view.raidMs / view.raidTotalMs));
@@ -40,24 +36,20 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
         {[0, 1].map((team) => {
           const flag = flags[team];
           const on = view.mat[team].on;
-          const after = pending ? pending.mat[team] : on;
-          const gain = pending ? pending.points[team] : 0;
           return (
             <section key={team} className={`k5-team k5-team-${side(team)}${momentTeam === team ? ' k5-moment' : ''}`}
               aria-label={`${names[team]} ${view.totals[team]}${raider === team ? ', raiding' : ''}, ${on} of ${view.seats} on the mat`}>
+              {raider === team && <i className="k5-watermark" aria-hidden="true" />}
               <span className="k5-name">
-                {raider === team && <i className="k5-mark" aria-hidden="true" />}
                 <span className="k5-name-text">{names[team]}</span>
               </span>
-              {gain > 0 && <em className="k5-pend" aria-label={`${gain} pending`}>+{gain}</em>}
               <span className="k5-score" aria-label={`${names[team]} score`}>{view.totals[team]}</span>
               <span className="k5-foot">
                 {view.playerOuts && <>
                   <span className="k5-pips" aria-hidden="true">
-                    {pipStates(view.seats, on, flag, after - on).map((state, i) => <i key={i} className={`k5-pip ${state}`} />)}
+                    {pipStates(view.seats, on, flag).map((state, i) => <i key={i} className={`k5-pip ${state}`} />)}
                   </span>
-                  <span className="k5-count" aria-hidden="true">{on}{after !== on && <> → {after}</>}</span>
-                  {after !== on && <span className="sr-only">{after} on the mat if the raid ends safe</span>}
+                  <span className="k5-count" aria-hidden="true">{on}</span>
                   {flashId && (flag.allOut || flag.outText || flag.backText) && <span key={flashId} className="k5-flash-wrap" aria-hidden="true"><Flash flag={flag} /></span>}
                 </>}
               </span>
@@ -68,9 +60,8 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
           aria-label={!view.timed ? `${view.progress}. Raid ${view.raidNumber}${secs === null ? '' : `, raid clock ${secs} seconds`}` : view.paused ? `Clock paused at ${clock}. Resume` : `${clock} left in the ${halfWord}${secs === null ? '' : `, raid clock ${secs} seconds`}. Pause`}>
           <span className={`k5-ring k5-ring-${raider === null ? 'a' : side(raider)}${low ? ' k5-ring-low' : ''}${secs === null ? ' k5-ring-idle' : ''}`}>
             <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-              <circle className="k5-track" cx="32" cy="32" r="27" />
-              {secs !== null && <circle className="k5-arc" cx="32" cy="32" r="27" strokeDasharray={RING} strokeDashoffset={RING * (1 - frac)} />}
-              <circle className="k5-disc" cx="32" cy="32" r="22" />
+              <circle className="k5-disc" cx="32" cy="32" r="28" />
+              {secs !== null && <circle className="k5-fill" cx="32" cy="32" r="14" strokeDasharray={PIE} strokeDashoffset={PIE * (1 - frac)} />}
             </svg>
             <span className="k5-ring-in">{secs === null ? <i className="k5-disc-mark" aria-hidden="true" /> : <b>{secs}</b>}</span>
           </span>
@@ -103,6 +94,5 @@ KabaddiScoreStrip.propTypes = {
   flags: PropTypes.arrayOf(PropTypes.object).isRequired,
   flashId: PropTypes.string,
   momentTeam: PropTypes.number,
-  pending: PropTypes.shape({ points: PropTypes.arrayOf(PropTypes.number), mat: PropTypes.arrayOf(PropTypes.number) }),
   onClock: PropTypes.func.isRequired,
 };

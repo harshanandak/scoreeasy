@@ -130,10 +130,7 @@ describe.each(cases)('$name terminal broadcast', c => {
     const clientMatchId = h.descriptor.clientMatchId;
     saveSession(clientMatchId, { ...shared, seq: 7 });
     if (state === 'online') await act(async () => { resolveRestore(shared); await h.restoring; });
-    if (c.kabaddi) {
-      fireEvent.click(screen.getByRole('button', { name: 'Raid by Alpha' }));
-      fireEvent.click(screen.getByRole('button', { name: '+1' }));
-    } else fireEvent.click(screen.getByRole('button', { name: c.tap }));
+    fireEvent.click(screen.getByRole('button', { name: c.kabaddi ? '+1' : c.tap }));
     await act(async () => { await flushLiveSession(clientMatchId, h); });
     // Auto-completion replaces the scoring surface, so its bar retains the
     // pre-winning snapshot. The saved result is the authority for that path.
