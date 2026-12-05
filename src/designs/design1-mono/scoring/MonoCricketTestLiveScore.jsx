@@ -792,7 +792,11 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   const battingTeamName = getTeamName(currentInning?.teamId);
   const contextLine = getContextLine();
   const oppositionId = currentInning.teamId === team1Id ? team2Id : team1Id;
-  const oppositionInnings = innings.slice(0, currentInningsIndex).reverse().find(inn => inn.teamId === oppositionId);
+  const oppInnings = innings.slice(0, currentInningsIndex).filter(inn => inn.teamId === oppositionId);
+  const oppositionScore = oppInnings.length > 0
+    ? oppInnings.map(inn => `${inn.runs}/${inn.wickets}${inn.declared ? 'd' : ''}`).join(' & ')
+    : null;
+  const oppositionOvers = oppInnings.length === 1 ? `${ballsToOvers(oppInnings[0].balls)} ov` : null;
   const chaseTarget = currentInningsIndex === 3
     ? getTeamTotal(oppositionId) - (getTeamTotal(currentInning.teamId) - currentInning.runs) + 1
     : null;
@@ -836,8 +840,8 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
 
         <section className="cricket-facts" aria-label="Innings facts">
           <CricketOpposition name={getTeamName(oppositionId)}
-            score={oppositionInnings && `${oppositionInnings.runs}/${oppositionInnings.wickets}${oppositionInnings.declared ? 'd' : ''}`}
-            overs={oppositionInnings && `${ballsToOvers(oppositionInnings.balls)} ov`} />
+            score={oppositionScore}
+            overs={oppositionOvers} />
           <div className="ck-scorecard">
             <button type="button" onClick={() => setShowCard(v => !v)}
               aria-expanded={showCard} className="se-ctl ck-scorecard-toggle">
