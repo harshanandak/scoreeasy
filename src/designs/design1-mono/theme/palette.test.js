@@ -284,7 +284,7 @@ function listShippedFiles(dir) {
       continue;
     }
     const rel = relative(SRC_DIR, full).split(sep).join('/');
-    if (!/\.(?:js|jsx|css)$/.test(rel)) continue;
+    if (!/\.(?:js|jsx|ts|tsx|css)$/.test(rel)) continue;
     if (/\.(?:test|spec)\./.test(rel) || rel.startsWith('test/')) continue;
     if (EXCLUDED_FILES.has(rel)) continue;
     files.push(rel);

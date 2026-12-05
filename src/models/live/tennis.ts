@@ -1,7 +1,7 @@
 // Pure tennis scoring (point → game → set → match) over the shared
 // `scoringEvents` stream (research §4.B — ATP/WTA/Grand Slam).
 //
-// DESIGN: mirrors volleyball.js. The engine OWNS all boundary detection. The
+// DESIGN: mirrors volleyball. The engine OWNS all boundary detection. The
 // event model's `appendPoint` carries `setsA/setsB` forward unchanged and
 // accumulates `runningA/runningB` across the WHOLE match, so those stored
 // snapshots cannot be trusted for per-game/per-set scores. Instead we replay the
@@ -17,6 +17,28 @@
 // stored via `serve_change` events; when absent we fall back to
 // `config.initialServer`, else 'A'. Server otherwise alternates each game, with
 // a SPECIAL rotation inside a tiebreak (1 point, then every 2).
+
+import type { ScoringEvent, TeamSide } from './scoringEvents';
+
+export interface TennisMatchConfig {
+  setsToWin?: number;
+  tiebreakTo?: number;
+  decidingTiebreakTo?: number;
+  noAd?: boolean;
+  finalSetTiebreak?: boolean;
+  matchTiebreakTo?: number;
+  initialServer?: TeamSide | null;
+}
+
+export interface TennisSetScore {
+  a: number;
+  b: number;
+  tbA?: number;
+  tbB?: number;
+}
+
+export type TennisStatusToken = 'normal' | 'deuce' | 'adIn' | 'adOut';
+export type TennisState = ReturnType<typeof tennisState>;
 
 /**
  * Format presets (research §4.B table). Each preset drives every win condition.
@@ -62,13 +84,8 @@ const SET_WIN_BY = 2;
 
 /**
  * Point mapping — pure selector, never persisted (research §4.B pseudocode).
- *
- * @param {number} myPts
- * @param {number} oppPts
- * @param {{ inTiebreak?: boolean, noAd?: boolean }} [opts]
- * @returns {'0'|'15'|'30'|'40'|'AD'|string}
  */
-export function pointLabel(myPts, oppPts, { inTiebreak = false } = {}) {
+export function pointLabel(myPts: number, oppPts: number, { inTiebreak = false }: { inTiebreak?: boolean; noAd?: boolean } = {}) {
   if (inTiebreak) return String(myPts);
   const ladder = ['0', '15', '30', '40'];
   if (myPts < 3 || oppPts < 3) return ladder[myPts] ?? '40';
@@ -80,11 +97,8 @@ export function pointLabel(myPts, oppPts, { inTiebreak = false } = {}) {
 /**
  * Resolves the point events that survive after applying every undo. Each undo
  * cancels the most recent still-active point. Returns survivors in order.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {object[]}
  */
-function survivingPoints(events) {
+function survivingPoints(events: readonly ScoringEvent[]) {
   const stack = [];
   for (const event of events) {
     if (event.type === 'point') stack.push(event);
@@ -98,12 +112,8 @@ function survivingPoints(events) {
  * Initial server for game 1 — the team carried by the most recent `serve_change`
  * event (preferring `servingAfter`, falling back to `team`), else
  * `config.initialServer`, else 'A'. Never inferred from the last scorer.
- *
- * @param {ReadonlyArray<object>} events
- * @param {string|null|undefined} initialServer
- * @returns {'A'|'B'}
  */
-function deriveInitialServer(events, initialServer) {
+function deriveInitialServer(events: readonly ScoringEvent[], initialServer: TennisMatchConfig['initialServer']) {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     if (events[i].type === 'serve_change') {
       return events[i].servingAfter ?? events[i].team ?? 'A';
@@ -112,26 +122,26 @@ function deriveInitialServer(events, initialServer) {
   return initialServer ?? 'A';
 }
 
-const other = (team) => (team === 'A' ? 'B' : 'A');
+const other = (team: TeamSide) => (team === 'A' ? 'B' : 'A');
 
 /** True when a NORMAL game is won at (my, opp) under the given ad rule. */
-function isGameWon(my, opp, noAd) {
+function isGameWon(my: number, opp: number, noAd: boolean) {
   if (noAd) return my >= 4 && my > opp; // win at 4 points, win-by-1 at 3-3
   return my >= 4 && my - opp >= 2;
 }
 
 /** True when scoring ONE more point wins a normal game for `my`. */
-function isOneFromGame(my, opp, noAd) {
+function isOneFromGame(my: number, opp: number, noAd: boolean) {
   return isGameWon(my + 1, opp, noAd);
 }
 
 /** True when a tiebreak is won at (my, opp) for target `to` (win-by-2). */
-function isTiebreakWon(my, opp, to) {
+function isTiebreakWon(my: number, opp: number, to: number) {
   return my >= to && my - opp >= 2;
 }
 
 /** True when scoring ONE more point wins a tiebreak for `my`. */
-function isOneFromTiebreak(my, opp, to) {
+function isOneFromTiebreak(my: number, opp: number, to: number) {
   return isTiebreakWon(my + 1, opp, to);
 }
 
@@ -142,34 +152,16 @@ function isOneFromTiebreak(my, opp, to) {
  * point is `firstServer` when floor((pointsPlayed+1)/2) is even, else the other.
  *
  * Sequence for firstServer=A: A, B,B, A,A, B,B, …
- *
- * @param {'A'|'B'} firstServer
- * @param {number} pointsPlayed
- * @returns {'A'|'B'}
  */
-function tiebreakServer(firstServer, pointsPlayed) {
+function tiebreakServer(firstServer: TeamSide, pointsPlayed: number) {
   const flips = Math.floor((pointsPlayed + 1) / 2) % 2;
   return flips === 0 ? firstServer : other(firstServer);
 }
 
 /**
  * Derives full tennis match state from the event stream in one O(n) pass.
- *
- * @param {ReadonlyArray<object>} events
- * @param {object} [config] one of TENNIS_PRESETS plus optional `initialServer`.
- * @returns {{
- *   players: ['A','B'],
- *   sets: Array<{ a: number, b: number, tbA?: number, tbB?: number }>,
- *   currentSet: { gamesA: number, gamesB: number },
- *   currentGame: { ptsA: number, ptsB: number, labelA: string, labelB: string, inTiebreak: boolean },
- *   setsWonA: number, setsWonB: number,
- *   isMatchOver: boolean, winner: 'A'|'B'|null,
- *   server: 'A'|'B',
- *   statusToken: 'normal'|'deuce'|'adIn'|'adOut',
- *   isBreakPoint: boolean, isSetPoint: boolean, isMatchPoint: boolean,
- * }}
  */
-export function tennisState(events = [], config = {}) {
+export function tennisState(events: readonly ScoringEvent[] = [], config: TennisMatchConfig = {}) {
   const setsToWin = config.setsToWin ?? DEFAULT_CONFIG.setsToWin;
   const tiebreakTo = config.tiebreakTo ?? DEFAULT_CONFIG.tiebreakTo;
   const decidingTiebreakTo = config.decidingTiebreakTo ?? DEFAULT_CONFIG.decidingTiebreakTo;
@@ -179,7 +171,7 @@ export function tennisState(events = [], config = {}) {
 
   const initialServer = deriveInitialServer(events, config.initialServer);
 
-  const sets = [];
+  const sets: TennisSetScore[] = [];
   let setsWonA = 0;
   let setsWonB = 0;
   let gamesA = 0;
@@ -187,14 +179,14 @@ export function tennisState(events = [], config = {}) {
   let ptsA = 0;
   let ptsB = 0;
   let isMatchOver = false;
-  let winner = null;
+  let winner: TeamSide | null = null;
 
   // Per-game serve bookkeeping. `gamesPlayedTotal` counts completed games across
   // the whole match so serve alternates correctly across set boundaries. A
   // tiebreak counts as ONE game for that alternation. `tbFirstServer` is the
   // server of the first tiebreak point (the player due to serve that game).
   let gamesPlayedTotal = 0;
-  let tbFirstServer = null;
+  let tbFirstServer: TeamSide | null = null;
 
   // Is the deciding set a single match tiebreak (Doubles)?
   const decidingSetIndex = totalSets - 1; // 0-based index of the last possible set
@@ -214,12 +206,12 @@ export function tennisState(events = [], config = {}) {
   };
 
   const tiebreakTarget = () =>
-    matchTiebreakActive() ? matchTiebreakTo : isDecidingSet() ? decidingTiebreakTo : tiebreakTo;
+    matchTiebreakActive() ? matchTiebreakTo! : isDecidingSet() ? decidingTiebreakTo : tiebreakTo;
 
   // Close the current set, recording its score (+ tiebreak mini-score), advance.
-  const closeSet = (tbA, tbB) => {
-    const setWinner = gamesA > gamesB || (tbA != null && tbA > tbB) ? 'A' : 'B';
-    const record = { a: gamesA, b: gamesB };
+  const closeSet = (tbA?: number, tbB?: number) => {
+    const setWinner = gamesA > gamesB || (tbA != null && tbA > tbB!) ? 'A' : 'B';
+    const record: TennisSetScore = { a: gamesA, b: gamesB };
     if (tbA != null) {
       record.tbA = tbA;
       record.tbB = tbB;
@@ -305,7 +297,7 @@ export function tennisState(events = [], config = {}) {
   }
 
   // statusToken — server-relative, only meaningful in a normal game ≥3-3.
-  let statusToken = 'normal';
+  let statusToken: TennisStatusToken = 'normal';
   if (!isMatchOver && !tbNow && ptsA >= 3 && ptsB >= 3) {
     if (ptsA === ptsB) statusToken = 'deuce';
     else {
@@ -322,7 +314,7 @@ export function tennisState(events = [], config = {}) {
     const to = tiebreakTarget();
 
     // Would the named team, winning the next point, also win the current set?
-    const winsSet = (team) => {
+    const winsSet = (team: TeamSide) => {
       if (tbNow) {
         const my = team === 'A' ? ptsA : ptsB;
         const opp = team === 'A' ? ptsB : ptsA;
@@ -354,7 +346,7 @@ export function tennisState(events = [], config = {}) {
   }
 
   return {
-    players: ['A', 'B'],
+    players: ['A', 'B'] satisfies ['A', 'B'],
     sets,
     currentSet: { gamesA, gamesB },
     currentGame: { ptsA, ptsB, labelA, labelB, inTiebreak: tbNow },

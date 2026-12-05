@@ -1,5 +1,103 @@
+import type { ScoringMode, SetsConfig, SportConfig } from './sportRegistry';
+
+export type TeamNumber = 1 | 2;
+export type SetsRulesSportId = 'volleyball' | 'badminton' | 'tabletennis';
+export type ServiceMode = 'winner' | 'manual' | 'alternating' | 'legacy-alternating';
+export type FirstServerPolicy = 'manual' | 'previous-winner' | 'alternating' | 'carry';
+
+interface SetsProfile {
+  id: string;
+  label: string;
+  source: string;
+  points: number;
+  decidingPoints: number;
+  cap: number | null;
+  sets: number;
+  serviceMode: ServiceMode;
+  serviceEvery: number;
+  firstServerPolicy: FirstServerPolicy;
+  decidingEndChange: number;
+  unit: string;
+}
+
+export interface SetsRules {
+  version: 0 | 1;
+  profile: string;
+  preset: string;
+  source: string | null;
+  points: number;
+  winBy: number;
+  cap: number | null | undefined;
+  sets: number;
+  setsToWin: number;
+  decidingPoints: number;
+  serviceMode: ServiceMode;
+  serviceEvery: number;
+  deuceServiceEvery: number | null;
+  initialServer: TeamNumber | null;
+  firstServerPolicy: FirstServerPolicy;
+  perSetServers: readonly (TeamNumber | null)[];
+  endChangeBetweenSets: boolean;
+  decidingEndChange: number | null | undefined;
+  scoringMode: ScoringMode;
+  unit: string;
+  marginBeforeCap: boolean;
+}
+
+type SetSportRulesConfig = Pick<SetsConfig, 'serviceRotation' | 'winBy' | 'maxPoints' | 'deciderPoints' | 'setLabel'>;
+
+export type SetsRulesSport = { id: SetsRulesSportId; config: Partial<SetSportRulesConfig> };
+
+type SportForSets = SportConfig | SetsRulesSport | null | undefined;
+
+export interface SetsCustomization {
+  winBy?: number;
+  pointCap?: number | null;
+  decidingPoints?: number;
+  serviceMode?: ServiceMode;
+  serviceEvery?: number;
+  firstServerPolicy?: FirstServerPolicy;
+  decidingEndChange?: number | null;
+}
+
+export interface SetsFormat {
+  type?: string;
+  target?: number;
+  points?: number;
+  sets?: number;
+  customization?: SetsCustomization | null;
+  initialServer?: TeamNumber | null;
+  rulesPreset?: string;
+  scoringMode?: ScoringMode;
+  setsRules?: Readonly<SetsRules>;
+}
+
+export interface FreezeSetsOptions {
+  legacy?: boolean;
+  path?: 'quick' | 'tournament';
+}
+
+export interface SetsGameScore {
+  score1: number;
+  score2: number;
+}
+
+export type SetProgress =
+  | (SetsGameScore & { completed?: boolean; firstServer?: TeamNumber | null })
+  | { completed?: false; firstServer?: TeamNumber | null };
+
+export interface ServeAfterPointInput {
+  score: SetsGameScore;
+  currentSet?: number;
+  sets?: readonly SetProgress[];
+  servingTeam?: TeamNumber | null;
+  winner?: TeamNumber | null;
+}
+
+export type SetWinRule = ReturnType<typeof setWinRule>;
+
 // Profiles are edition-specific. Never change a saved match by resolving its profile again.
-export const SETS_PROFILES = {
+export const SETS_PROFILES: Record<SetsRulesSportId, SetsProfile> = {
   volleyball: {
     id: 'fivb-indoor-2025-2028', label: 'Official · FIVB indoor 2025–28',
     source: 'https://www.fivb.com/wp-content/uploads/2025/01/FIVB-Volleyball_Rules2025_2028-EN-v05.pdf',
@@ -20,15 +118,24 @@ export const SETS_PROFILES = {
   },
 };
 
-export const supportsSetsRules = (sport) => Object.hasOwn(SETS_PROFILES, sport);
-const knownServer = (team) => team === 1 || team === 2 ? team : null;
-const other = (team) => team === 1 ? 2 : team === 2 ? 1 : null;
+export const supportsSetsRules = (sport: string | null | undefined): sport is SetsRulesSportId =>
+  Object.hasOwn(SETS_PROFILES, sport as PropertyKey);
+const knownServer = (team: unknown) => team === 1 || team === 2 ? team : null;
+const other = (team: TeamNumber | null | undefined) => team === 1 ? 2 : team === 2 ? 1 : null;
 
-export function freezeSetsFormat(sportConfig, format = {}, { legacy = false, path = 'quick' } = {}) {
+export function freezeSetsFormat<Format extends SetsFormat = SetsFormat>(
+  sportConfig: SetsRulesSport, format?: Format, options?: FreezeSetsOptions,
+): Omit<Format, 'setsRules'> & { setsRules: Readonly<SetsRules> };
+export function freezeSetsFormat<Format extends SetsFormat = SetsFormat>(
+  sportConfig: SportForSets, format?: Format, options?: FreezeSetsOptions,
+): Omit<Format, 'setsRules'> & Pick<SetsFormat, 'setsRules'>;
+export function freezeSetsFormat(
+  sportConfig: SportForSets, format: SetsFormat = {}, { legacy = false, path = 'quick' }: FreezeSetsOptions = {},
+): SetsFormat {
   if (!supportsSetsRules(sportConfig?.id)) return format;
   if (format.setsRules) return { ...format, setsRules: Object.freeze(structuredClone(format.setsRules)) };
   const profile = SETS_PROFILES[sportConfig.id];
-  const config = sportConfig.config;
+  const config: Partial<SetSportRulesConfig> = sportConfig.config;
   const custom = format.customization || {};
   const single = format.type === 'single';
   const points = single ? (format.target ?? format.points ?? profile.points) : (format.points ?? profile.points);
@@ -44,7 +151,7 @@ export function freezeSetsFormat(sportConfig, format = {}, { legacy = false, pat
   const legacyService = path === 'quick'
     ? (['volleyball', 'badminton'].includes(sportConfig.id) ? 'winner' : 'manual')
     : (rotation ? 'legacy-alternating' : 'manual');
-  const rules = {
+  const rules: SetsRules = {
     version: legacy ? 0 : 1,
     profile: legacy ? `legacy-${path}` : profile.id,
     preset: format.rulesPreset || 'Quick casual',
@@ -68,14 +175,14 @@ export function freezeSetsFormat(sportConfig, format = {}, { legacy = false, pat
   return { ...format, setsRules: Object.freeze(rules) };
 }
 
-export function setWinRule(rules, index = 0) {
+export function setWinRule(rules: Readonly<SetsRules>, index = 0) {
   return {
     target: rules.sets > 1 && index === rules.sets - 1 ? rules.decidingPoints : rules.points,
     winBy: rules.winBy, maxPoints: rules.cap, marginBeforeCap: rules.marginBeforeCap,
   };
 }
 
-export function isSetsGameComplete(set, rule) {
+export function isSetsGameComplete(set: SetsGameScore | null | undefined, rule: SetWinRule) {
   if (!set) return false;
   const max = Math.max(set.score1, set.score2);
   const min = Math.min(set.score1, set.score2);
@@ -85,7 +192,12 @@ export function isSetsGameComplete(set, rule) {
   return max >= rule.target && max - min >= rule.winBy;
 }
 
-export function firstServerForSet(rules, index, sets = [], previousServer = null) {
+export function firstServerForSet(
+  rules: Readonly<SetsRules>,
+  index: number,
+  sets: readonly SetProgress[] = [],
+  previousServer: TeamNumber | null = null,
+): TeamNumber | null {
   if (Object.hasOwn(sets[index] || {}, 'firstServer')) return knownServer(sets[index].firstServer);
   if (index === 0) return rules.initialServer;
   if (Object.hasOwn(rules.perSetServers, index)) return knownServer(rules.perSetServers[index]);
@@ -98,7 +210,10 @@ export function firstServerForSet(rules, index, sets = [], previousServer = null
   return null;
 }
 
-export function serveAfterPoint(rules, { score, currentSet = 0, sets = [], servingTeam, winner }) {
+export function serveAfterPoint(
+  rules: Readonly<SetsRules>,
+  { score, currentSet = 0, sets = [], servingTeam, winner }: ServeAfterPointInput,
+) {
   if (rules.serviceMode === 'winner') return winner;
   if (rules.serviceMode === 'manual') return servingTeam;
   const total = score.score1 + score.score2;
@@ -115,14 +230,14 @@ export function serveAfterPoint(rules, { score, currentSet = 0, sets = [], servi
   return turns % 2 ? other(first) : first;
 }
 
-export function endChangeDue(rules, index, score) {
+export function endChangeDue(rules: Readonly<SetsRules>, index: number, score: SetsGameScore) {
   return rules.version === 1 && rules.decidingEndChange && index === rules.sets - 1
     && Math.max(score.score1, score.score2) >= rules.decidingEndChange;
 }
 
-export const broadcastServer = (team) => team === 1 ? 'A' : team === 2 ? 'B' : undefined;
+export const broadcastServer = (team: unknown) => team === 1 ? 'A' : team === 2 ? 'B' : undefined;
 
-export function applySetsPreset(sport, name, format = {}) {
+export function applySetsPreset(sport: SetsRulesSportId, name: string, format: SetsFormat = {}): SetsFormat {
   const profile = SETS_PROFILES[sport];
   const { setsRules: _rules, ...editable } = format;
   if (name === 'official') return {
