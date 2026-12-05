@@ -4,7 +4,7 @@
 // through it with ZERO per-sport branching. Sports differ only by their
 // `periods` config and by the `value` / `meta.type` carried on each event.
 //
-// MODEL (see scoringEvents.js): every scoring row is `type: 'point'` carrying
+// MODEL (see scoringEvents): every scoring row is `type: 'point'` carrying
 // `{ team: 'A'|'B', value: number, at: number, meta? }`. `value` may be +N
 // (kabaddi raid/tackle or custom point types). The sport
 // subtype lives in `event.meta.type`; the period in `event.meta.periodIndex`
@@ -13,6 +13,44 @@
 //
 // All derivations are a single O(n) pass; running totals are accumulated here
 // (we never trust stored runningA/runningB — fixtures may not populate them).
+
+import type { ScoringEvent, TeamSide } from './scoringEvents';
+
+export interface PeriodConfig {
+  label?: string;
+  durationSec?: number;
+}
+
+export interface GoalsMatchConfig {
+  periods?: readonly PeriodConfig[] | number;
+}
+
+export interface PeriodScore {
+  label: string;
+  a: number;
+  b: number;
+}
+
+export interface LineScore {
+  periods: PeriodScore[];
+  totalA: number;
+  totalB: number;
+  segmentedBy: 'period' | 'count' | 'whole';
+}
+
+export interface GoalsTimelineRow {
+  seq: number;
+  at: number;
+  minute: number;
+  periodIndex: number;
+  team: ScoringEvent['team'];
+  value: number;
+  type: string;
+  runningA: number;
+  runningB: number;
+}
+
+export type GoalsState = ReturnType<typeof goalsState>;
 
 /** Event types that contribute a (possibly signed) value to the score. */
 const VALUE_TYPES = new Set(['point', 'undo', 'correction']);
@@ -26,11 +64,8 @@ const DEFAULT_TYPE = 'point';
 /**
  * Returns the scoring rows (those carrying a value) in stream order. Non-scoring
  * rows (serve_change, timeout, note, set_end) are skipped.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {object[]}
  */
-function valueRows(events) {
+function valueRows(events: readonly ScoringEvent[]) {
   return events.filter((e) => VALUE_TYPES.has(e.type));
 }
 
@@ -39,12 +74,8 @@ function valueRows(events) {
  *   1. `event.meta.periodIndex` wins when present (survives stoppage / OT).
  *   2. else walk cumulative period durations against the `at` seconds clock.
  *   3. clamp into [0, periods.length-1]; with no periods → 0.
- *
- * @param {object} event
- * @param {Array<{durationSec?: number}>} periods
- * @returns {number}
  */
-function periodIndexFor(event, periods) {
+function periodIndexFor(event: ScoringEvent, periods: readonly PeriodConfig[]) {
   const explicit = event.meta?.periodIndex;
   if (explicit !== undefined && explicit !== null) {
     return clamp(Number(explicit), 0, Math.max(0, periods.length - 1));
@@ -60,18 +91,18 @@ function periodIndexFor(event, periods) {
   return periods.length - 1; // past the final boundary (stoppage / OT) → last period
 }
 
-function clamp(n, lo, hi) {
+function clamp(n: number, lo: number, hi: number) {
   if (Number.isNaN(n)) return lo;
   return Math.min(hi, Math.max(lo, n));
 }
 
 /** Signed value carried by a scoring row (`undo`/`correction` are negative). */
-function valueOf(event) {
+function valueOf(event: ScoringEvent) {
   return Number(event.value ?? 0);
 }
 
 /** The sport subtype of a row, defaulting to `'point'`. */
-function typeOf(event) {
+function typeOf(event: ScoringEvent) {
   return event.meta?.type ?? DEFAULT_TYPE;
 }
 
@@ -85,13 +116,8 @@ function typeOf(event) {
  *     equal-count buckets (custom/untimed games, research §4.E). `segmentedBy`
  *     reports `'count'`.
  *   • omitted / empty — a single `FINAL` bucket equal to the match total.
- *
- * @param {ReadonlyArray<object>} events
- * @param {Array<{label?: string, durationSec?: number}>|number} [periods]
- * @returns {{ periods: Array<{label: string, a: number, b: number}>,
- *   totalA: number, totalB: number, segmentedBy: 'period'|'count'|'whole' }}
  */
-export function lineScore(events, periods) {
+export function lineScore(events: readonly ScoringEvent[], periods?: GoalsMatchConfig['periods']): LineScore {
   const rows = valueRows(events);
 
   // ── Equal-count auto-segmentation (custom/untimed) ─────────────────────────
@@ -109,7 +135,7 @@ export function lineScore(events, periods) {
     return finishLine(buckets, 'count');
   }
 
-  const periodList = Array.isArray(periods) ? periods : [];
+  const periodList: readonly PeriodConfig[] = Array.isArray(periods) ? periods : [];
 
   // ── Single whole-match bucket (no periods) ─────────────────────────────────
   if (periodList.length === 0) {
@@ -132,14 +158,14 @@ export function lineScore(events, periods) {
 }
 
 /** Adds a signed scoring row's value to a bucket's per-team total. */
-function addTo(bucket, row) {
+function addTo(bucket: PeriodScore, row: ScoringEvent) {
   const value = valueOf(row);
   if (row.team === 'A') bucket.a += value;
   else if (row.team === 'B') bucket.b += value;
 }
 
 /** Sums bucket totals into the line-score result. */
-function finishLine(buckets, segmentedBy) {
+function finishLine(buckets: PeriodScore[], segmentedBy: LineScore['segmentedBy']): LineScore {
   let totalA = 0;
   let totalB = 0;
   for (const bucket of buckets) {
@@ -151,29 +177,18 @@ function finishLine(buckets, segmentedBy) {
 
 /**
  * Full goals/period match state from the event stream in one logical pass.
- *
- * @param {ReadonlyArray<object>} events
- * @param {{ periods?: Array<{label?: string, durationSec?: number}>|number }} [config]
- * @returns {{
- *   totalA: number, totalB: number,
- *   breakdown: { A: Record<string, number>, B: Record<string, number> },
- *   timeline: Array<{ seq: number, at: number, minute: number, periodIndex: number,
- *     team: 'A'|'B', value: number, type: string, runningA: number, runningB: number }>,
- *   lineScore: { periods: Array<{label: string, a: number, b: number}>,
- *     totalA: number, totalB: number, segmentedBy: string },
- * }}
  */
-export function goalsState(events = [], config = {}) {
+export function goalsState(events: readonly ScoringEvent[] = [], config: GoalsMatchConfig = {}) {
   const periods = config.periods;
-  const periodList = Array.isArray(periods) ? periods : [];
+  const periodList: readonly PeriodConfig[] = Array.isArray(periods) ? periods : [];
   const rows = valueRows(events);
 
   let totalA = 0;
   let totalB = 0;
   let runningA = 0;
   let runningB = 0;
-  const breakdown = { A: {}, B: {} };
-  const timeline = [];
+  const breakdown: Record<TeamSide, Partial<Record<string, number>>> = { A: {}, B: {} };
+  const timeline: GoalsTimelineRow[] = [];
 
   for (const event of rows) {
     const value = valueOf(event);

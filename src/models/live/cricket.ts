@@ -28,20 +28,56 @@
 
 import { ballsToOvers, calculateRunRate } from '../../utils/cricketCalculations.js';
 
-/**
- * @typedef {object} Delivery
- * @property {number} over          over number (0-indexed)
- * @property {number} ballInOver    legal ball number within the over (1..6)
- * @property {boolean} legal        true if this advances the legal-ball count
- * @property {string} strikerId     batter on strike for this delivery
- * @property {string} nonStrikerId  batter at the non-striker's end
- * @property {string} bowlerId      bowler of this delivery
- * @property {number} runsBat       runs scored off the bat
- * @property {('wide'|'noball'|'bye'|'legbye'|'penalty')} [extraType]
- * @property {number} extraRuns     runs from the extra (the penalty/byes/etc.)
- * @property {{batterOutId: string, kind: string, fielderId?: string}} [wicket]
- * @property {number} seq           strictly increasing order key (undo = drop max seq)
- */
+export type CricketExtraType = 'wide' | 'noball' | 'bye' | 'legbye' | 'penalty';
+
+export interface Wicket {
+  batterOutId: string;
+  kind: string;
+  fielderId?: string;
+}
+
+export interface Delivery {
+  over: number; // zero-indexed
+  ballInOver: number; // legal ball number within the over (1–6)
+  legal?: boolean;
+  strikerId: string;
+  nonStrikerId: string;
+  bowlerId: string;
+  runsBat: number;
+  extraType?: CricketExtraType | null;
+  extraRuns: number;
+  wicket?: Wicket | null;
+  seq: number; // strictly increasing order key
+}
+
+export interface BattingCardRow {
+  batterId: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number | null;
+  out: boolean;
+  dismissal: (Wicket & { bowlerId: string }) | null;
+}
+
+export interface BowlingCardRow {
+  bowlerId: string;
+  legalBalls: number;
+  overs: string;
+  maidens: number;
+  runs: number;
+  wickets: number;
+  economy: number | null;
+  wides: number;
+  noballs: number;
+}
+
+export type InningsTotals = ReturnType<typeof inningsTotals>;
+export type Extras = ReturnType<typeof buildExtras>;
+export type FallOfWicket = ReturnType<typeof buildFallOfWickets>[number];
+
+type Deliveries = readonly Delivery[] | null | undefined;
 
 /** Dismissal kinds credited to the bowler. Run-outs are deliberately absent. */
 const BOWLER_CREDITED_KINDS = new Set([
@@ -59,22 +95,20 @@ const LEGAL_EXTRA_TYPES = new Set(['bye', 'legbye']);
  * Does this delivery count as a legal ball? Trusts the stored `legal` flag when
  * present (it is authoritative); otherwise derives it from the attribution
  * matrix so callers can omit it.
- * @param {Delivery} d
- * @returns {boolean}
  */
-function isLegal(d) {
+function isLegal(d: Delivery) {
   if (typeof d.legal === 'boolean') return d.legal;
   if (!d.extraType) return true;
   return LEGAL_EXTRA_TYPES.has(d.extraType);
 }
 
 /** Whether the bowler is credited a wicket for this delivery's dismissal. */
-function bowlerGetsWicket(wicket) {
-  return Boolean(wicket) && BOWLER_CREDITED_KINDS.has(wicket.kind);
+function bowlerGetsWicket(wicket: Delivery['wicket']) {
+  return Boolean(wicket) && BOWLER_CREDITED_KINDS.has(wicket!.kind);
 }
 
 /** Runs charged to the bowler for this delivery (per the attribution matrix). */
-function bowlerRunsFor(d) {
+function bowlerRunsFor(d: Delivery) {
   const bat = d.runsBat || 0;
   const extra = d.extraRuns || 0;
   switch (d.extraType) {
@@ -92,7 +126,7 @@ function bowlerRunsFor(d) {
 }
 
 /** Runs credited to the batter for this delivery (per the attribution matrix). */
-function batterRunsFor(d) {
+function batterRunsFor(d: Delivery) {
   // Only the bat earns the batter runs: normal balls and no-balls. Byes,
   // leg-byes, wides and penalties credit the batter nothing.
   if (!d.extraType || d.extraType === 'noball') return d.runsBat || 0;
@@ -100,12 +134,12 @@ function batterRunsFor(d) {
 }
 
 /** Does the batter face a ball here? Coincides exactly with `legal`. */
-function batterFacesBall(d) {
+function batterFacesBall(d: Delivery) {
   return isLegal(d);
 }
 
 /** Return a seq-ordered shallow copy; never mutate the caller's array. */
-function ordered(deliveries) {
+function ordered(deliveries: Deliveries) {
   return [...(deliveries || [])].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
 }
 
@@ -113,10 +147,8 @@ function ordered(deliveries) {
  * Innings roll-up used to assert the integrity invariant and to feed run-rate
  * surfaces. `runs` is bat runs + every extra run; `legalBalls` is the legal-ball
  * count; `wickets` is the number of deliveries carrying a wicket.
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {{runs: number, legalBalls: number, wickets: number}}
  */
-export function inningsTotals(deliveries) {
+export function inningsTotals(deliveries: Deliveries) {
   let runs = 0;
   let legalBalls = 0;
   let wickets = 0;
@@ -132,15 +164,10 @@ export function inningsTotals(deliveries) {
  * Batting card — one row per batter who appears as striker OR non-striker (so a
  * not-out non-striker who has faced no ball still shows). Structured data only;
  * formatting (`c Smith b Bumrah`, `-` for SR) is the component's job.
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {Array<{batterId: string, runs: number, balls: number, fours: number,
- *   sixes: number, strikeRate: (number|null), out: boolean,
- *   dismissal: ({kind: string, bowlerId: string, fielderId: (string|undefined),
- *   batterOutId: string}|null)}>}
  */
-export function buildBattingCard(deliveries) {
-  const rows = new Map();
-  const ensure = (id) => {
+export function buildBattingCard(deliveries: Deliveries): BattingCardRow[] {
+  const rows = new Map<string, BattingCardRow>();
+  const ensure = (id: string) => {
     if (!id) return null;
     if (!rows.has(id)) {
       rows.set(id, {
@@ -154,7 +181,7 @@ export function buildBattingCard(deliveries) {
         dismissal: null,
       });
     }
-    return rows.get(id);
+    return rows.get(id)!;
   };
 
   for (const d of ordered(deliveries)) {
@@ -196,17 +223,13 @@ export function buildBattingCard(deliveries) {
  * A maiden is a completed legal-ball over (6 legal balls) in which the bowler is
  * charged 0 runs; a byes-only over IS a maiden, any over with a wide/no-ball is
  * not (those always charge the bowler).
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {Array<{bowlerId: string, legalBalls: number, overs: string,
- *   maidens: number, runs: number, wickets: number, economy: (number|null),
- *   wides: number, noballs: number}>}
  */
-export function buildBowlingCard(deliveries) {
-  const rows = new Map();
+export function buildBowlingCard(deliveries: Deliveries): BowlingCardRow[] {
+  const rows = new Map<string, BowlingCardRow>();
   // Per-bowler, per-over accumulator to detect maidens.
-  const overAcc = new Map(); // key `${bowlerId}#${over}` → {legal, charged, anyFreeExtra}
+  const overAcc = new Map<string, { legal: number; charged: number }>(); // key: `${bowlerId}#${over}`
 
-  const ensure = (id) => {
+  const ensure = (id: string) => {
     if (!rows.has(id)) {
       rows.set(id, {
         bowlerId: id,
@@ -220,7 +243,7 @@ export function buildBowlingCard(deliveries) {
         noballs: 0,
       });
     }
-    return rows.get(id);
+    return rows.get(id)!;
   };
 
   for (const d of ordered(deliveries)) {
@@ -234,7 +257,7 @@ export function buildBowlingCard(deliveries) {
 
     const key = `${d.bowlerId}#${d.over}`;
     if (!overAcc.has(key)) overAcc.set(key, { legal: 0, charged: 0 });
-    const acc = overAcc.get(key);
+    const acc = overAcc.get(key)!;
     if (isLegal(d)) acc.legal += 1;
     acc.charged += charged;
   }
@@ -260,14 +283,12 @@ export function buildBowlingCard(deliveries) {
  * Extras breakdown by bucket. byes `b`, leg-byes `lb`, wides `w`, no-balls `nb`,
  * penalties `p`, plus a `total`. The no-ball bucket holds ONLY the no-ball
  * penalty (`extraRuns`) — runs off the bat on a no-ball belong to the batter.
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {{b: number, lb: number, w: number, nb: number, p: number, total: number}}
  */
-export function buildExtras(deliveries) {
+export function buildExtras(deliveries: Deliveries) {
   const extras = { b: 0, lb: 0, w: 0, nb: 0, p: 0, total: 0 };
-  const bucket = { bye: 'b', legbye: 'lb', wide: 'w', noball: 'nb', penalty: 'p' };
+  const bucket: Record<CricketExtraType, 'b' | 'lb' | 'w' | 'nb' | 'p'> = { bye: 'b', legbye: 'lb', wide: 'w', noball: 'nb', penalty: 'p' };
   for (const d of ordered(deliveries)) {
-    const key = bucket[d.extraType];
+    const key = bucket[d.extraType!];
     if (!key) continue;
     const runs = d.extraRuns || 0;
     extras[key] += runs;
@@ -280,10 +301,8 @@ export function buildExtras(deliveries) {
  * Fall of wickets — one chip per wicket, in order, with the cumulative innings
  * score at the moment it fell, the wicket number, who was out, and the overs
  * notation at the fall.
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {Array<{runs: number, wicket: number, batterOutId: string, oversAtFall: string}>}
  */
-export function buildFallOfWickets(deliveries) {
+export function buildFallOfWickets(deliveries: Deliveries) {
   const fow = [];
   let runs = 0;
   let legalBalls = 0;
@@ -307,10 +326,8 @@ export function buildFallOfWickets(deliveries) {
 /**
  * Current (unbroken) partnership — runs (including extras) and legal balls since
  * the last wicket fell. Covers the whole innings when no wicket has fallen yet.
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {{runs: number, balls: number}}
  */
-export function currentPartnership(deliveries) {
+export function currentPartnership(deliveries: Deliveries) {
   let runs = 0;
   let balls = 0;
   for (const d of ordered(deliveries)) {
@@ -329,10 +346,8 @@ export function currentPartnership(deliveries) {
  * Required run rate for a chase: runs-per-over the batting side still needs.
  * Returns 0 once the target is reached/passed, and null when no balls remain but
  * the target is unmet (rate is undefined / unreachable). Reuses calculateRunRate.
- * @param {{target: number, runs: number, ballsRemaining: number}} args
- * @returns {number|null}
  */
-export function requiredRunRate({ target, runs, ballsRemaining }) {
+export function requiredRunRate({ target, runs, ballsRemaining }: { target: number; runs: number; ballsRemaining: number }) {
   const need = target - runs;
   if (need <= 0) return 0;
   if (!ballsRemaining || ballsRemaining <= 0) return null;
@@ -340,7 +355,7 @@ export function requiredRunRate({ target, runs, ballsRemaining }) {
 }
 
 /** Display token for a single delivery in the THIS OVER strip. */
-function deliveryToken(d) {
+function deliveryToken(d: Delivery) {
   if (d.extraType === 'wide') return 'Wd';
   if (d.extraType === 'noball') return 'Nb';
   if (d.wicket) return 'W';
@@ -354,10 +369,8 @@ function deliveryToken(d) {
  * Tokens for the current over (the over of the most-recent delivery), mapped to
  * the THIS OVER strip vocabulary `['.','1','4','W','6','Wd','Nb', ...]`. Wides
  * and no-balls appear as tokens but, per the matrix, do not advance the over.
- * @param {ReadonlyArray<Delivery>} deliveries one innings' deliveries
- * @returns {string[]}
  */
-export function thisOverTokens(deliveries) {
+export function thisOverTokens(deliveries: Deliveries) {
   const sorted = ordered(deliveries);
   if (sorted.length === 0) return [];
   const currentOver = sorted[sorted.length - 1].over;

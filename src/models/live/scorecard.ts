@@ -11,15 +11,39 @@
 // each selector a single O(n) pass. Selectors never import the event-model
 // writers; they trust the totals already stored on each row.
 
-/**
- * @typedef {object} Step
- * @property {number} a   running total for team A after this point
- * @property {number} b   running total for team B after this point
- * @property {number} da  change in A's total at this point (>= 0)
- * @property {number} db  change in B's total at this point (>= 0)
- * @property {number|null} at  point timestamp, if any
- * @property {object} event the source event
- */
+import type { ScoringEvent, TeamSide } from './scoringEvents';
+
+interface Step {
+  a: number;
+  b: number;
+  da: number;
+  db: number;
+  at: number | null;
+  event: ScoringEvent;
+}
+
+export interface ScoringRun {
+  team: TeamSide | null;
+  len: number;
+}
+
+export interface StatHeader {
+  leader: TeamSide | null;
+  margin: number;
+  score: { a: number; b: number };
+  leadChanges: number;
+  timesTied: number;
+  largestLead: { team: TeamSide | null; value: number; at: number | null };
+  biggestRun: ScoringRun;
+  scoringRatePerMin: number;
+  lastScore: { team: TeamSide; value: number } | null;
+}
+
+export interface SegmentSummary {
+  mode: 'time' | 'count';
+  caption: string;
+  rows: { team: TeamSide; perSegment: number[]; total: number }[];
+}
 
 // UNDO POLICY (deliberate, see design §3.6): summary stats describe the actual
 // contested state of the match, so a point reversed by an undo is treated as if
@@ -33,11 +57,8 @@
  * Resolves the point events that survive after applying every undo. Each undo
  * cancels the most recent still-active point (matching the event model). Returns
  * the surviving points in original order.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {object[]}
  */
-function survivingPoints(events) {
+function survivingPoints(events: readonly ScoringEvent[]) {
   const stack = [];
   for (const event of events) {
     if (event.type === 'point') {
@@ -54,11 +75,8 @@ function survivingPoints(events) {
  * Walks the surviving points once, producing the running-total trajectory over
  * the net (post-undo) score. Each step carries the post-point totals and the
  * per-point delta (always >= 0 for a surviving point).
- *
- * @param {ReadonlyArray<object>} events
- * @returns {Step[]}
  */
-function trajectory(events) {
+function trajectory(events: readonly ScoringEvent[]): Step[] {
   const steps = [];
   let a = 0;
   let b = 0;
@@ -81,14 +99,14 @@ function trajectory(events) {
 }
 
 /** sign of a number: -1, 0, or 1. */
-function sign(n) {
+function sign(n: number) {
   if (n > 0) return 1;
   if (n < 0) return -1;
   return 0;
 }
 
 /** Leader label for a pair of totals; null when tied. */
-function leaderOf(a, b) {
+function leaderOf(a: number, b: number) {
   if (a > b) return 'A';
   if (b > a) return 'B';
   return null;
@@ -96,18 +114,8 @@ function leaderOf(a, b) {
 
 /**
  * Broadcast-style header stats over the event stream (research §4.E).
- *
- * @param {ReadonlyArray<object>} events
- * @returns {{
- *   leader: 'A'|'B'|null, margin: number, score: { a: number, b: number },
- *   leadChanges: number, timesTied: number,
- *   largestLead: { team: 'A'|'B'|null, value: number, at: number|null },
- *   biggestRun: { team: 'A'|'B'|null, len: number },
- *   scoringRatePerMin: number,
- *   lastScore: { team: 'A'|'B', value: number }|null,
- * }}
  */
-export function statHeader(events) {
+export function statHeader(events: readonly ScoringEvent[]): StatHeader {
   const steps = trajectory(events);
 
   if (steps.length === 0) {
@@ -128,12 +136,12 @@ export function statHeader(events) {
   let timesTied = 0;
   let lastNonZeroSign = 0;
 
-  const largestLead = { team: null, value: 0, at: null };
-  const biggestRun = { team: null, len: 0 };
-  let runTeam = null;
+  const largestLead: StatHeader['largestLead'] = { team: null, value: 0, at: null };
+  const biggestRun: ScoringRun = { team: null, len: 0 };
+  let runTeam: TeamSide | null = null;
   let runLen = 0;
 
-  let lastScore = null;
+  let lastScore: StatHeader['lastScore'] = null;
   let totalPoints = 0;
   let firstAt = null;
   let lastAt = null;
@@ -205,20 +213,13 @@ export function statHeader(events) {
  * Manufactured line-score: buckets scoring into N segments by equal time when
  * usable timestamps exist (span > 0), else by equal event count. ALWAYS reports
  * how it segmented via `caption`.
- *
- * @param {ReadonlyArray<object>} events
- * @param {{ segments?: number }} [options]
- * @returns {{
- *   mode: 'time'|'count', caption: string,
- *   rows: Array<{ team: 'A'|'B', perSegment: number[], total: number }>,
- * }}
  */
-export function segmentSummary(events, { segments = 4 } = {}) {
+export function segmentSummary(events: readonly ScoringEvent[], { segments = 4 }: { segments?: number } = {}): SegmentSummary {
   const count = Math.max(1, Math.floor(segments));
   const steps = trajectory(events).filter(s => s.da > 0 || s.db > 0); // real points only
 
-  const perA = new Array(count).fill(0);
-  const perB = new Array(count).fill(0);
+  const perA = new Array<number>(count).fill(0);
+  const perB = new Array<number>(count).fill(0);
 
   if (steps.length === 0) {
     return {
@@ -241,8 +242,8 @@ export function segmentSummary(events, { segments = 4 } = {}) {
   steps.forEach((step, index) => {
     let bucket;
     if (useTime) {
-      // clamp the final-timestamp event into the last bucket.
-      bucket = Math.min(count - 1, Math.floor(((step.at - start) / span) * count));
+      // useTime implies every step has a timestamp. Clamp the final one into the last bucket.
+      bucket = Math.min(count - 1, Math.floor(((step.at! - start) / span) * count));
     } else {
       bucket = Math.min(count - 1, Math.floor((index / steps.length) * count));
     }
@@ -266,13 +267,10 @@ export function segmentSummary(events, { segments = 4 } = {}) {
 /**
  * The current scoring run: consecutive points by one team since the last
  * opponent score or tie, measured in points (so +N values accumulate).
- *
- * @param {ReadonlyArray<object>} events
- * @returns {{ team: 'A'|'B'|null, len: number }}
  */
-export function currentRun(events) {
+export function currentRun(events: readonly ScoringEvent[]): ScoringRun {
   const steps = trajectory(events).filter(s => s.da > 0 || s.db > 0);
-  let team = null;
+  let team: TeamSide | null = null;
   let len = 0;
   for (const step of steps) {
     const stepTeam = step.da > 0 ? 'A' : 'B';
@@ -290,11 +288,8 @@ export function currentRun(events) {
 /**
  * Proportional leader strip — each team's share of total points, plus the
  * leader and margin. Shares default to 0.5/0.5 on an empty/zero stream.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {{ leaderTeam: 'A'|'B'|null, aShare: number, bShare: number, margin: number }}
  */
-export function leaderStrip(events) {
+export function leaderStrip(events: readonly ScoringEvent[]) {
   const steps = trajectory(events);
   const final = steps.length === 0 ? { a: 0, b: 0 } : steps[steps.length - 1];
   const total = final.a + final.b;
@@ -313,11 +308,8 @@ export function leaderStrip(events) {
 
 /**
  * The live differential hero value — leader and the absolute point gap.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {{ leaderTeam: 'A'|'B'|null, value: number }}
  */
-export function differential(events) {
+export function differential(events: readonly ScoringEvent[]) {
   const steps = trajectory(events);
   const final = steps.length === 0 ? { a: 0, b: 0 } : steps[steps.length - 1];
   return { leaderTeam: leaderOf(final.a, final.b), value: Math.abs(final.a - final.b) };
