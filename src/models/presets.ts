@@ -1,6 +1,10 @@
 // Built-in game template presets
 
-export const PRESETS = [
+import type { GameTemplate } from './types';
+
+type BuiltInGameTemplate = GameTemplate & { name: string; isBuiltIn: true };
+
+export const PRESETS: BuiltInGameTemplate[] = [
   {
     id: 'preset_volleyball',
     name: 'Volleyball',
@@ -123,10 +127,10 @@ export const PRESETS = [
   },
 ];
 
-export function getPresetById(id) {
+export function getPresetById(id: string) {
   return PRESETS.find(p => p.id === id) || null;
 }
 
-export function getPresetByName(name) {
+export function getPresetByName(name: string) {
   return PRESETS.find(p => p.name.toLowerCase() === name.toLowerCase()) || null;
 }

@@ -11,17 +11,49 @@
 // pass with no recompute. Undo is modeled as a NEW appended compensating event
 // (design §3.6) — prior events are never mutated or deleted.
 
+export type TeamSide = 'A' | 'B';
+export type ScoringEventType = 'point' | 'set_end' | 'serve_change' | 'timeout' | 'undo' | 'correction' | 'note';
+
+export interface ScoringEventMeta {
+  type?: string | null;
+  periodIndex?: number | null;
+  undoSeq?: number;
+  [key: string]: unknown;
+}
+
+export interface ScoringEvent {
+  type: ScoringEventType;
+  team?: TeamSide | null;
+  value?: number;
+  seq?: number;
+  runningA?: number;
+  runningB?: number;
+  setsA?: number;
+  setsB?: number;
+  servingAfter?: TeamSide | null;
+  at?: number;
+  playerId?: string;
+  meta?: ScoringEventMeta | null;
+}
+
+export interface PointInput {
+  team?: TeamSide;
+  value?: number;
+  at?: number;
+  playerId?: string;
+  meta?: ScoringEventMeta | null;
+}
+
+export type ScoringState = ReturnType<typeof reduceState>;
+
 /** Event types that move the score and can be reversed by an undo. */
 const SCORING_TYPE = 'point';
 
 /**
  * Reads the running/sets snapshot carried by the most recent event.
  * Returns zeros for an empty stream.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {{ seq: number, runningA: number, runningB: number, setsA: number, setsB: number }}
  */
-function tail(events) {
+function tail(events: readonly ScoringEvent[]) {
   if (events.length === 0) {
     return { seq: 0, runningA: 0, runningB: 0, setsA: 0, setsB: 0 };
   }
@@ -38,16 +70,12 @@ function tail(events) {
 /**
  * Appends a scoring point and returns a NEW events array with running totals
  * computed onto the new event. Never mutates the input.
- *
- * @param {ReadonlyArray<object>} events
- * @param {{ team: 'A'|'B', value?: number, at: number, playerId?: string, meta?: any }} input
- * @returns {Array<object>} new events array
  */
-export function appendPoint(events, { team, value = 1, at, playerId, meta } = {}) {
+export function appendPoint(events: readonly ScoringEvent[], { team, value = 1, at, playerId, meta }: PointInput = {}): ScoringEvent[] {
   const prev = tail(events);
   const delta = Number(value);
 
-  const event = {
+  const event: ScoringEvent = {
     seq: prev.seq + 1,
     type: SCORING_TYPE,
     team,
@@ -68,11 +96,8 @@ export function appendPoint(events, { team, value = 1, at, playerId, meta } = {}
  * Finds the last still-active scoring point — i.e. the most recent `point`
  * event that has not already been reversed by a later `undo`. Returns null
  * when there is nothing left to undo.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {object|null}
  */
-function lastActivePoint(events) {
+function lastActivePoint(events: readonly ScoringEvent[]) {
   let pendingUndos = 0;
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i];
@@ -91,19 +116,15 @@ function lastActivePoint(events) {
  * point. Prior events are never mutated or deleted (design §3.6). Running totals
  * on the undo event reflect the reversal. No-op (returns a copy) when there is
  * no active point to undo.
- *
- * @param {ReadonlyArray<object>} events
- * @param {{ at: number }} input
- * @returns {Array<object>} new events array
  */
-export function appendUndo(events, { at } = {}) {
+export function appendUndo(events: readonly ScoringEvent[], { at }: { at?: number } = {}): ScoringEvent[] {
   const target = lastActivePoint(events);
   if (!target) return [...events];
 
   const prev = tail(events);
   const delta = Number(target.value);
 
-  const event = {
+  const event: ScoringEvent = {
     seq: prev.seq + 1,
     type: 'undo',
     team: target.team,
@@ -121,11 +142,8 @@ export function appendUndo(events, { at } = {}) {
 
 /**
  * Derives the current match state from the event stream in one O(n) pass.
- *
- * @param {ReadonlyArray<object>} events
- * @returns {{ pointsA: number, pointsB: number, setsA: number, setsB: number, lastSeq: number }}
  */
-export function reduceState(events) {
+export function reduceState(events: readonly ScoringEvent[]) {
   let pointsA = 0;
   let pointsB = 0;
   let setsA = 0;
