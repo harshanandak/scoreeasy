@@ -32,6 +32,40 @@ import { getPowerplayPhase } from '../../../utils/cricketCalculations';
 import { resolveGuidedRules, guidedCompletionReason } from '../../../utils/cricketRules';
 import './cricketBoard.css';
 
+const RUN_KEYS = [[0, 'Dot'], [1, 'Single'], [2, 'Run 2'], [3, 'Run 3'], [4, 'Four'], [6, 'Six']];
+const EXTRA_KEYS = [['wide', 'Wide'], ['no-ball', 'No-ball'], ['bye', 'Bye'], ['leg-bye', 'Leg-bye']];
+
+export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, inlineOvers }) {
+  return (
+    <section className="cricket-hero mono-scorer-main-score" aria-label="Batting innings">
+      <div className="cricket-who">
+        <p><span>{team} batting</span>{inning && <span> · Innings {inning}</span>}</p>
+        {tags}
+      </div>
+      <div className="ck-hero-top">
+        <div className="ck-hero-figure">
+          <span key={animationKey} className={`ck-hero-score mono-score mono-scorer-score-value${animationKey == null ? '' : ' mono-score-animate'}`} data-testid="hero-score">
+            <span>{runs}</span><span className="wk">/{wickets}</span>
+            {inlineOvers && <span className="ck-hero-ov">{overs}</span>}
+          </span>
+          {!inlineOvers && <span className="ck-hero-ov">{overs}</span>}
+        </div>
+        <span className="ck-hero-crr">{rate}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function CricketOpposition({ name, score, overs }) {
+  return (
+    <div className="cricket-opposition">
+      <span>{name}</span>
+      <span><strong>{score ?? 'Yet to bat'}</strong>{overs && <small>{overs}</small>}</span>
+    </div>
+  );
+}
+
 // C3/C4 Guided cricket scorer. Pure component: the live innings is engine state
 // held in React; EVERY stat is derived from deriveInnings/deriveChase — nothing is
 // hand-counted. No routing / localStorage / Convex in this slice.
@@ -72,6 +106,8 @@ function pipFor(d) {
 export default function MonoCricketGuidedScorer({
   format,
   battingTeamName = 'Batting team',
+  oppositionName = 'Opposition',
+  oppositionScore = null,
   battingTeam = 1,
   team1Color,
   team2Color,
@@ -110,6 +146,7 @@ export default function MonoCricketGuidedScorer({
 
   // C6 sheet state.
   const [wicketOpen, setWicketOpen] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(false);
   // batterPicker: { ctx:'wicket'|'mankad'|'retire', index?, batter?, mode? } | null
   const [batterPicker, setBatterPicker] = useState(null);
   const [bowlerOpen, setBowlerOpen] = useState(false);
@@ -333,6 +370,7 @@ export default function MonoCricketGuidedScorer({
     const co = Math.floor(deriveInnings(next, fmt).legalBalls / bpo);
     if (co < overPrompted.current) overPrompted.current = co;
     setWicketOpen(false);
+    setExtrasOpen(false);
     // Clear pending pickers whose index/context refers to the just-popped delivery,
     // so a subsequent pick can't editDelivery with a stale/out-of-range index.
     setBatterPicker(null);
@@ -394,6 +432,8 @@ export default function MonoCricketGuidedScorer({
   );
   const legalInOver = overDeliveries.filter(isLegalDelivery).length;
   const emptySlots = Math.max(0, bpo - legalInOver);
+  const overRuns = deriveInnings({ deliveries: overDeliveries }, fmt).runs;
+  const powerplay = getPowerplayPhase({ powerplay: fmt.powerplays }, currentOverNo);
 
   const sBat = der.batters[innings.striker] || { R: 0, B: 0, SR: 0 };
   const nsBat = der.batters[innings.nonStriker] || { R: 0, B: 0, SR: 0 };
@@ -406,7 +446,8 @@ export default function MonoCricketGuidedScorer({
 
   // Current (unbeaten) partnership: engine gives runs; count legal balls since the
   // last wicket the same way the engine resets partnershipRuns.
-  const curPship = der.partnerships[der.partnerships.length - 1] || { runs: 0 };
+  const lastPartnership = der.partnerships.at(-1);
+  const partnershipRuns = lastPartnership?.unbeaten ? lastPartnership.runs : 0;
   let pshipBalls = 0;
   for (const d of innings.deliveries) {
     if (d.deadBall) continue;
@@ -428,10 +469,6 @@ export default function MonoCricketGuidedScorer({
   const oversLeft = totalBalls > 0
     ? oversString(Math.max(0, totalBalls - der.legalBalls), bpo)
     : null;
-  const progressPct = hasTarget
-    ? Math.min(100, (der.runs / Math.max(1, innings.target)) * 100)
-    : Math.min(100, (totalBalls ? der.legalBalls / totalBalls : 0) * 100);
-
   const restore = deriveInnings(undoInnings(innings), fmt);
 
   return (
@@ -445,38 +482,19 @@ export default function MonoCricketGuidedScorer({
           subtitle={`Over ${der.overs.includes('.') ? der.overs : `${der.overs}.0`}${hasTarget ? ` · Chasing ${innings.target}` : oversLeft != null ? ` · ${oversLeft} ov left` : ''}`}
           onFinish={endMatch} />
 
-        {/* Batting identity, score and engine-derived chase figures. */}
-        <div className="ck-hero cricket-hero">
-          <span className="cricket-mark" aria-hidden="true" />
-          <p className="cricket-who">
-            <span>{battingTeamName} batting</span>
-            {getPowerplayPhase({ powerplay: fmt.powerplays }, currentOverNo) && <span className="cricket-moment">{getPowerplayPhase({ powerplay: fmt.powerplays }, currentOverNo).label}</span>}
-          </p>
-          <div className="ck-hero-top">
-            <div style={{ display: 'flex', alignItems: 'baseline' }}>
-              <span className="ck-hero-score mono-score" data-testid="hero-score">
-                {der.runs}
-                <span className="wk">/{der.wkts}</span>
-              </span>
-              <span className="ck-hero-ov">({der.overs})</span>
-            </div>
-            <span className="ck-hero-crr">
-              {innings.freeHit ? (
-                <span className="ck-freehit" data-testid="freehit-badge">FREE HIT</span>
-              ) : null}
-              CRR {chase.CRR.toFixed(2)}
-            </span>
-          </div>
-          <div className="ck-hero-bar"><i style={{ width: `${progressPct}%` }} /></div>
+        <CricketHero team={battingTeamName} inning={hasTarget ? 2 : 1} runs={der.runs} wickets={der.wkts}
+          overs={`(${der.overs})`} rate={`CRR ${chase.CRR.toFixed(2)}`}
+          tags={powerplay && <span className="cricket-moment">{powerplay.label}</span>}>
           {hasTarget ? (
             <div className="ck-hero-chase" data-testid="chase-need">
               <span>
                 NEED <b className="need">{chase.runsNeeded}</b> OFF <b>{chase.ballsLeft}</b>
               </span>
               <span>RRR <b>{chase.RRR.toFixed(2)}</b></span>
+              <span className="ck-target">Target {innings.target}</span>
             </div>
           ) : null}
-        </div>
+        </CricketHero>
 
         {mode === 'power' ? (
           <div className="ck-power-ph" data-testid="power-placeholder">
@@ -484,11 +502,15 @@ export default function MonoCricketGuidedScorer({
           </div>
         ) : (
           <>
-            {/* PLAYERS — striker | non-striker | bowler (non-striker hidden when lone) */}
-            <div className={`ck-players${loneBatter ? ' ck-players-lone' : ''}`}>
-              <div className="ck-player">
+          <section className="cricket-facts" aria-label="Innings facts">
+            <CricketOpposition name={oppositionName}
+              score={oppositionScore && `${oppositionScore.runs}/${oppositionScore.wickets}`}
+              overs={oppositionScore && `${oversString(oppositionScore.balls, bpo)} ov`} />
+            <div className={`ck-players${loneBatter ? ' ck-players-lone' : ''}`} aria-label="Current players" role="group">
+              <div className="ck-player ck-player-striker">
+                <span className="ck-player-role">Striker</span>
                 <div className="ck-player-name" data-testid="striker-name">
-                  <span className="dot">*</span>{nameOf(innings.striker)}
+                  {nameOf(innings.striker)}
                   {loneBatter ? (
                     <span className="ck-lastman" data-testid="lastman">Last Man Batting</span>
                   ) : null}
@@ -499,7 +521,8 @@ export default function MonoCricketGuidedScorer({
               </div>
               {loneBatter ? null : (
                 <div className="ck-player">
-                  <div className="ck-player-name sub" data-testid="nonstriker-name">
+                  <span className="ck-player-role">Non-striker</span>
+                  <div className="ck-player-name" data-testid="nonstriker-name">
                     {nameOf(innings.nonStriker)}
                   </div>
                   <div className="ck-player-fig">
@@ -508,7 +531,8 @@ export default function MonoCricketGuidedScorer({
                 </div>
               )}
               <div className="ck-player">
-                <div className="ck-player-name sub">{nameOf(innings.bowler)} {'◢'}</div>
+                <span className="ck-player-role">Bowler</span>
+                <div className="ck-player-name">{nameOf(innings.bowler)}</div>
                 <div className="ck-player-fig" data-testid="bowler-fig">
                   {bowlFig.O}-{bowlFig.M}-{bowlFig.R}-{bowlFig.W}
                   {` · Econ ${bowlFig.Econ.toFixed(1)}`}
@@ -527,14 +551,13 @@ export default function MonoCricketGuidedScorer({
             {/* Current partnership (hidden when a lone batter stands) */}
             {loneBatter ? null : (
               <div className="ck-pship" data-testid="partnership">
-                P'ship {curPship.runs} ({pshipBalls})
+                P'ship {partnershipRuns} ({pshipBalls})
               </div>
             )}
 
-            {/* THIS OVER — pip per ball + dashed slots for the rest */}
             <div className="ck-over-row">
-              <div className="mono-over-strip">
-                <span className="mono-over-label">Over {currentOverNo}</span>
+              <div className="ck-over-caption"><strong>Over {currentOverNo}</strong><small>{overRuns} {overRuns === 1 ? 'run' : 'runs'}</small></div>
+              <div className="mono-over-strip" role="group" aria-label="Over deliveries">
                 {overDeliveries.map((d, i) => {
                   const p = pipFor(d);
                   return (
@@ -548,64 +571,38 @@ export default function MonoCricketGuidedScorer({
                   );
                 })}
                 {Array.from({ length: emptySlots }).map((_, i) => (
-                  <span key={`e${i}`} className="mono-over-pip mono-over-pip-empty">{' '}</span>
+                  <span key={`e${i}`} className="mono-over-pip mono-over-pip-empty" aria-hidden="true" />
                 ))}
               </div>
             </div>
+          </section>
 
-            {/* ======= BIG-5 SCORING ZONE ======= */}
-            <div className="big5">
+            <section className="big5" aria-labelledby="cricket-score-label">
               <div className="big5-caption">
-                <span className="lbl">Score this ball</span>
+                <h2 id="cricket-score-label">Score this ball</h2>
+                {innings.freeHit && <span className="ck-freehit" data-testid="freehit-badge">FREE HIT</span>}
               </div>
-              <div className="big5-grid">
-                <button type="button" className="big5-key" aria-label="Dot" onClick={() => scoreRuns(0)}>
-                  {'·'}<small>DOT</small>
-                </button>
-                <button type="button" className="big5-key" aria-label="Single" onClick={() => scoreRuns(1)}>
-                  1<small>SINGLE</small>
-                </button>
-                <button type="button" className="big5-key big5-key-four" aria-label="Four" onClick={() => scoreRuns(4)}>
-                  4<small>FOUR</small>
-                </button>
-                <button type="button" className="big5-key big5-key-six" aria-label="Six" onClick={() => scoreRuns(6)}>
-                  6<small>SIX</small>
-                </button>
+              <div className="big5-grid" role="group" aria-label="Runs">
+                {RUN_KEYS.map(([runs, label]) => (
+                  <button key={runs} type="button" className={`big5-key${runs === 4 || runs === 6 ? ' ck-boundary' : ''}`}
+                    aria-label={label} onClick={() => scoreRuns(runs)}>{runs}</button>
+                ))}
+              </div>
+              <div className="ck-action-grid">
                 <button
                   type="button"
-                  className="big5-key big5-key-wicket"
+                  className="se-ctl ck-wicket"
                   aria-label="Wicket"
+                  aria-haspopup="dialog"
                   aria-expanded={wicketOpen}
                   onClick={() => setWicketOpen(true)}
                 >
-                  W<small>WICKET</small>
+                  Wicket
                 </button>
+                <button type="button" className="se-ctl" aria-haspopup="dialog" aria-expanded={extrasOpen}
+                  onClick={() => setExtrasOpen(true)}>Extras</button>
               </div>
-            </div>
-
-            {/* Extras */}
-            <div className="sec sec-extras">
-              <span className="sec-lbl">Extras</span>
-              <div className="sec-pills fill">
-                <button type="button" className="pill" aria-label="Wide" onClick={() => scoreExtra('wide', 1)}>Wide</button>
-                <button type="button" className="pill" aria-label="No-ball" onClick={() => scoreExtra('no-ball', 1)}>No-ball</button>
-                <button type="button" className="pill" aria-label="Bye" onClick={() => scoreExtra('bye', 1)}>Bye</button>
-                <button type="button" className="pill" aria-label="Leg-bye" onClick={() => scoreExtra('leg-bye', 1)}>Leg-bye</button>
-              </div>
-            </div>
-
-            {/* Other runs */}
-            <div className="sec sec-otherruns">
-              <span className="sec-lbl">Other runs</span>
-              <div className="sec-pills fill">
-                {[2, 3, 5, 7].map((n) => (
-                  <button key={n} type="button" className="pill num" aria-label={`Run ${n}`} onClick={() => scoreRuns(n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-
+            </section>
           </>
         )}
         <div className="cricket-thumb">
@@ -616,6 +613,23 @@ export default function MonoCricketGuidedScorer({
           <button type="button" className="se-ctl cricket-swap" aria-label="Swap strike" onClick={swapStrike} disabled={completion.locked || loneBatter}>⇄</button>
         </div>
       </div>
+
+      <MonoSheet open={extrasOpen} onClose={() => setExtrasOpen(false)} title="Extras">
+        <div className="ck-extras-sheet">
+          <div className="ck-action-grid" role="group" aria-label="Extras">
+            {EXTRA_KEYS.map(([type, label]) => (
+              <button key={type} type="button" className="se-ctl" aria-label={label}
+                onClick={() => { setExtrasOpen(false); scoreExtra(type); }}>{label} +1</button>
+            ))}
+          </div>
+          <div className="ck-action-grid" role="group" aria-label="Other runs">
+            {[5, 7].map((runs) => (
+              <button key={runs} type="button" className="se-ctl" aria-label={`Run ${runs}`}
+                onClick={() => { setExtrasOpen(false); scoreRuns(runs); }}>{runs} runs</button>
+            ))}
+          </div>
+        </div>
+      </MonoSheet>
 
       {/* ⋯More bottom-sheet — reuses MonoSheet for dialog role, Escape + focus trap */}
       <MonoSheet
@@ -773,152 +787,28 @@ export default function MonoCricketGuidedScorer({
   );
 }
 
-// Ported from the approved Big-5 mockup (composed blocks + thumb-zone keypad).
-// Token-only primitives; cricketBoard.css supplies the team identity and compact board layout.
 const STYLES = `
-.mono-scorer-screen { min-height: calc(100dvh - var(--se-safe-top)); padding: 14px 14px calc(14px + var(--se-safe-bottom)); }
-.mono-scorer-shell { max-width: 390px; margin: 0 auto; display: flex; flex-direction: column; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-.mono-score { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; line-height: 1; }
-
-/* thumb-zone order: rare/management on top, most-tapped Big-5 at the bottom */
-.ctrls { order: 4; }
-.sec-extras { order: 5; }
-.sec-otherruns { order: 6; }
-.big5 { order: 7; }
-.ck-footer { order: 8; }
-.mono-scorer-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.mono-scorer-topbar-actions { display: flex; align-items: center; gap: 8px; }
-.ck-topbar-title { font-size: 0.8125rem; font-weight: 700; color: var(--se-color-ink); line-height: 1.15; }
-.ck-topbar-sub { font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--se-color-ink-muted); margin-top: 2px; }
-/* Decorative back glyph only — no back action is wired here, so it carries no
-   button frame/affordance that would read as tappable (aria-hidden in markup). */
-.ck-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; font-size: 1rem; flex: none; color: var(--se-color-ink-muted); }
-.mono-badge { display: inline-flex; align-items: center; padding: 2px 10px; font-size: 0.6875rem; font-family: var(--se-font-mono); border-radius: var(--radius); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
-.mono-badge-live { background: var(--se-color-action-soft); color: var(--se-color-action); }
-
 .ck-mode { display: inline-flex; border: 1px solid var(--se-color-line); border-radius: 999px; overflow: hidden; }
 .ck-mode-btn { border: none; background: transparent; font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--se-color-ink-muted); padding: 5px 10px; cursor: pointer; }
-.ck-mode-btn.on { background: var(--se-color-ink); color: var(--primary-foreground); }
-
-.ck-hero { background: var(--se-color-ink); color: var(--se-color-inverse); border: 1px solid var(--se-color-line); border-radius: 14px; padding: 13px 15px; }
-.ck-hero-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.ck-hero-score { font-family: var(--se-font-mono); font-size: 2.6rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
-.ck-hero-score .wk { font-size: 1.5rem; font-weight: 600; color: color-mix(in oklch, var(--se-color-inverse) 55%, transparent); }
-.ck-hero-ov { font-family: var(--se-font-mono); font-size: 0.75rem; color: color-mix(in oklch, var(--se-color-inverse) 62%, transparent); margin-left: 8px; }
-.ck-hero-crr { font-family: var(--se-font-mono); font-size: 0.6875rem; color: color-mix(in oklch, var(--se-color-inverse) 62%, transparent); }
-.ck-hero-bar { height: 4px; border-radius: 99px; background: color-mix(in oklch, var(--se-color-inverse) 22%, transparent); margin: 10px 0; overflow: hidden; }
-.ck-hero-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--se-color-action-on-ink); }
-.ck-hero-chase { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-family: var(--se-font-mono); font-size: 0.6875rem; color: color-mix(in oklch, var(--se-color-inverse) 60%, transparent); }
-.ck-hero-chase b { color: var(--se-color-inverse); font-weight: 700; }
-.ck-hero-chase .need { color: var(--se-color-action-on-ink); font-weight: 800; }
-
-.ck-power-ph { margin-top: 10px; padding: 40px 16px; text-align: center; border: 1px dashed color-mix(in oklch, var(--se-color-line) 40%, transparent); border-radius: 14px; font-family: var(--se-font-mono); font-size: 0.8125rem; font-weight: 700; color: var(--se-color-ink-muted); }
-
-.ck-players { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; border: 1px solid var(--se-color-line); border-radius: 14px; background: var(--se-color-surface); overflow: hidden; }
-.ck-player { padding: 7px 10px; min-width: 0; }
-.ck-player + .ck-player { border-left: 1px solid color-mix(in oklch, var(--se-color-line) 22%, var(--se-color-surface)); }
-.ck-player-name { font-family: var(--se-font-mono); font-size: 0.6875rem; font-weight: 700; color: var(--se-color-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ck-player-name.sub { color: var(--se-color-ink-muted); }
-.ck-player-name .dot { color: var(--primary); margin-right: 3px; }
-.ck-player-fig { font-family: var(--se-font-mono); font-size: 0.6875rem; color: var(--se-color-ink-muted); margin-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.25; }
-.ck-players-lone { grid-template-columns: repeat(2, 1fr); }
-.ck-lastman { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--primary); color: var(--se-color-inverse); font-family: var(--se-font-mono); font-size: 0.5rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; vertical-align: middle; }
-.ck-quota { font-family: var(--se-font-mono); font-size: 0.5625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--se-color-ink-faint); margin-top: 2px; }
-.ck-quota-max { color: var(--se-color-danger); font-weight: 800; }
-.ck-pship { font-family: var(--se-font-mono); font-size: 0.5625rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--se-color-ink-muted); margin-top: 6px; padding: 0 2px; font-variant-numeric: tabular-nums; }
-
-.ck-over-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.mono-over-strip { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
-.mono-over-label { font-family: var(--se-font-mono); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--se-color-ink-faint); margin-right: 2px; }
-.mono-over-pip { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; border: 1px solid color-mix(in oklch, var(--se-color-line) 28%, transparent); background: var(--se-color-surface); color: var(--se-color-ink); font-family: var(--se-font-mono); font-size: 0.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.mono-over-pip-four { background: var(--accent); border-color: var(--primary); color: var(--primary); }
-.mono-over-pip-six { background: var(--primary); border-color: var(--primary); color: var(--se-color-inverse); }
-.mono-over-pip-wicket { background: var(--destructive); border-color: var(--destructive); color: var(--se-color-inverse); }
-.mono-over-pip-empty { background: transparent; border-style: dashed; border-color: color-mix(in oklch, var(--se-color-line) 34%, transparent); }
-
-.mono-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--se-color-line); border-radius: 10px; background: transparent; color: var(--se-color-ink); font-size: 0.875rem; font-family: var(--se-font-sans); cursor: pointer; transition: background 250ms ease; }
-.mono-btn:hover { background: var(--se-color-action-soft); }
-
-.big5 { margin-top: 8px; }
-.big5-caption { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
-.big5-caption .lbl { font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--se-color-ink-faint); }
-.big5-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.big5-key { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: clamp(48px, 7.5vh, 60px); border: 1px solid var(--se-color-line); border-radius: 12px; background: var(--se-color-surface); color: var(--se-color-ink); font-family: var(--se-font-mono); font-size: 2rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; cursor: pointer; transition: background 120ms ease; }
-.big5-key small { font-size: 0.625rem; font-weight: 700; letter-spacing: 0.12em; color: var(--se-color-ink-faint); }
-.big5-key:active { transform: translateY(1px); background: var(--accent); }
-.big5-key-four, .big5-key-six { color: var(--primary); border-color: var(--primary); }
-.big5-key-four small, .big5-key-six small { color: inherit; opacity: 0.85; }
-.big5-key-wicket { grid-column: 1 / -1; flex-direction: row; gap: 10px; min-height: 46px; font-size: 1.25rem; letter-spacing: 0.1em; text-transform: uppercase; border-color: var(--se-color-danger); background: color-mix(in oklch, var(--se-color-danger-soft) 40%, var(--se-color-surface)); color: var(--se-color-danger); }
-.big5-key-wicket small { color: inherit; opacity: 0.8; letter-spacing: 0.12em; }
-.big5-key-wicket:active { background: var(--se-color-danger); color: var(--se-color-inverse); }
-
-.howout { grid-column: 1 / -1; border: 1px solid var(--se-color-danger); border-top: none; border-radius: 0 0 12px 12px; background: color-mix(in oklch, var(--se-color-danger-soft) 22%, var(--se-color-surface)); padding: 10px 12px 11px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.howout-lbl { font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--se-color-danger); width: 100%; margin-bottom: 3px; }
-.ho-pill { border: 1px solid color-mix(in oklch, var(--se-color-danger) 38%, var(--se-color-line)); background: var(--se-color-surface); color: var(--se-color-ink); border-radius: 999px; padding: 7px 13px; font-family: var(--se-font-sans); font-size: 0.75rem; font-weight: 600; cursor: pointer; }
-
-.sec { margin-top: 9px; }
+.ck-power-ph { margin-top: 10px; padding: 40px 16px; text-align: center; border: 1px solid var(--se-color-line-soft); border-radius: 14px; font-family: var(--se-font-mono); font-size: 0.8125rem; font-weight: 700; color: var(--se-color-ink-muted); }
 .sec-lbl { display: block; font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--se-color-ink-faint); margin-bottom: 5px; }
-.sec-pills { display: flex; flex-wrap: wrap; gap: 7px; }
-.sec-pills.fill { display: flex; gap: 7px; }
-.sec-pills.fill > .pill { flex: 1 1 0; }
 .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border: 1px solid color-mix(in oklch, var(--se-color-line) 40%, transparent); background: var(--se-color-surface); color: var(--se-color-ink); border-radius: 999px; padding: 8px 15px; font-family: var(--se-font-sans); font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-.pill:active { background: var(--accent); }
-.pill.num { font-family: var(--se-font-mono); font-weight: 700; min-width: 44px; padding: 8px 10px; }
-
-.ctrls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
-.ctrls .ck-undo { flex: 0 0 52px; min-height: 46px; font-size: 1.05rem; }
-.ctrls .ck-strike { flex: 1; min-height: 46px; font-size: 0.8125rem; font-weight: 600; }
-.more-menu { flex: 0 0 auto; position: relative; }
-.ck-more { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px 16px; }
-
-.ck-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; padding-top: 2px; font-family: var(--se-font-mono); font-size: 0.6875rem; }
-.ck-footer .left { color: var(--primary); font-weight: 700; }
-.ck-footer .right { color: var(--se-color-ink-muted); font-weight: 600; }
-.ck-footer .right .go { color: var(--primary); }
-
-.sheet-backdrop.open { display: block; position: fixed; inset: 0; z-index: 40; background: color-mix(in oklch, black 45%, transparent); }
-.menu-panel.open { display: flex; flex-direction: column; gap: 10px; position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 420px; z-index: 50; padding: 8px 14px calc(16px + var(--se-safe-bottom)); background: var(--se-color-surface); border: 1px solid var(--se-color-line); border-bottom: none; border-radius: 16px 16px 0 0; max-height: 74vh; overflow-y: auto; }
-.sheet-grab { width: 36px; height: 4px; border-radius: 99px; background: color-mix(in oklch, var(--se-color-line) 30%, transparent); margin: 2px auto 4px; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
-.sheet-title { font-size: 0.9375rem; font-weight: 700; }
-.sheet-x { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; border-radius: 8px; color: var(--se-color-ink-muted); cursor: pointer; }
 .menu-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .menu-row .pill { min-height: 48px; padding: 6px 12px; font-size: 0.75rem; color: var(--se-color-ink-soft); }
 .menu-actions { display: flex; gap: 8px; margin-top: 2px; }
 .menu-end { flex: 1; min-height: 42px; border-radius: 10px; border: 1px solid var(--se-color-action); background: var(--se-color-action); color: var(--se-color-inverse); font-family: var(--se-font-sans); font-size: 0.8125rem; font-weight: 700; cursor: pointer; }
-.menu-end.danger { border-color: var(--se-color-danger); background: transparent; color: var(--se-color-danger); }
-
-.ck-freehit { display: inline-flex; align-items: center; padding: 1px 7px; margin-right: 8px; border-radius: 999px; background: var(--primary); color: var(--se-color-inverse); font-family: var(--se-font-mono); font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-
-/* Shared sheet content (rendered into MonoSheet portals; global styles apply) */
-.wk-sheet, .pick-sheet { display: flex; flex-direction: column; gap: 10px; }
-.wk-pills { display: flex; flex-wrap: wrap; gap: 7px; }
 .wk-note { font-family: var(--se-font-mono); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--se-color-danger); margin: 0; }
 .wk-step { display: flex; flex-direction: column; gap: 8px; }
 .wk-q { font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--se-color-ink-faint); }
-.ho-pill.on { background: var(--se-color-action); border-color: var(--se-color-action); color: var(--se-color-inverse); }
 .wk-more { color: var(--se-color-ink-muted); }
-.wk-confirm { align-self: flex-start; margin-top: 2px; }
-
 .pick-list { display: flex; flex-direction: column; gap: 6px; }
 .pick-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid color-mix(in oklch, var(--se-color-line) 40%, transparent); background: var(--se-color-surface); color: var(--se-color-ink); border-radius: 10px; font-family: var(--se-font-sans); font-size: 0.8125rem; font-weight: 600; cursor: pointer; text-align: left; }
-.pick-opt:active { background: var(--accent); }
-.pick-opt:disabled { opacity: 0.45; cursor: not-allowed; }
 .pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-reason { flex: none; font-family: var(--se-font-mono); font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--se-color-danger); }
 .pick-custom { display: flex; gap: 7px; }
 .pick-input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--se-color-line); border-radius: 10px; background: var(--se-color-surface); color: var(--se-color-ink); font-family: var(--se-font-sans); font-size: 0.8125rem; }
 .pick-custom .pill { flex: none; }
-
 .menu-retire, .menu-penalty { display: flex; flex-direction: column; gap: 6px; }
 .menu-penalty { margin-top: 2px; }
-.menu-row .pill.on { background: var(--se-color-action); border-color: var(--se-color-action); color: var(--se-color-inverse); }
-
 .ck-toast { position: fixed; left: 50%; bottom: calc(18px + var(--se-safe-bottom)); transform: translateX(-50%); z-index: 60; max-width: 360px; padding: 10px 16px; border-radius: 10px; background: var(--se-color-ink); color: var(--se-color-inverse); font-family: var(--se-font-sans); font-size: 0.8125rem; font-weight: 600; box-shadow: 0 6px 20px color-mix(in oklch, black 30%, transparent); cursor: pointer; }
-
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
-  .big5-key:active, .mono-btn:active { transform: none; }
-}
 `;

@@ -16,6 +16,7 @@ describe('guided setup rules', () => {
 
   it('honours the setup free-hit choice instead of the engine default', () => {
     scorer({ overs: 5, players: 6, freeHit: false });
+    tap('Extras');
     tap('No-ball');
     expect(screen.queryByTestId('freehit-badge')).not.toBeInTheDocument();
   });
@@ -62,6 +63,7 @@ describe('guided setup rules', () => {
   ])('ends on the configured legal-ball limit: %j', (format, balls) => {
     const onComplete = vi.fn();
     scorer(format, { onComplete });
+    tap('Extras');
     tap('Wide');
     for (let i = 0; i < balls; i++) tap('Dot');
     expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ reason: 'overs', legalBalls: balls }));

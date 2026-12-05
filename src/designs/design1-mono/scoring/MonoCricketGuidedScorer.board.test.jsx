@@ -11,6 +11,31 @@ function board(props = {}) {
 }
 
 describe('cricket team-colour board', () => {
+  it('puts the opposition, players and six legal-ball slots in one facts card', () => {
+    const { container } = board({ oppositionName: 'Kings', oppositionScore: { runs: 164, wickets: 7, balls: 120 }, target: 165 });
+    const facts = screen.getByRole('region', { name: 'Innings facts' });
+    expect(within(facts).getByText('Kings')).toBeInTheDocument();
+    expect(within(facts).getByText('164/7')).toBeInTheDocument();
+    expect(within(facts).getByText('Striker', { exact: true })).toBeInTheDocument();
+    expect(within(facts).getByText('Non-striker', { exact: true })).toBeInTheDocument();
+    expect(within(facts).getByText('Bowler', { exact: true })).toBeInTheDocument();
+    expect(facts.querySelectorAll('.mono-over-pip-empty')).toHaveLength(6);
+    expect(facts.querySelector('.dot')).toBeNull();
+    expect(container.querySelector('.ck-target')).toHaveTextContent('Target 165');
+    expect(within(screen.getByRole('group', { name: 'Runs' })).getAllByRole('button').map(key => key.textContent)).toEqual(['0', '1', '2', '3', '4', '6']);
+  });
+
+  it('keeps the completed partnership out of the new pair’s figures', () => {
+    board({ squad: { batting: ['Anya'] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Four' }));
+    expect(screen.getByTestId('partnership')).toHaveTextContent("P'ship 4 (1)");
+    fireEvent.click(screen.getByRole('button', { name: 'Wicket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bowled' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anya' }));
+    expect(screen.getByTestId('partnership')).toHaveTextContent("P'ship 0 (0)");
+    expect(screen.getByText('4 runs')).toBeInTheDocument();
+  });
+
   it('keeps every secondary action at the 48px touch minimum', () => {
     board();
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
@@ -24,6 +49,9 @@ describe('cricket team-colour board', () => {
     ['Wide', 1, 0], ['No-ball', 1, 0], ['Bye', 1, 1], ['Leg-bye', 1, 1],
   ])('keeps %s and its undo truthful', (label, runs, balls) => {
     const { container } = board();
+    if (['Run 5', 'Run 7', 'Wide', 'No-ball', 'Bye', 'Leg-bye'].includes(label)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
+    }
     fireEvent.click(screen.getByRole('button', { name: label }));
     expect(screen.getByTestId('hero-score')).toHaveTextContent(`${runs}/0`);
     expect(container.querySelector('.ck-hero-ov')).toHaveTextContent(`(${balls ? '0.1' : '0'})`);
@@ -35,6 +63,7 @@ describe('cricket team-colour board', () => {
   it('uses the configured powerplay label through a scoring correction', () => {
     board({ format: { ...format, powerplay: [{ start: 1, end: 6, label: 'Powerplay 1' }] } });
     expect(screen.getByText('Powerplay 1').closest('.cricket-who')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'No-ball' }));
     expect(screen.getByTestId('freehit-badge')).toHaveTextContent('FREE HIT');
     expect(screen.getByText('Powerplay 1').closest('.cricket-who')).toBeInTheDocument();
@@ -52,11 +81,11 @@ describe('cricket team-colour board', () => {
     expect(within(batting).getByRole('row', { name: /Rohit/ })).toHaveTextContent('400.00');
     expect(screen.getByRole('region', { name: 'Bowling card' })).toHaveTextContent('Jasprit');
   });
-  it('uses the batting team identity and seam mark with shared board controls', () => {
+  it('uses the batting team identity without a decorative mark and keeps shared controls', () => {
     const { container } = board();
     expect(screen.getByText('Falcons batting')).toBeInTheDocument();
     expect(container.querySelector('[data-cricket-board]')).toHaveStyle({ '--team-a-core': deriveTeamColours('#2563eb', '#fbbf24').A.core });
-    expect(container.querySelector('.cricket-mark')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Batting innings' }).querySelector('.cricket-mark, .dot')).toBeNull();
     expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeDisabled();
   });
@@ -64,8 +93,11 @@ describe('cricket team-colour board', () => {
   it('shows the actual restore score and over, including illegal deliveries', () => {
     board();
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'No-ball' }));
     expect(screen.getByText(/Back to 0.1 · 4\/0/)).toBeInTheDocument();
+    expect(screen.getByText('5 runs')).toBeInTheDocument();
+    expect(screen.getAllByTestId('over-pip').map(pip => pip.textContent)).toEqual(['4', 'nb']);
     fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }));
     expect(screen.queryByTestId('freehit-badge')).not.toBeInTheDocument();
     expect(screen.getByTestId('hero-score')).toHaveTextContent('4/0');

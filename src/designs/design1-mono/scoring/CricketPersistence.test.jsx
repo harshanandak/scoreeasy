@@ -234,6 +234,7 @@ describe('cricket persistence transactions', () => {
     first.unmount();
     mount('guided', complete);
     lineup('B1', 'B2', 'A1');
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wide', exact: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     const saved = stored('guided');

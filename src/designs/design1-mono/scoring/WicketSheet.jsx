@@ -11,7 +11,6 @@ const BASE = [
   { type: 'caught', label: 'Caught' },
   { type: 'lbw', label: 'LBW' },
   { type: 'run-out', label: 'Run out' },
-  { type: 'stumped', label: 'Stumped' },
 ];
 
 export default function WicketSheet({ open, onClose, inn, format, onConfirm }) {
@@ -68,9 +67,10 @@ export default function WicketSheet({ open, onClose, inn, format, onConfirm }) {
             ))}
             {!freeHit ? (
               showMore ? (
-                <button type="button" className="ho-pill" onClick={() => pick('hit-wicket')}>
-                  Hit-wicket
-                </button>
+                <>
+                  <button type="button" className="ho-pill" onClick={() => pick('stumped')}>Stumped</button>
+                  <button type="button" className="ho-pill" onClick={() => pick('hit-wicket')}>Hit-wicket</button>
+                </>
               ) : (
                 <button type="button" className="ho-pill wk-more" onClick={() => setShowMore(true)}>
                   More…
@@ -113,7 +113,7 @@ export default function WicketSheet({ open, onClose, inn, format, onConfirm }) {
               </button>
             </div>
             <span className="wk-q">Runs completed</span>
-            <div className="wk-pills">
+            <div className="wk-pills wk-runs">
               {[0, 1, 2, 3].map((n) => (
                 <button
                   key={n}
@@ -126,7 +126,7 @@ export default function WicketSheet({ open, onClose, inn, format, onConfirm }) {
                 </button>
               ))}
             </div>
-            <button type="button" className="pill wk-confirm" onClick={confirmRunOut}>
+            <button type="button" className="se-ctl wk-confirm" onClick={confirmRunOut}>
               Confirm run out
             </button>
           </div>

@@ -384,6 +384,9 @@ export default function MonoCricketGuidedScorerRoute() {
 
   if (phase === 'innings1' || phase === 'innings2') {
     const isInn2 = phase === 'innings2';
+    const oppositionScore = !isInn2 ? null : draft.innings1
+      ? mirrorAggregate(draft.innings1, fmt)
+      : match[slotForTeam(match, bowlingTeamId)];
     const openers = isInn2
       ? draft.openers2 ?? {}
       : draft.openers1 ??
@@ -401,6 +404,8 @@ export default function MonoCricketGuidedScorerRoute() {
         key={phase}
         format={fmt}
         battingTeamName={teamName(tournament, battingTeamId)}
+        oppositionName={teamName(tournament, bowlingTeamId)}
+        oppositionScore={oppositionScore}
         battingTeam={battingTeamId === match.team2Id ? 2 : 1}
         team1Color={match.team1Color || tournament.teams?.find(t => t.id === match.team1Id)?.color}
         team2Color={match.team2Color || tournament.teams?.find(t => t.id === match.team2Id)?.color}

@@ -1,3 +1,4 @@
+import { CricketHero, CricketOpposition } from './MonoCricketGuidedScorer';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
@@ -790,6 +791,11 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   // Active scoring UI
   const battingTeamName = getTeamName(currentInning?.teamId);
   const contextLine = getContextLine();
+  const oppositionId = currentInning.teamId === team1Id ? team2Id : team1Id;
+  const oppositionInnings = innings.slice(0, currentInningsIndex).findLast(inn => inn.teamId === oppositionId);
+  const chaseTarget = currentInningsIndex === 3
+    ? getTeamTotal(oppositionId) - (getTeamTotal(currentInning.teamId) - currentInning.runs) + 1
+    : null;
 
   return (
     <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={currentInning.teamId === team2Id ? 'b' : 'a'} style={colourStyle}>
@@ -815,59 +821,48 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
           </BoardSheetGroup>
         </BoardOptionsSheet>
 
-        {/* Batting team — hero */}
-        <div className="mono-scorer-main-score cricket-hero cricket-aggregate-hero">
-          <span className="cricket-mark" aria-hidden="true" />
-          <p className="text-xs uppercase font-mono" style={{ color: 'var(--se-color-ink-muted)', fontWeight: 700, letterSpacing: '0.08em', marginBottom: 6 }}>
-            {battingTeamName} batting
-          </p>
-          <p className="mono-scorer-score-value font-bold font-mono mono-score" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0.06em', color: 'var(--se-color-ink)', margin: 0, lineHeight: 0.95, fontSize: 'clamp(3.5rem, 17vw, 6rem)', fontVariantNumeric: 'tabular-nums' }}>
-            <span>{currentInning.runs}</span>
-            <span style={{ color: 'var(--se-color-ink-faint)', fontSize: '0.42em', fontWeight: 700 }}>/{currentInning.wickets}</span>
-            <span style={{ color: 'var(--se-color-ink-muted)', fontSize: '0.2em', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>({ballsToOvers(currentInning.balls)} ov)</span>
-          </p>
-          <p className="text-sm font-mono" style={{ color: 'var(--se-color-ink-muted)', marginTop: 6 }}>
-            RR {currentInning.balls > 0 ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2) : '0.00'}
-          </p>
-          {contextLine && (
-            <p className="text-sm" style={{ color: 'var(--primary)', marginTop: 2 }}>{contextLine}</p>
-          )}
-        </div>
 
-        {/* Innings scorecard \u2014 collapsed by default so the keypad sits right
-            under the live score. The current innings is already shown in the
-            top bar and hero; tap to see the full innings breakdown. */}
-        <div className="mb-3">
-          <button
-            type="button"
-            onClick={() => setShowCard(v => !v)}
-            aria-expanded={showCard}
-            className="mono-btn w-full"
-            style={{ padding: '6px', fontSize: '0.75rem', color: 'var(--se-color-ink-muted)', letterSpacing: '0.06em' }}
-          >
-            {showCard ? 'Hide scorecard' : 'Scorecard'}
-          </button>
-          {showCard && (
-            <div className="mono-score-mini mt-2" style={{ padding: '12px 16px' }}>
-              {innings.map((inn, i) => {
-                if (!inn.teamId) return null;
-                const hasData = inn.runs > 0 || inn.allOut || inn.declared || inn.balls > 0;
-                const isCurrent = i === currentInningsIndex;
-                return (
-                  <div key={`inn-summary-${i}-${inn.teamId}`} className="flex justify-between py-1 text-xs" style={{ color: isCurrent ? 'var(--se-color-ink)' : 'var(--se-color-ink-muted)' }}>
-                    <span>{ORDINALS[i]}: {getTeamName(inn.teamId)}</span>
-                    <span className="font-mono">
-                      {hasData
-                        ? `${inn.runs}/${inn.allOut ? 'all' : inn.wickets}${inn.declared ? 'd' : ''}${isCurrent ? '*' : ''} (${ballsToOvers(inn.balls)} ov)`
-                        : '\u2014'
-                      }
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+        <CricketHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
+          wickets={currentInning.wickets} overs={`(${ballsToOvers(currentInning.balls)} ov)`} inlineOvers
+          rate={`RR ${currentInning.balls > 0 ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2) : '0.00'}`}>
+          {contextLine && (
+            <p className="ck-hero-chase">
+              <span>{contextLine}</span>
+              {chaseTarget > 0 && <span className="ck-target">Target {chaseTarget}</span>}
+            </p>
           )}
-        </div>
+        </CricketHero>
+
+        <section className="cricket-facts" aria-label="Innings facts">
+          <CricketOpposition name={getTeamName(oppositionId)}
+            score={oppositionInnings && `${oppositionInnings.runs}/${oppositionInnings.wickets}${oppositionInnings.declared ? 'd' : ''}`}
+            overs={oppositionInnings && `${ballsToOvers(oppositionInnings.balls)} ov`} />
+          <div className="ck-scorecard">
+            <button type="button" onClick={() => setShowCard(v => !v)}
+              aria-expanded={showCard} className="se-ctl ck-scorecard-toggle">
+              {showCard ? 'Hide scorecard' : 'Scorecard'}
+            </button>
+            {showCard && (
+              <div className="ck-innings-summary">
+                {innings.map((inn, i) => {
+                  if (!inn.teamId) return null;
+                  const hasData = inn.runs > 0 || inn.allOut || inn.declared || inn.balls > 0;
+                  const isCurrent = i === currentInningsIndex;
+                  return (
+                    <div key={`inn-summary-${i}-${inn.teamId}`}>
+                      <span>{ORDINALS[i]}: {getTeamName(inn.teamId)}</span>
+                      <span className="font-mono">
+                        {hasData
+                          ? `${inn.runs}/${inn.allOut ? 'all' : inn.wickets}${inn.declared ? 'd' : ''}${isCurrent ? '*' : ''} (${ballsToOvers(inn.balls)} ov)`
+                          : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Line-divided keypad — flat cells separated by hairlines, common runs largest. */}
         {!isInningsOver && (

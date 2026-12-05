@@ -50,7 +50,8 @@ describe('aggregate cricket boards', () => {
     await screen.findByText('Beta batting');
     expect(container.querySelector('[data-cricket-board]')).toHaveAttribute('data-batting', 'b');
     expect(container.querySelector('[data-cricket-board]')).toHaveStyle({ '--team-b-core': deriveTeamColours('#2563eb', '#fbbf24').B.core });
-    expect(container.querySelector('.cricket-mark')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Batting innings' }).querySelector('.cricket-mark, .dot')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Innings facts' })).toHaveTextContent('Alpha164/0');
     expect(container.querySelector('.ck-players')).not.toBeInTheDocument();
     expect(container.querySelector('.mono-over-strip')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Wide (+1)' })).toBeInTheDocument();
@@ -65,7 +66,8 @@ describe('aggregate cricket boards', () => {
     });
     await screen.findByText(/Back to 12.3 · 80\/0/);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByText(/Target: 165/)).toHaveTextContent('Need 85');
+    expect(screen.getByText('Target 165')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Batting innings' })).toHaveTextContent('Need 85');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 
