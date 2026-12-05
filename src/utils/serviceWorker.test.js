@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeServiceWorker } from './serviceWorker';
 
-const PRODUCTION = { isNative: false, isPreview: false, isProduction: true };
+const PRODUCTION = { isNative: false, isProduction: true };
 
 describe('service worker startup', () => {
   let worker;
@@ -65,10 +65,10 @@ describe('service worker startup', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it.each([{ isNative: true }, { isPreview: true }])('cleans retired workers only for %j, without navigating', async (mode) => {
+  it('cleans retired native workers without navigating', async () => {
     const unregister = vi.fn().mockResolvedValue(true);
     worker.getRegistrations.mockResolvedValue([{ unregister }]);
-    await initializeServiceWorker({ ...PRODUCTION, ...mode });
+    await initializeServiceWorker({ ...PRODUCTION, isNative: true });
     expect(unregister).toHaveBeenCalledTimes(1);
     expect(cacheStorage.delete).toHaveBeenCalledExactlyOnceWith('old-precache');
     expect(worker.register).not.toHaveBeenCalled();

@@ -2,7 +2,6 @@ import { AuthContext } from '../auth/AuthContext';
 import { getHomePath } from '../utils/appEntry';
 import React from 'react';
 import PropTypes from 'prop-types';
-import * as Sentry from '@sentry/react';
 import { clearChunkReloadAttempt, isChunkLoadError, reloadOnceForNewVersion } from '../utils/chunkReload';
 import { hasOutstandingSaveFailure } from '../utils/saveHealth';
 import { AppScoringConfirmDialog } from '../designs/design1-mono/components/AppScoringPrompt';
@@ -34,11 +33,11 @@ class ErrorBoundary extends React.Component {
     }
 
     if (this.props.captureToSentry !== false) {
-      Sentry.captureException(error, {
-        extra: {
-          componentStack: errorInfo?.componentStack,
-        },
-      });
+      import('@sentry/react')
+        .then(({ captureException }) => captureException(error, {
+          extra: { componentStack: errorInfo?.componentStack },
+        }))
+        .catch(() => {});
     }
 
     if (typeof this.props.onError === 'function') {

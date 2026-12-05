@@ -7,6 +7,7 @@ Volleyball, badminton and table-tennis scoring use [versioned match rules](docs/
 ## Requirements
 
 - [Bun](https://bun.sh/) >=1.2.15 (the pinned version is in `package.json`)
+- Node.js 22.18+ (Node 22 in CI), 24.11+ on the Node 24 line, or 26+
 - A Clerk publishable key
 - A Convex deployment URL
 - Optional: Sentry DSN
