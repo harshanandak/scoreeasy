@@ -18,7 +18,11 @@ const pendingWrites = new Map();
 const revisions = new Map();
 const dirtyRecords = new Set();
 const keyFor = (ownerId, clientMatchId) => `${PREFIX}${encodeURIComponent(ownerId)}:${encodeURIComponent(clientMatchId)}`;
-const notify = () => globalThis.dispatchEvent(new Event(PENDING_SAVES_CHANGED));
+const notify = () => {
+  if (typeof globalThis.dispatchEvent === 'function' && typeof Event === 'function') {
+    globalThis.dispatchEvent(new Event(PENDING_SAVES_CHANGED));
+  }
+};
 const cacheFallback = (record, previous) => record.payload ? record : { ...record, payload: previous?.payload || { clientMatchId: record.clientMatchId } };
 
 export async function hydratePendingMatchSaves(ownerId) {

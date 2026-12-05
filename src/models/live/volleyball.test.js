@@ -173,6 +173,13 @@ describe('volleyballState — deciding set to 15', () => {
     expect(state.pointsA).toBe(15);
   });
 
+  it('uses the configured regular target for a one-set match', () => {
+    const config = { ...VB, bestOf: 1, pointsPerSet: 21 };
+    const events = interleave([], 15, 0);
+    expect(volleyballState(events, config)).toMatchObject({ pointsA: 15, isMatchOver: false });
+    expect(volleyballState(playSet([], 21, 0), config)).toMatchObject({ completedSets: [{ a: 21, b: 0 }], winner: 'A' });
+  });
+
   it('applies the decider target at set 3 in bo3', () => {
     const cfg = { ...VB, bestOf: 3 };
     let events = [];

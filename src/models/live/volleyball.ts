@@ -95,7 +95,8 @@ export function volleyballState(events: readonly ScoringEvent[] = [], config: Vo
   const bestOf = config.bestOf ?? DEFAULT_CONFIG.bestOf;
   const setsToWin = Math.ceil(bestOf / 2);
 
-  const targetFor = (setNumber: number) => (setNumber === bestOf ? deciderPoints : pointsPerSet);
+  const isDecider = (setNumber: number) => bestOf > 1 && setNumber === bestOf;
+  const targetFor = (setNumber: number) => isDecider(setNumber) ? deciderPoints : pointsPerSet;
 
   const completedSets: { a: number; b: number }[] = [];
   let setsA = 0;
@@ -115,7 +116,7 @@ export function volleyballState(events: readonly ScoringEvent[] = [], config: Vo
     else if (event.team === 'B') curB += value;
 
     // Side switch latches once either team reaches 8 in the deciding set.
-    if (currentSet === bestOf && (curA >= 8 || curB >= 8)) {
+    if (isDecider(currentSet) && (curA >= 8 || curB >= 8)) {
       sideSwitched = true;
     }
 

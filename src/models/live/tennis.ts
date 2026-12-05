@@ -165,6 +165,7 @@ export function tennisState(events: readonly ScoringEvent[] = [], config: Tennis
   const setsToWin = config.setsToWin ?? DEFAULT_CONFIG.setsToWin;
   const tiebreakTo = config.tiebreakTo ?? DEFAULT_CONFIG.tiebreakTo;
   const decidingTiebreakTo = config.decidingTiebreakTo ?? DEFAULT_CONFIG.decidingTiebreakTo;
+  const finalSetTiebreak = config.finalSetTiebreak ?? DEFAULT_CONFIG.finalSetTiebreak;
   const noAd = config.noAd ?? DEFAULT_CONFIG.noAd;
   const matchTiebreakTo = config.matchTiebreakTo; // undefined unless a match-TB preset
   const totalSets = setsToWin * 2 - 1; // best-of-N
@@ -202,7 +203,7 @@ export function tennisState(events: readonly ScoringEvent[] = [], config: Tennis
 
   const inTiebreak = () => {
     if (matchTiebreakActive()) return true;
-    return gamesA === GAMES_PER_SET && gamesB === GAMES_PER_SET;
+    return (!isDecidingSet() || finalSetTiebreak) && gamesA === GAMES_PER_SET && gamesB === GAMES_PER_SET;
   };
 
   const tiebreakTarget = () =>

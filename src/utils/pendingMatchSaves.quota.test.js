@@ -29,6 +29,14 @@ async function refresh(account = owner) {
   await queue.hydratePendingMatchSaves?.(account);
 }
 
+it.each(['dispatchEvent', 'Event'])('persists through a missing %s during fallback and reload', async (missing) => {
+  vi.stubGlobal(missing, undefined);
+  expect(queue.enqueueMatchSave(owner, payload, 'quota-match')).toMatchObject({ payload });
+  await durable();
+  await refresh();
+  expect(queue.pendingMatchSaves(owner)).toEqual([expect.objectContaining({ payload, storageFailed: false })]);
+});
+
 it.each(['quota', 'unavailable'])('retains a finished save through refresh when localStorage is %s', async (failure) => {
   if (failure === 'unavailable') {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('Blocked', 'SecurityError'); });

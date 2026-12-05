@@ -17,6 +17,15 @@ const landed = () => {
 };
 
 describe('ordered kabaddi clock Undo', () => {
+  it('does not call a half deadline twice or call it in a match without a half clock', () => {
+    const before = landed();
+    const interval = callDeadline(before, 1200000);
+    expect(interval.state.phase).toBe('halfTime');
+    expect(callDeadline(interval, 1200001)).toBe(interval);
+    const untimed = { state: startHalf(createKabaddiState({ presetId: 'quick' })), rosters: [[], []] };
+    expect(callDeadline(untimed, 1200000)).toBe(untimed);
+  });
+
   it.each([false, true])('steps through resume and pause before reopening the raid, reload=%s', reload => {
     const before = landed();
     let match = { ...before, state: resume(pause(before.state, { atMs: 5000 }), { atMs: 8000 }) };

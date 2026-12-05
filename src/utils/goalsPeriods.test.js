@@ -4,6 +4,19 @@ import { createPeriodMatch, periodElapsed, applyPeriodAction, undoPeriodAction, 
 const rules = { durations: [60, 60], overtimeSeconds: 30 };
 const act = (state, type, at, extra = {}) => applyPeriodAction(state, { type, at, ...extra });
 
+it.each([
+  { sport: 'basketball', overtimeSeconds: 300 },
+  { sport: 'football', extraDurations: [30, 30] },
+  { sport: 'hockey', extraDurations: [30] },
+])('only starts configured overtime from a tied final period ($sport)', rules => {
+  let state = createPeriodMatch({ ...rules, durations: [60] }, 0);
+  state = act(state, 'score', 1000, { team: 'A', value: 1 });
+  state = act(state, 'endPeriod', 60000);
+  expect(act(state, 'overtime', 60000)).toBe(state);
+  state = act(state, 'score', 61000, { team: 'B', value: 1 });
+  expect(act(state, 'overtime', 62000)).toMatchObject({ phase: 'playing', periodIndex: 1, startedAt: 62000 });
+});
+
 describe('goals period lifecycle', () => {
   it('freezes a paused clock across reload and resumes from the stored basis', () => {
     let state = createPeriodMatch(rules, 1000);
