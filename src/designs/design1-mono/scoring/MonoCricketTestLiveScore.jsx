@@ -792,7 +792,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   const battingTeamName = getTeamName(currentInning?.teamId);
   const contextLine = getContextLine();
   const oppositionId = currentInning.teamId === team1Id ? team2Id : team1Id;
-  const oppositionInnings = innings.slice(0, currentInningsIndex).findLast(inn => inn.teamId === oppositionId);
+  const oppositionInnings = innings.slice(0, currentInningsIndex).reverse().find(inn => inn.teamId === oppositionId);
   const chaseTarget = currentInningsIndex === 3
     ? getTeamTotal(oppositionId) - (getTeamTotal(currentInning.teamId) - currentInning.runs) + 1
     : null;

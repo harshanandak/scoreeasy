@@ -28,12 +28,64 @@ describe('cricket team-colour board', () => {
   it('keeps the completed partnership out of the new pair’s figures', () => {
     board({ squad: { batting: ['Anya'] } });
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
-    expect(screen.getByTestId('partnership')).toHaveTextContent("P'ship 4 (1)");
+    const partnership = within(screen.getByTestId('partnership'));
+    expect(partnership.getByText('Partnership')).toBeInTheDocument();
+    expect(partnership.getByText('4 (1)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Wicket' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bowled' }));
     fireEvent.click(screen.getByRole('button', { name: 'Anya' }));
-    expect(screen.getByTestId('partnership')).toHaveTextContent("P'ship 0 (0)");
+    expect(within(screen.getByTestId('partnership')).getByText('0 (0)')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Innings status' })).toHaveTextContent('Last ball W');
     expect(screen.getByText('4 runs')).toBeInTheDocument();
+  });
+
+  it('shows Undo, innings status and More, with a ball-free strike swap in options', () => {
+    board();
+    const utility = within(screen.getByRole('group', { name: 'Scoring utilities' }));
+    const undo = utility.getByRole('button', { name: 'Undo last ball' });
+    const status = utility.getByRole('status', { name: 'Innings status' });
+    const more = utility.getByRole('button', { name: 'More options' });
+    expect(utility.getAllByRole('button')).toEqual([undo, more]);
+    expect(undo).toHaveTextContent(/^Undo$/);
+    expect(undo).toBeDisabled();
+    expect(undo).toHaveAccessibleDescription('Nothing to undo');
+    expect(status).toHaveTextContent('First innings');
+    expect(within(status).getByText('T20')).toBeInTheDocument();
+    expect(more).toHaveTextContent(/^More$/);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Swap strike' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Four' }));
+    expect(status).toHaveTextContent('Last ball 4');
+    expect(undo).toHaveAccessibleDescription('Back to 0.0 · 0/0');
+    expect(screen.getByTestId('striker-name')).toHaveTextContent('Rohit');
+    fireEvent.click(more);
+    const options = screen.getByRole('dialog', { name: 'Match options' });
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('more-sheet').id).toBe(more.getAttribute('aria-controls'));
+    fireEvent.click(within(options).getByRole('button', { name: 'Swap strike' }));
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(options).not.toBeInTheDocument();
+    expect(screen.getByTestId('striker-name')).toHaveTextContent('Virat');
+    expect(screen.getByTestId('hero-score')).toHaveTextContent('4/0');
+    expect(status).toHaveTextContent('Last ball 4');
+    expect(screen.getAllByTestId('over-pip')).toHaveLength(1);
+  });
+
+  it('shows the latest ball in a chase, ignoring an intervening dead ball and penalty', () => {
+    board({ target: 165 });
+    const status = screen.getByRole('status', { name: 'Innings status' });
+    expect(status).toHaveTextContent('Second innings');
+    fireEvent.click(screen.getByRole('button', { name: 'Dot' }));
+    expect(status).toHaveTextContent('Last ball ·');
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wide' }));
+    expect(status).toHaveTextContent('Last ball wd');
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dead ball' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Penalty +5' }));
+    expect(status).toHaveTextContent('Last ball wd');
   });
 
   it('keeps every secondary action at the 48px touch minimum', () => {
@@ -95,13 +147,13 @@ describe('cricket team-colour board', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'No-ball' }));
-    expect(screen.getByText(/Back to 0.1 · 4\/0/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo last ball' })).toHaveAccessibleDescription('Back to 0.1 · 4/0');
     expect(screen.getByText('5 runs')).toBeInTheDocument();
     expect(screen.getAllByTestId('over-pip').map(pip => pip.textContent)).toEqual(['4', 'nb']);
     fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }));
     expect(screen.queryByTestId('freehit-badge')).not.toBeInTheDocument();
     expect(screen.getByTestId('hero-score')).toHaveTextContent('4/0');
-    expect(screen.getByText(/Back to 0.0 · 0\/0/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo last ball' })).toHaveAccessibleDescription('Back to 0.0 · 0/0');
   });
 
   it('restores a chase and keeps the bar accessible in power mode', () => {

@@ -3,7 +3,7 @@ import { AppScoringConfirmDialog } from '../components/AppScoringPrompt';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
 import { useMatchCompletion } from '../../../hooks/useMatchCompletion';
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useId } from 'react';
 import {
   createInnings,
   makeDelivery,
@@ -19,13 +19,15 @@ import {
   deriveChase,
   oversString,
   isLegalDelivery,
+  hasWide,
+  hasNoBall,
 } from '../../../utils/cricketEngine.js';
 import WicketSheet from './WicketSheet.jsx';
 import BattingCard from '../scorecard/BattingCard';
 import BowlingCard from '../scorecard/BowlingCard';
 import PlayerPickerSheet from './PlayerPickerSheet.jsx';
 import MonoSheet from '../components/MonoSheet.jsx';
-import { BoardBar, BoardHeader } from './BoardShell';
+import { BoardHeader } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
 import { sportIdentity } from '../../../lib/sportIdentity';
 import { getPowerplayPhase } from '../../../utils/cricketCalculations';
@@ -103,6 +105,16 @@ function pipFor(d) {
   return { label: bye > 0 ? `${r}${suffix}` : String(r), cls: '' };
 }
 
+function latestBall(deliveries) {
+  for (let i = deliveries.length - 1; i >= 0; i--) {
+    const delivery = deliveries[i];
+    // Wides and no-balls are still deliveries even when the ball count doesn't advance.
+    if (!delivery.deadBall && !delivery.retire
+      && (isLegalDelivery(delivery) || hasWide(delivery) || hasNoBall(delivery))) return delivery;
+  }
+  return null;
+}
+
 export default function MonoCricketGuidedScorer({
   format,
   battingTeamName = 'Batting team',
@@ -143,6 +155,7 @@ export default function MonoCricketGuidedScorer({
 
   const [mode, setMode] = useState('guided'); // 'guided' | 'power'
   const [sheetOpen, setSheetOpen] = useState(false);
+  const undoHintId = useId();
 
   // C6 sheet state.
   const [wicketOpen, setWicketOpen] = useState(false);
@@ -379,8 +392,9 @@ export default function MonoCricketGuidedScorer({
 
   // SWAP: engine-authoritative ball-free strike change (a correction, not a ball).
   const swapStrike = () => {
-    if (completion.locked || confirmEarlyFinish) return;
+    if (completion.locked || confirmEarlyFinish || innings.nonStriker == null) return;
     setInnings((prev) => changeStrike(prev));
+    setSheetOpen(false);
   };
 
   // ⋯More sheet actions
@@ -435,9 +449,12 @@ export default function MonoCricketGuidedScorer({
   const overRuns = deriveInnings({ deliveries: overDeliveries }, fmt).runs;
   const powerplay = getPowerplayPhase({ powerplay: fmt.powerplays }, currentOverNo);
 
-  const sBat = der.batters[innings.striker] || { R: 0, B: 0, SR: 0 };
-  const nsBat = der.batters[innings.nonStriker] || { R: 0, B: 0, SR: 0 };
-  const bowlFig = der.bowlers[innings.bowler] || { O: '0', M: 0, R: 0, W: 0, Econ: 0 };
+  const sBat = der.batters[innings.striker] || { R: 0, B: 0 };
+  const nsBat = der.batters[innings.nonStriker] || { R: 0, B: 0 };
+  const bowlFig = der.bowlers[innings.bowler] || { O: '0', R: 0, W: 0 };
+  const strikerName = nameOf(innings.striker);
+  const nonStrikerName = nameOf(innings.nonStriker);
+  const bowlerName = nameOf(innings.bowler);
 
   // C5 enrichments — every figure engine-derived (SR/Econ come straight off
   // deriveInnings; partnership balls are folded from the deliveries, matching the
@@ -446,7 +463,7 @@ export default function MonoCricketGuidedScorer({
 
   // Current (unbeaten) partnership: engine gives runs; count legal balls since the
   // last wicket the same way the engine resets partnershipRuns.
-  const lastPartnership = der.partnerships.at(-1);
+  const lastPartnership = der.partnerships[der.partnerships.length - 1];
   const partnershipRuns = lastPartnership?.unbeaten ? lastPartnership.runs : 0;
   let pshipBalls = 0;
   for (const d of innings.deliveries) {
@@ -470,6 +487,11 @@ export default function MonoCricketGuidedScorer({
     ? oversString(Math.max(0, totalBalls - der.legalBalls), bpo)
     : null;
   const restore = deriveInnings(undoInnings(innings), fmt);
+  const canUndo = innings.deliveries.length > 0 && !completion.locked;
+  const undoHint = canUndo
+    ? `Back to ${restore.overs.includes('.') ? restore.overs : `${restore.overs}.0`} · ${restore.runs}/${restore.wkts}`
+    : 'Nothing to undo';
+  const lastBall = latestBall(innings.deliveries);
 
   return (
     <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={colourStyle} inert={completion.isCompleting ? '' : undefined}>
@@ -510,34 +532,21 @@ export default function MonoCricketGuidedScorer({
             <div className={`ck-players${loneBatter ? ' ck-players-lone' : ''}`} aria-label="Current players" role="group">
               <div className="ck-player ck-player-striker">
                 <span className="ck-player-role">Striker</span>
-                <div className="ck-player-name" data-testid="striker-name">
-                  {nameOf(innings.striker)}
-                  {loneBatter ? (
-                    <span className="ck-lastman" data-testid="lastman">Last Man Batting</span>
-                  ) : null}
-                </div>
-                <div className="ck-player-fig" data-testid="striker-fig">
-                  {sBat.R} ({sBat.B}) · SR {Math.round(sBat.SR)}
-                </div>
+                <div className="ck-player-name" data-testid="striker-name" title={strikerName}>{strikerName}</div>
+                <div className="ck-player-fig" data-testid="striker-fig">{sBat.R} ({sBat.B})</div>
+                {loneBatter && <span className="ck-lastman" data-testid="lastman">Last Man Batting</span>}
               </div>
               {loneBatter ? null : (
                 <div className="ck-player">
                   <span className="ck-player-role">Non-striker</span>
-                  <div className="ck-player-name" data-testid="nonstriker-name">
-                    {nameOf(innings.nonStriker)}
-                  </div>
-                  <div className="ck-player-fig">
-                    {nsBat.R} ({nsBat.B}) · SR {Math.round(nsBat.SR)}
-                  </div>
+                  <div className="ck-player-name" data-testid="nonstriker-name" title={nonStrikerName}>{nonStrikerName}</div>
+                  <div className="ck-player-fig">{nsBat.R} ({nsBat.B})</div>
                 </div>
               )}
               <div className="ck-player">
                 <span className="ck-player-role">Bowler</span>
-                <div className="ck-player-name">{nameOf(innings.bowler)}</div>
-                <div className="ck-player-fig" data-testid="bowler-fig">
-                  {bowlFig.O}-{bowlFig.M}-{bowlFig.R}-{bowlFig.W}
-                  {` · Econ ${bowlFig.Econ.toFixed(1)}`}
-                </div>
+                <div className="ck-player-name" title={bowlerName}>{bowlerName}</div>
+                <div className="ck-player-fig" data-testid="bowler-fig">{bowlFig.W}–{bowlFig.R} ({bowlFig.O})</div>
                 {overCap != null ? (
                   <div
                     className={`ck-quota${atQuota ? ' ck-quota-max' : ''}`}
@@ -552,7 +561,8 @@ export default function MonoCricketGuidedScorer({
             {/* Current partnership (hidden when a lone batter stands) */}
             {loneBatter ? null : (
               <div className="ck-pship" data-testid="partnership">
-                P'ship {partnershipRuns} ({pshipBalls})
+                <span>Partnership</span>
+                <strong>{partnershipRuns} ({pshipBalls})</strong>
               </div>
             )}
 
@@ -606,13 +616,27 @@ export default function MonoCricketGuidedScorer({
             </section>
           </>
         )}
-        <div className="cricket-thumb">
-          <BoardBar canUndo={innings.deliveries.length > 0 && !completion.locked}
-            undoLabel="Undo last ball" moreLabel="More options"
-            undoHint={`Back to ${restore.overs.includes('.') ? restore.overs : `${restore.overs}.0`} · ${restore.runs}/${restore.wkts}`}
-            onUndo={doUndo} sheetId="cricket-options" sheetOpen={sheetOpen} onMore={() => setSheetOpen(true)} />
-          <button type="button" className="se-ctl cricket-swap" aria-label="Swap strike" onClick={swapStrike} disabled={completion.locked || loneBatter}>⇄</button>
+        <div className="ck-utility" role="group" aria-label="Scoring utilities">
+          <button type="button" className="se-ctl ck-utility-key ck-utility-undo" onClick={doUndo}
+            disabled={!canUndo} aria-label="Undo last ball" aria-describedby={undoHintId}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-2" />
+            </svg>
+            Undo
+          </button>
+          <div className="ck-utility-status" role="status" aria-label="Innings status">
+            <span>{hasTarget ? 'Second innings' : 'First innings'}</span>
+            <strong>{lastBall ? `Last ball ${pipFor(lastBall).label}` : fmt.name || 'Cricket'}</strong>
+          </div>
+          <button type="button" className="se-ctl ck-utility-key" aria-label="More options" aria-haspopup="dialog"
+            aria-expanded={sheetOpen} aria-controls="cricket-options" onClick={() => setSheetOpen(true)}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+            </svg>
+            More
+          </button>
         </div>
+        <span className="sr-only" id={undoHintId}>{undoHint}</span>
       </div>
 
       <MonoSheet open={extrasOpen} onClose={() => setExtrasOpen(false)} title="Extras">
@@ -709,6 +733,7 @@ export default function MonoCricketGuidedScorer({
                   <button type="button" className="pill" onClick={doMankad} disabled={innings.nonStriker == null}>Mankad</button>
                   <button type="button" className="pill" onClick={() => doPenalty(5)}>Penalty +5</button>
                   <button type="button" className="pill" onClick={openBowlerPicker}>Change bowler</button>
+                  <button type="button" className="pill" onClick={swapStrike} disabled={completion.locked || loneBatter}>Swap strike</button>
                   <button
                     type="button"
                     className="pill"

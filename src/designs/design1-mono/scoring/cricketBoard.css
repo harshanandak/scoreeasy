@@ -103,11 +103,16 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: 1px solid var(--se-color-line-soft);
-  padding-block: 8px;
 }
 .cricket-board .ck-players-lone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cricket-board .ck-player { min-width: 0; padding: 0 10px; }
-.cricket-board .ck-player + .ck-player { border-inline-start: 1px solid var(--se-color-line-soft); }
+.cricket-board .ck-player { position: relative; min-width: 0; padding: 10px 14px; }
+.cricket-board .ck-player + .ck-player::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid var(--se-color-line-soft);
+}
 .cricket-board .ck-player-role {
   display: block;
   color: var(--se-color-ink-muted);
@@ -124,9 +129,24 @@
   border-radius: 2px;
   background: var(--cricket-core);
 }
-.cricket-board .ck-player-name { margin: 3px 0 1px; font: 800 0.88rem/1.2 var(--se-font-sans); overflow-wrap: anywhere; }
+.cricket-board .ck-player-name {
+  margin: 3px 0 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 0.88rem/1.2 var(--se-font-sans);
+}
+.cricket-board :is(.ck-player-fig, .ck-quota) { white-space: nowrap; }
 .cricket-board .ck-quota-max { color: var(--se-color-danger); font-weight: 800; }
-.cricket-board .ck-pship { padding: 0 12px 6px; }
+.cricket-board .ck-pship {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--se-color-line-soft);
+}
+.cricket-board .ck-pship strong { color: var(--se-color-ink); font-weight: 750; }
 .cricket-board .ck-over-row {
   display: flex;
   align-items: center;
@@ -138,6 +158,7 @@
 .cricket-board .ck-over-caption { flex: none; display: grid; gap: 2px; }
 .cricket-board .ck-over-caption strong { font: 800 1rem/1.1 var(--se-font-display); }
 .cricket-board .mono-over-strip { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cricket-board .ck-over-row .mono-over-strip { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; }
 .cricket-board .mono-over-pip {
   display: inline-grid;
   place-items: center;
@@ -151,6 +172,7 @@
   font: 800 0.74rem/1 var(--se-font-mono);
 }
 .cricket-board .mono-over-pip-empty { background: transparent; border-color: var(--se-color-line-soft); }
+.cricket-board .ck-over-row .mono-over-pip { flex: none; }
 .cricket-board :is(.mono-over-pip-four, .mono-over-pip-six) { background: var(--ck-boundary-face); color: var(--ck-boundary-ink); border-color: var(--ck-boundary-edge); }
 .cricket-board .mono-over-pip-wicket { background: var(--se-color-danger-soft); color: var(--se-color-danger); border-color: color-mix(in srgb, var(--se-color-danger) 40%, transparent); }
 
@@ -205,14 +227,42 @@
 }
 .cricket-board .big5-key { min-height: clamp(60px, 8.6svh, 84px); font: 800 clamp(2.3rem, 9.5vw, 3rem)/1 var(--se-font-num); }
 .cricket-board .ck-action-grid > button { min-height: 52px; }
-.cricket-board .cricket-thumb { display: grid; grid-template-columns: minmax(0, 1fr) 50px; gap: 8px; }
+.cricket-board .ck-utility {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 8px;
+}
+.cricket-board .ck-utility-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 8px;
+  font: 800 0.92rem/1 var(--se-font-sans);
+}
+.cricket-board .ck-utility-key svg { flex: none; }
+.cricket-board .ck-utility-status {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cricket-board .ck-utility-status span {
+  color: var(--se-color-ink-muted);
+  font: 750 0.67rem/1.2 var(--se-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cricket-board .ck-utility-status strong { font: 800 1.24rem/1 var(--se-font-num); }
 .cricket-board .sb-bar { padding: 0; gap: 8px; grid-template-columns: minmax(0, 1fr) 50px; }
-.cricket-board :is(.sb-undo, .sb-more, .cricket-swap) { min-height: 54px; }
+.cricket-board :is(.sb-undo, .sb-more) { min-height: 54px; }
 .cricket-board .sb .sb-undo { display: grid; grid-template-columns: 20px 1fr; gap: 0 8px; padding: 6px 10px; }
 .cricket-board .sb-undo svg { grid-row: span 2; }
 .cricket-board .sb-undo-t { font-size: 0.9rem; }
 .cricket-board .sb-undo-w { margin: 0; font-size: 0.68rem; overflow: visible; white-space: normal; }
-.cricket-board .cricket-swap { font-size: 1.4rem; }
 
 .cricket-board .cricket-aggregate-pad { margin-top: auto; }
 .cricket-board :is(.mono-scorer-run-grid, .mono-cricket-keys, .mono-scorer-extra-row) {
