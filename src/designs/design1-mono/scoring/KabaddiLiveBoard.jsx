@@ -193,9 +193,16 @@ export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle
     lastRaid = { word: text, full: text };
   } else if (latest) {
     const picked = latest.type === 'raid' && Boolean(latest.input.outsInOrder || latest.input.dismissals);
+    const known = latest.type === 'raid' ? {
+      back: (team, slots) => {
+        if (!hasRoster(match, team)) return null;
+        const wasNamed = (slot) => latest.before.outQueue[team].find((o) => o.slotId === slot)?.outEventId === namedOut[team][slot];
+        return slots.every(wasNamed) ? slots.map((slot) => view.mat[team].players.find((p) => p.slot === slot)?.name).filter(Boolean) : null;
+      },
+    } : null;
     lastRaid = {
       word: moment && moment.id === latest.id ? moment.word : outcomeWord(latest),
-      full: readback(match, latest, { guessed: !picked, raiderNamed: false }),
+      full: readback(match, latest, { guessed: !picked, known, raiderNamed: false }),
     };
   }
 
