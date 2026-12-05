@@ -20,9 +20,9 @@ export default function GoalsPeriodControls({ state, remaining, onAction, onFini
       <button type="button" className="se-ctl" disabled={locked} onClick={() => onAction(state.startedAt == null ? 'resume' : 'pause')}>{state.startedAt == null ? 'Resume clock' : 'Pause clock'}</button>
       <button type="button" className="se-ctl" disabled={locked} onClick={() => setConfirm(true)}>{endLabel}</button>
     </> : state.phase === 'interval' ? <>
-      {!last && <button type="button" className={locked ? 'se-ctl' : 'se-go'} disabled={locked} onClick={() => onAction('startPeriod')}>Start next period</button>}
-      {overtime && <button type="button" className={locked ? 'se-ctl' : 'se-go'} disabled={locked} onClick={() => onAction('overtime')}>Start extra time</button>}
-      {last && (!overtime || state.endedEarly) && <button type="button" className={overtime || locked ? 'se-ctl' : 'se-go'} disabled={locked} onClick={onFinish}>Confirm full time</button>}
+      {!last && <button type="button" className="se-go" disabled={locked} onClick={() => onAction('startPeriod')}>Start next period</button>}
+      {overtime && <button type="button" className="se-go" disabled={locked} onClick={() => onAction('overtime')}>Start extra time</button>}
+      {last && (!overtime || state.endedEarly) && <button type="button" className={overtime ? 'se-ctl' : 'se-go'} disabled={locked} onClick={onFinish}>Confirm full time</button>}
     </> : <span>Full-time</span>}
     {confirm && <AppScoringConfirmDialog title={zero ? "Time's up: end period?" : 'End this period?'}
       message={remaining > 0 ? 'This period is ending early. Finishing this match will record Abandoned / no result.' : 'Confirm the referee decision. The clock never ends a period automatically.'}

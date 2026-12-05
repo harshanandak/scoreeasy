@@ -1,7 +1,7 @@
 /* Board shell: the scorer chrome every sport's board shares (BoardShell.jsx; Kit plan 2026-10-22,
    F0). Factored out of the volleyball board (PR #157, "Refined Soft with Mono-strength controls"):
    calm neutral chrome, sentence-case labels, hairlines instead of frames. Kit Craft softens the
-   app's .se-ctl inside the board only.
+   app's controls inside the board only.
 
    A board's root carries `sb`; the confirm dialogs it opens carry `sb-confirm` on their backdrop
    (they render outside the root, so the variables are declared on both).
@@ -23,12 +23,17 @@
   max-width: 560px;
   margin: 0 auto;
   padding-bottom: var(--se-safe-bottom);
+  background: var(--se-color-canvas);
+  color: var(--sb-ink);
+  font-family: var(--se-font-sans);
+}
+
+/* Exclude the spectator portal without increasing specificity over sport-specific styles. */
+.sb:not(:where(.sb-sheet-layer)) {
   background:
     radial-gradient(ellipse 90% 150px at 15% 0, color-mix(in srgb, var(--sport-core, transparent) 13%, transparent), transparent),
     radial-gradient(ellipse 75% 116px at 100% 0, color-mix(in srgb, var(--sport-core, transparent) 8%, transparent), transparent),
     var(--se-color-canvas);
-  color: var(--sb-ink);
-  font-family: var(--se-font-sans);
 }
 
 /* From 768px the app keeps its sticky top nav (.global-nav, min-height 56px, design1-mono/index.jsx)
@@ -39,24 +44,25 @@
   }
 }
 
-.sb .se-ctl {
+.sb:not(:where(.sb-sheet-layer)) :is(.se-ctl, .se-go) {
   border: 0;
   box-shadow: inset 0 0 0 1px var(--sb-hair), var(--sb-lift);
 }
 
-.sb .se-ctl:disabled {
+.sb:not(:where(.sb-sheet-layer)) :is(.se-ctl, .se-go):disabled {
+  cursor: default;
   border: 0;
   background: var(--se-color-surface-warm);
   color: var(--se-color-ink-muted);
   box-shadow: inset 0 0 0 1px var(--sb-hair);
 }
 
-.sb .se-ctl:enabled:active {
+.sb:not(:where(.sb-sheet-layer)) :is(.se-ctl, .se-go):enabled:active {
   transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sb .se-ctl:enabled:active {
+  .sb:not(:where(.sb-sheet-layer)) :is(.se-ctl, .se-go):enabled:active {
     transform: none;
   }
 }

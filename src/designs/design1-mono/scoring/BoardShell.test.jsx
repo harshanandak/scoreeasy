@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { parse } from 'postcss';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 
 // The scorer chrome every sport's board reuses (Kit F0). Sport-specific boards are tested on
@@ -72,5 +73,27 @@ describe('boardShell.css', () => {
 
   it('never shrinks a .se-ctl below its 48px minimum', () => {
     expect(shellCss).not.toMatch(/\.sb-(finish|sheet-close)\s*\{[^}]*min-height/);
+  });
+
+  it('applies the disabled hairline and reduced-motion press only to scoring board controls', () => {
+    const { container } = render(<>
+      <div className="sb"><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
+      <div className="sb sb-sheet-layer"><button className="se-ctl" disabled /><button className="se-go" /></div>
+    </>);
+    const [boardUndo, lockedForward, forward, spectatorDone, spectatorForward] = container.querySelectorAll('button');
+    const hairlines = [];
+    const reducedPresses = [];
+    parse(shellCss).walkRules((rule) => {
+      rule.walkDecls((declaration) => {
+        if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair)') hairlines.push(rule.selector);
+        if (declaration.prop === 'transform' && declaration.value === 'none' && rule.parent.params === '(prefers-reduced-motion: reduce)') {
+          reducedPresses.push(rule.selector.replace(':active', ''));
+        }
+      });
+    });
+    expect([boardUndo, lockedForward, forward, spectatorDone].map(button => hairlines.some(selector => button.matches(selector))))
+      .toEqual([true, true, false, false]);
+    expect([forward, spectatorForward].map(button => reducedPresses.some(selector => button.matches(selector))))
+      .toEqual([true, false]);
   });
 });
