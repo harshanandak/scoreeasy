@@ -35,7 +35,7 @@ import './cricketBoard.css';
 const RUN_KEYS = [[0, 'Dot'], [1, 'Single'], [2, 'Run 2'], [3, 'Run 3'], [4, 'Four'], [6, 'Six']];
 const EXTRA_KEYS = [['wide', 'Wide'], ['no-ball', 'No-ball'], ['bye', 'Bye'], ['leg-bye', 'Leg-bye']];
 
-export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, inlineOvers }) {
+export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, inlineOvers, scoreClassName }) {
   return (
     <section className="cricket-hero mono-scorer-main-score" aria-label="Batting innings">
       <div className="cricket-who">
@@ -44,7 +44,7 @@ export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, ch
       </div>
       <div className="ck-hero-top">
         <div className="ck-hero-figure">
-          <span key={animationKey} className={`ck-hero-score mono-score mono-scorer-score-value${animationKey == null ? '' : ' mono-score-animate'}`} data-testid="hero-score">
+          <span key={animationKey} className={`ck-hero-score mono-score ${scoreClassName}${animationKey == null ? '' : ' mono-score-animate'}`} data-testid="hero-score">
             <span>{runs}</span><span className="wk">/{wickets}</span>
             {inlineOvers && <span className="ck-hero-ov">{overs}</span>}
           </span>
@@ -483,6 +483,7 @@ export default function MonoCricketGuidedScorer({
           onFinish={endMatch} />
 
         <CricketHero team={battingTeamName} inning={hasTarget ? 2 : 1} runs={der.runs} wickets={der.wkts}
+          scoreClassName="mono-scorer-score-value"
           overs={`(${der.overs})`} rate={`CRR ${chase.CRR.toFixed(2)}`}
           tags={powerplay && <span className="cricket-moment">{powerplay.label}</span>}>
           {hasTarget ? (

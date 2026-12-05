@@ -823,6 +823,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
 
 
         <CricketHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
+          scoreClassName="mono-scorer-score-value"
           wickets={currentInning.wickets} overs={`(${ballsToOvers(currentInning.balls)} ov)`} inlineOvers
           rate={`RR ${currentInning.balls > 0 ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2) : '0.00'}`}>
           {contextLine && (

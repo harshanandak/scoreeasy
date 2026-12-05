@@ -956,6 +956,7 @@ export default function MonoCricketLiveScore() {
 
 
         <CricketHero team={currentName} inning={innings} runs={currentScore.runs} wickets={currentScore.wickets}
+          scoreClassName="mono-scorer-score-value"
           overs={oversDisplay} rate={`RR ${currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2) : '0.00'}`}
           animationKey={scoreAnimKey}
           tags={<>
