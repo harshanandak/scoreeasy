@@ -112,7 +112,7 @@ const kabaddiPreview = (() => {
       ${choice || `<div class="pad-group">
         <div class="pad-head"><h2 class="pad-title">${esc(sideName(state.raider))} raid</h2>
           <button type="button" class="chip-toggle" data-action="kabaddi-bonus" aria-pressed="${draft.bonus}">Bonus +1</button></div>
-        <h3 class="mono-label" id="kb-points"><i class="dot" aria-hidden="true"></i>Touches · back safe</h3>
+        <h3 class="mono-label" id="kb-points">Touches · back safe</h3>
         <div class="tap-row three" role="group" aria-labelledby="kb-points">
           ${['1', '2'].map((count) => `<button type="button" class="key tap-key" data-action="kabaddi-quick-${count}" title="${count === '1' ? 'One touch' : 'Two touches'}, back safe">+${count}</button>`).join('')}
           <button type="button" class="key tap-key" data-action="kabaddi-counts" title="Three or more touches, back safe">3+</button>

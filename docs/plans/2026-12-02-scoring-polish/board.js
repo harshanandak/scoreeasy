@@ -120,7 +120,7 @@
       ${tag === 'button' && (cue || status || meta || hint) ? ` aria-describedby="${statusId}"` : ''}
       ${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>
       <span class="team-name">${esc(name)}</span>
-      <span class="team-cue">${cue ? serving ? `<span class="serve-chip">${sportIcon()}${esc(cue)}</span>` : `<i class="dot" aria-hidden="true"></i>${esc(cue)}` : esc(status)}</span>
+      <span class="team-cue">${cue ? serving ? `<span class="serve-chip">${sportIcon()}${esc(cue)}</span>` : esc(cue) : esc(status)}</span>
       <strong class="team-score score-figure"${String(score).length > 2 ? ' data-wide' : ''}>${esc(score)}</strong>
       <span class="team-meta">${esc(meta)}</span>
       ${actionText ? `<span class="team-action">${esc(actionText)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`
@@ -243,10 +243,9 @@
         pressed: chooseServer ? between.srv === team : undefined,
       });
     }).join('');
-    const dot = '<i class="dot" aria-hidden="true"></i>';
-    const won = (team, last) => `<span class="set-wins" data-team="${team}"><span class="sr-only">${esc(sideName(team))}: </span>${last ? '' : dot}<strong>${wins[team]}</strong>${last ? dot : ''}<span class="sr-only"> ${unit}${wins[team] === 1 ? '' : 's'} won. </span></span>`;
+    const won = (team) => `<span class="set-wins" data-team="${team}"><span class="sr-only">${esc(sideName(team))}: </span><strong>${wins[team]}</strong><span class="sr-only"> ${unit}${wins[team] === 1 ? '' : 's'} won. </span></span>`;
     const progress = progressPanel(title, `
-      ${over ? '' : `<div class="set-tally">${won(sides[0], false)}<span aria-hidden="true">–</span>${won(sides[1], true)}</div>`}
+      ${over ? '' : `<div class="set-tally">${won(sides[0])}<span aria-hidden="true">–</span>${won(sides[1])}</div>`}
       ${flag ? `<span class="flag">${esc(flag.text[0] + flag.text.slice(1).toLowerCase())}</span>` : ''}
     `);
     return `<div class="team-pair" role="group" aria-label="Match score">${cards}</div>

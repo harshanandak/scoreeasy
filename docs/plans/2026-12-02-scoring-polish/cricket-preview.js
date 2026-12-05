@@ -89,13 +89,13 @@ const cricketPreview = (() => {
       : `<p class="hero-chase">${esc(detail)}</p>`;
     const hero = `<section class="innings-hero cricket-hero" data-team="${team}" aria-label="Batting innings">
         <span class="sport-icon hero-mark" aria-hidden="true"></span>
-        <p class="mono-label"><i class="dot" aria-hidden="true"></i>${esc(names[batting])}${live ? ' batting' : ''} · ${innings}</p>
+        <p class="mono-label">${esc(names[batting])}${live ? ' batting' : ''} · ${innings}</p>
         <div class="score-line"><strong class="hero-score score-figure">${esc(runs)}${wickets ? `<span>/${esc(wickets)}</span>` : ''}</strong>
           <span class="hero-meta"><b>${esc(inningsOvers[batting])}</b> / 20 ov</span></div>
         ${chase}
       </section>`;
     const sheetCard = `<section class="panel cricket-sheet" data-team="${other === 0 ? 'A' : 'B'}" aria-label="Innings facts">
-        <div class="cricket-opposition"><span><i class="dot" aria-hidden="true"></i>${esc(names[other])}</span>
+        <div class="cricket-opposition"><span>${esc(names[other])}</span>
           <span><strong>${esc(scores[other])}</strong>${inningsOvers[other] === '—' ? '' : ` <small>${esc(inningsOvers[other])} ov</small>`}</span></div>
         ${live ? players(esc, team) : ''}
         ${live ? overStrip(esc) : ''}
@@ -143,7 +143,7 @@ const cricketPreview = (() => {
 
   function pad({ key, choice }, batting) {
     return `<section class="cricket-pad" data-team="${batting}" aria-labelledby="cricket-pad-label">
-      ${choice || `<div class="pad-head"><h3 class="mono-label" id="cricket-pad-label"><i class="dot" aria-hidden="true"></i>Score this ball</h3>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
+      ${choice || `<div class="pad-head"><h3 class="mono-label" id="cricket-pad-label">Score this ball</h3>${current.freeHit ? '<span class="flag">Free hit</span>' : ''}</div>
       <div class="tap-grid three" role="group" aria-label="Runs">${runValues.map((runs) => `<button type="button"
         class="key tap-key${runs >= 4 ? ' boundary' : ''}" data-action="cricket-run-${runs}"
         aria-label="${runs === 0 ? 'Dot ball' : `Score ${runLabel(runs)}`}">${runs}</button>`).join('')}</div>
