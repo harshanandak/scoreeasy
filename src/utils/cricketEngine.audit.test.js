@@ -22,7 +22,7 @@ describe('cricket engine audit', () => {
     const wicket = { type: 'run-out', out: 'p1', completedRuns: 1, incoming: 'p3' };
     const next = play(innings, { wicket });
     const score = deriveInnings(next, rules);
-    expect(next).toMatchObject({ striker: 'p2', nonStriker: 'p3', deliveries: [{ batsmanRuns: 1 }] });
+    expect(next).toMatchObject({ striker: 'p2', nonStriker: 'p3', deliveries: [{ batsmanRuns: 0, wicket }] });
     expect(score).toMatchObject({ runs: 1, wkts: 1, batters: { p1: { R: 1 } } });
     expect(guidedCompletionReason(next, score, rules)).toBeNull();
     expect(deriveInnings(play(innings, { batsmanRuns: 1, wicket }), rules).runs).toBe(1);
@@ -35,6 +35,39 @@ describe('cricket engine audit', () => {
     expect(score).toMatchObject({ runs: 1, wkts: 0, legalBalls: 1 });
     expect(guidedCompletionReason(next, score, rules)).toBe('chased');
     expect(undo(next)).toEqual(innings);
+  });
+
+  it('keeps the run-out when a short run leaves the chase below target', () => {
+    const innings = createInnings({ target: 2 });
+    const next = play(innings, {
+      batsmanRuns: 2, shortRun: 1,
+      wicket: { type: 'run-out', out: 'p1', completedRuns: 2, incoming: 'p3' },
+    });
+    const score = deriveInnings(next, rules);
+    expect(score).toMatchObject({ runs: 1, wkts: 1, legalBalls: 1 });
+    expect(guidedCompletionReason(next, score, rules)).toBeNull();
+    expect(next.striker).toBe('p3');
+  });
+
+  it('does not deduct a short run twice when the corrected score reaches the target', () => {
+    const innings = createInnings({ target: 2 });
+    const wicket = { type: 'run-out', out: 'p1', completedRuns: 3 };
+    const next = play(innings, { batsmanRuns: 3, shortRun: 1, wicket });
+    expect(deriveInnings(next, rules)).toMatchObject({ runs: 2, wkts: 0 });
+    expect(next.deliveries[0]).toMatchObject({ batsmanRuns: 3, shortRun: 1, wicket });
+  });
+
+  it('replays the full recorded delivery after an earlier run is removed', () => {
+    const first = play(createInnings({ target: 2 }), { batsmanRuns: 1 });
+    const wicket = { type: 'run-out', out: 'p2', completedRuns: 2, incoming: 'p3' };
+    const finished = play(first, { batsmanRuns: 2, wicket });
+    expect(deriveInnings(finished, rules)).toMatchObject({ runs: 2, wkts: 0 });
+    const replayed = editDelivery(finished, 0, { batsmanRuns: 0 }, rules);
+    const score = deriveInnings(replayed, rules);
+    expect(score).toMatchObject({ runs: 2, wkts: 0 });
+    expect(guidedCompletionReason(replayed, score, rules)).toBe('chased');
+    expect(replayed.deliveries[1]).toMatchObject({ batsmanRuns: 2, wicket });
+    expect(finished.deliveries[1]).toMatchObject({ batsmanRuns: 2, wicket });
   });
 
   it.each(['hit-twice', 'obstructing'])('allows %s on a free hit, but not a bowled dismissal on a no-ball', type => {

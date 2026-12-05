@@ -215,6 +215,21 @@ function shortRunOf(d) {
   return typeof d.shortRun === 'number' ? d.shortRun : 1;
 }
 
+function usesRunOutRuns(d, format) {
+  return format.rulesVersion >= 2 && d.wicket?.type === 'run-out' && d.wicket.completedRuns > 0
+    && !d.extras?.length && !d.overthrow;
+}
+
+/** Score the wicket sheet's completed runs without changing the delivery used for replay. */
+function scoreRunOut(d, runsNeeded) {
+  const batsmanRuns = d.batsmanRuns || d.wicket.completedRuns;
+  if (runsNeeded > 0 && runsNeeded <= batsmanRuns - shortRunOf(d)) {
+    // The match stopped when the winning run was made, before the later wicket.
+    return { ...d, batsmanRuns: runsNeeded, shortRun: 0, wicket: null };
+  }
+  return { ...d, batsmanRuns };
+}
+
 /** Balls physically RUN by the batsmen — drives strike-rotation parity. */
 function runningRuns(d) {
   if (d.overthrow) {
@@ -326,7 +341,7 @@ export function applyDelivery(innings, delivery, format) {
     if (delivery.wicket.type === 'lbw' && hr.noLBW) {
       throw new Error('LBW is disabled by house rules (noLBW)');
     }
-    const { type, completedRuns } = delivery.wicket;
+    const { type } = delivery.wicket;
     if (innings.freeHit && !NO_BALL_WICKETS.has(type)) {
       throw new Error(`Invalid dismissal on a free hit: ${type}`);
     }
@@ -336,18 +351,11 @@ export function applyDelivery(innings, delivery, format) {
     if (hasWide(delivery) && !WIDE_WICKETS.has(type)) {
       throw new Error(`Invalid dismissal on a wide: ${type}`);
     }
-    // The wicket sheet supplies completed runs without a separate bat/extras entry.
-    if (format.rulesVersion >= 2 && type === 'run-out' && completedRuns > 0
-      && !delivery.extras?.length && !delivery.overthrow) {
-      const batRuns = delivery.batsmanRuns || completedRuns;
-      const needed = innings.target == null ? Infinity : innings.target - deriveInnings(innings, format).runs;
-      // The match stops when the winning run is made, before the later wicket.
-      delivery = needed > 0 && needed <= batRuns
-        ? { ...delivery, batsmanRuns: needed, wicket: null }
-        : { ...delivery, batsmanRuns: batRuns };
-    }
   }
 
+  const scoring = usesRunOutRuns(delivery, format)
+    ? scoreRunOut(delivery, innings.target == null ? Infinity : innings.target - deriveInnings(innings, format).runs)
+    : delivery;
   const legal = isLegalDelivery(delivery);
   const legalBefore = innings.deliveries.reduce((n, d) => n + (isLegalDelivery(d) ? 1 : 0), 0);
   const legalAfter = legalBefore + (legal ? 1 : 0);
@@ -362,18 +370,18 @@ export function applyDelivery(innings, delivery, format) {
 
   const suppressRotation = loneBatter || single;
 
-  if (delivery.wicket && ALL_WICKET_TYPES.has(delivery.wicket.type)) {
+  if (scoring.wicket) {
     // Apply crossings parity first, then place incoming at the out batter's end.
-    const crossings = crossingsOf(delivery, format.rulesVersion);
+    const crossings = crossingsOf(scoring, format.rulesVersion);
     if (!suppressRotation && crossings % 2 === 1) {
       [sEnd, nEnd] = [nEnd, sEnd];
     }
-    const outId = delivery.wicket.out;
-    const incoming = delivery.wicket.incoming ?? null;
+    const outId = scoring.wicket.out;
+    const incoming = scoring.wicket.incoming ?? null;
     let outEnd;
     if (sEnd === outId) outEnd = 'striker';
     else if (nEnd === outId) outEnd = 'nonStriker';
-    else outEnd = delivery.wicket.end === 'non-striker' ? 'nonStriker' : 'striker';
+    else outEnd = scoring.wicket.end === 'non-striker' ? 'nonStriker' : 'striker';
     if (outEnd === 'striker') sEnd = incoming;
     else nEnd = incoming;
     // Lone/last-man: if the dismissed end is now empty but a batter survives at
@@ -381,7 +389,7 @@ export function applyDelivery(innings, delivery, format) {
     [sEnd, nEnd] = normalizeLoneEnds(sEnd, nEnd);
   } else {
     // Non-wicket: parity swap from physical running runs.
-    if (!suppressRotation && runningRuns(delivery) % 2 === 1) {
+    if (!suppressRotation && runningRuns(scoring) % 2 === 1) {
       [sEnd, nEnd] = [nEnd, sEnd];
     }
   }
@@ -631,8 +639,11 @@ export function deriveInnings(innings, format) {
   const batterRec = (id) => (batters[id] ??= { R: 0, B: 0, fours: 0, sixes: 0, out: false });
   const bowlerRec = (id) => (bowlers[id] ??= { balls: 0, R: 0, W: 0, wd: 0, nb: 0, maidens: 0 });
 
-  for (const d of innings.deliveries) {
-    if (d.deadBall) continue; // dead ball: no runs, no ball, no credit to anyone
+  for (const recorded of innings.deliveries) {
+    if (recorded.deadBall) continue; // dead ball: no runs, no ball, no credit to anyone
+    const d = usesRunOutRuns(recorded, format)
+      ? scoreRunOut(recorded, innings.target == null ? Infinity : innings.target - runs)
+      : recorded;
     const legal = isLegalDelivery(d);
     const short = d.overthrow ? 0 : shortRunOf(d);
     const bat = d.overthrow ? (d.overthrow.batRuns || 0) : Math.max(0, (d.batsmanRuns || 0) - short);
