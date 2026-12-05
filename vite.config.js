@@ -4,48 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { forceRerunTriggers } from './scripts/pre-push-tests.mjs';
 
-const isVercelPreview = process.env.VERCEL_ENV === 'preview';
-
-function previewServiceWorkerCleanup() {
-  return {
-    name: 'preview-service-worker-cleanup',
-    generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: 'sw.js',
-        source: `
-self.addEventListener('install', () => {
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const cacheNames = await caches.keys();
-    await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
-    await self.clients.claim();
-    await self.registration.unregister();
-  })());
-});
-`.trim(),
-      });
-    },
-  };
-}
-
 export default defineConfig({
-  define: {
-    'import.meta.env.VITE_VERCEL_PREVIEW': JSON.stringify(isVercelPreview),
-  },
   plugins: [
     tailwindcss(),
     react(),
-    isVercelPreview ? previewServiceWorkerCleanup() : VitePWA({
+    VitePWA({
       injectRegister: false,
       // Leave updates waiting until every tab using the old worker has closed.
       registerType: 'prompt',
-      includeAssets: [
-        'icons/*.{svg,png}',
-      ],
       manifest: {
         name: 'Score Easy',
         short_name: 'ScoreEasy',
@@ -119,7 +85,11 @@ export default defineConfig({
         skipWaiting: false,
         clientsClaim: false,
         cleanupOutdatedCaches: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        // Keep even unvisited scorer routes available on a cold offline launch.
+        globPatterns: ['index.html', 'assets/*.{js,css,woff2,svg,png,webp}'],
+        globIgnores: [
+          'assets/{vendor-clerk,vendor-sentry,CloudAuthRoot,MonoLogin,MonoSignUp,SSOCallback,*Showcase,LandingDesignA}-*.{js,css}',
+        ],
         navigateFallback: '/index.html',
         // Crawler files are real static files; never answer them with the app shell.
         navigateFallbackDenylist: [/^\/(robots\.txt|sitemap\.xml|llms\.txt)$/],
@@ -144,7 +114,22 @@ export default defineConfig({
     }),
   ],
   build: {
+    // Preserve the Vite 6 browser target, including the iOS 15 Capacitor WebView.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            { name: 'vendor-react', test: /[\\/]node_modules[\\/](?:react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'vendor-convex', test: /[\\/]node_modules[\\/]convex[\\/]/ },
+            { name: 'vendor-clerk', test: /[\\/]node_modules[\\/]@clerk[\\/]/ },
+            { name: 'vendor-sentry', test: /[\\/]node_modules[\\/]@sentry[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   test: {
     forceRerunTriggers,

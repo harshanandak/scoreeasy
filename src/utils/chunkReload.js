@@ -2,9 +2,8 @@
 // chunk URL that no longer exists; the host answers with index.html and the dynamic import()
 // throws. One automatic full reload picks up the new build.
 //
-// The reload can never loop, however slowly the next failure arrives: the attempt is recorded
-// in sessionStorage and stays recorded until the app starts successfully (the shell mounted
-// and a route rendered: ChunkReloadReset) or the user presses Reload / Try again. While an
+// The attempt stays in sessionStorage until the shell mounts and a route renders
+// (ChunkReloadReset), or the user presses Reload / Try again. While an
 // attempt is recorded, a chunk failure shows the "new version" screen instead of reloading.
 import { hasOutstandingSaveFailure } from './saveHealth';
 
@@ -24,10 +23,10 @@ export function isChunkLoadError(error) {
 }
 
 // Reload the current URL once. Returns true when a reload was started, false when it was
-// refused: an attempt is already recorded, a local save failed and the newest score may exist
-// only in memory, or the attempt cannot be recorded (reloading blind could loop).
+// refused: the browser is offline, an attempt is already recorded, a local save failed and the
+// newest score may exist only in memory, or the attempt cannot be recorded.
 export function reloadOnceForNewVersion(now = Date.now()) {
-  if (hasOutstandingSaveFailure()) return false;
+  if (globalThis.navigator?.onLine === false || hasOutstandingSaveFailure()) return false;
   try {
     const storage = globalThis.sessionStorage;
     if (storage.getItem(CHUNK_RELOAD_KEY) !== null) return false;

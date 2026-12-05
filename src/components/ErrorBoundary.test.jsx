@@ -33,7 +33,8 @@ describe('ErrorBoundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await vi.dynamicImportSettled();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     resetSaveHealth();
@@ -177,7 +178,7 @@ describe('ErrorBoundary', () => {
     expect(globalThis.sessionStorage.getItem(CHUNK_RELOAD_KEY)).toBeNull();
   });
 
-  it('shows the Kit crash screen for a normal error, with Try again and Home', () => {
+  it('shows the Kit crash screen for a normal error, with Try again and Home', async () => {
     render(
       <ErrorBoundary>
         <Thrower message="boom" />
@@ -191,7 +192,7 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
-    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(Sentry.captureException).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     expect(assign).toHaveBeenCalledWith('/');
