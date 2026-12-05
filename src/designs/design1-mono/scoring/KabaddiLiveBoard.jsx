@@ -162,7 +162,7 @@ export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle
   } : null;
   const touchedCount = draft ? draft.marks.filter((m) => m.kind === 'touched').length : 0;
   const results = live ? [
-    { key: 'safe', label: marksOn ? 'Back safe' : 'Empty', entry: safeEntry, tint: marksOn },
+    { key: 'safe', label: marksOn ? 'Back safe' : 'Empty raid', entry: safeEntry, tint: marksOn },
     { key: 'tackled', label: 'Tackled', entry: preview('tackled') },
     { key: 'raiderOut', label: 'Raider out', entry: preview('raiderOut') },
   ].map((r) => {
@@ -189,7 +189,11 @@ export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle
   else if (latest) {
     // outs the scorer did not pick (an earlier raid, a raider who went out) stay counts, never guessed names
     const picked = latest.type === 'raid' && Boolean(latest.input.outsInOrder || latest.input.dismissals);
-    last = { label: latest.type === 'raid' ? `Raid ${latest.raidNumber}` : 'Technical', text: readback(match, latest, { guessed: !picked, known: latest.type === 'raid' ? known : null, raiderNamed: false }) };
+    last = {
+      label: latest.type === 'raid' ? `Raid ${latest.raidNumber}` : 'Technical',
+      recorded: latest.type === 'raid',
+      text: readback(match, latest, { guessed: !picked, known: latest.type === 'raid' ? known : null, raiderNamed: false }),
+    };
   } else last = { label: 'First raid', text: `${names[raiding]} raid first` };
   if (view.phase === 'finishReview') {
     const [a, b] = view.totals;
@@ -210,7 +214,7 @@ export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle
     <KabaddiLiveBoard
       title={title} subtitle={subtitle} colourStyle={colourStyle}
       view={view} names={names} clock={mmss(view.remainingMs)} halfWord={halfWord} scoring={scoring}
-      flags={flags} flashId={flash} pending={pending} live={live} mode={mode}
+      flags={flags} flashId={flash} pending={pending} live={live} activeRaidId={state.activeRaid?.id} mode={mode}
       showRaidBy={['ready', 'playing'].includes(view.phase) && !live}
       tokens={tokens} defending={defending} hasRoster={hasRoster(match, defending)}
       bonus={{ on: Boolean(draft?.bonus), ok: Boolean(state.activeRaid?.bonusEligibleAtStart) }}
@@ -251,13 +255,17 @@ KabaddiLive.propTypes = {
 
 /** Presentation only: every label, number and enabled state arrives as a prop. */
 export function KabaddiLiveBoard({
-  title, subtitle, colourStyle, view, names, clock, halfWord, scoring, flags, flashId, pending, live, mode, showRaidBy, tokens, defending,
+  title, subtitle, colourStyle, view, names, clock, halfWord, scoring, flags, flashId, pending, live, activeRaidId, mode, showRaidBy, tokens, defending,
   hasRoster: named, bonus, results, last, moment, reopenable, technicals, canUndo: undoable, undoHint: hint, onRaidBy, onMode, onMark,
   onBonus, onResult, onTechnical, onUndo, onClock, onStartHalf, onFinish, onDiscard, onCount, notice, broadcast, onTimeUp, raiderPick, onRaiderPick, raiderOptions,
 }) {
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [moreCounts, setMoreCounts] = useState(false);
+  const [expandedRaid, setExpandedRaid] = useState(null);
   const sheetId = useId();
+  const countId = useId();
+  const endingsId = useId();
+  const moreCounts = expandedRaid === activeRaidId;
+  const onMat = tokens.filter(p => p.on).length;
   const style = useMemo(() => ({ ...colourStyle, ...sportIdentityVars('kabaddi') }), [colourStyle]);
   const raider = view.raidingTeam;
   const close = (fn) => () => { fn(); setOptionsOpen(false); };
@@ -272,54 +280,72 @@ export function KabaddiLiveBoard({
       <div className="ko-pad">
         {live ? (
           <div className={`kl-live kl-def-${teamKey(defending)} kl-rd-${teamKey(raider)}`}>
-            <p className="kl-hint">{mode === 'out' ? `Tap each ${names[defending]} player who stepped out of the court` : `Tap each ${names[defending]} player the raider touches`}</p>
-            <div className="kl-tools">
-            <div className="kit-seg kl-mode" role="group" aria-label="What a tap on a player marks">
-              <button type="button" aria-pressed={mode === 'touched'} onClick={() => onMode('touched')}>Touched</button>
-              {view.rules.boundary !== 'none' && <button type="button" aria-pressed={mode === 'out'} onClick={() => onMode('out')}>Stepped out</button>}
+            <div className="kl-raid-head">
+              <h2>{names[raider]} raid</h2>
+              {view.rules.bonus.enabled && (
+                <button type="button" className="se-ctl kl-bonus" aria-pressed={bonus.on}
+                  title={bonus.ok || bonus.on ? 'Bonus line crossed' : 'Bonus not available this raid'}
+                  disabled={!bonus.ok && !bonus.on} onClick={onBonus}>Bonus +1</button>
+              )}
             </div>
-            {!named && <div className={`kit-seg kl-counts${moreCounts ? ' kl-counts-more' : ''}`} role="group" aria-label="Quick touch count">
-              {(moreCounts ? tokens.filter(p => p.on).map((_, i) => i + 1).filter(n => n >= 3) : [1, 2]).map(n => <button key={n} type="button" disabled={n > tokens.filter(p => p.on).length} onClick={() => { onCount(n); setMoreCounts(false); }}>+{n}</button>)}
-              <button type="button" disabled={tokens.filter(p => p.on).length < 3} onClick={() => setMoreCounts(v => !v)}>{moreCounts ? '1 / 2' : '3+'}</button>
-            </div>}
+            <div className="kl-defenders">
+              <p className="kl-hint">{mode === 'out' ? `Tap each ${names[defending]} player who stepped out of the court` : `Tap each ${names[defending]} player the raider touches`}</p>
+              <div className="kl-mode" role="group" aria-label="What a tap on a player marks">
+                <button className="se-ctl" type="button" aria-pressed={mode === 'touched'} onClick={() => onMode('touched')}>Touched</button>
+                {view.rules.boundary !== 'none' && <button className="se-ctl" type="button" aria-pressed={mode === 'out'} onClick={() => onMode('out')}>Stepped out</button>}
+              </div>
+              <div className="kl-tokens" role="group" aria-label={`${names[defending]} on the mat`}>
+                {tokens.map((p) => (
+                  <button key={p.slot} type="button" className={`se-ctl kl-token${p.mark ? ` kl-token-${p.mark}` : ''}${p.on ? '' : ' kl-token-gone'}${named ? '' : ' kl-token-num'}`}
+                    disabled={!p.on} aria-pressed={Boolean(p.mark)} onClick={() => onMark(p.slot)}
+                    aria-label={`${p.name}${p.mark === 'touched' ? ', touched' : p.mark === 'out' ? ', stepped out of the court' : p.on ? '' : ', already out'}`}>
+                    {p.order && <span className="kl-order">{p.order}</span>}
+                    <b>{p.label}</b>
+                    {p.mark === 'out' && <small>↗ out</small>}
+                    {!p.on && <small>off</small>}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="kl-tokens" role="group" aria-label={`${names[defending]} on the mat`}>
-              {tokens.map((p) => (
-                <button key={p.slot} type="button" className={`se-ctl kl-token${p.mark ? ` kl-token-${p.mark}` : ''}${p.on ? '' : ' kl-token-gone'}${named ? '' : ' kl-token-num'}`}
-                  disabled={!p.on} aria-pressed={Boolean(p.mark)} onClick={() => onMark(p.slot)}
-                  aria-label={`${p.name}${p.mark === 'touched' ? ', touched' : p.mark === 'out' ? ', stepped out of the court' : p.on ? '' : ', already out'}`}>
-                  {p.order && <span className="kl-order">{p.order}</span>}
-                  <b>{p.label}</b>
-                  {p.mark === 'out' && <small>↗ out</small>}
-                  {!p.on && <small>off</small>}
-                </button>
-              ))}
-              {view.rules.bonus.enabled && <button type="button" className="se-ctl kl-token kl-bonus" aria-label="Bonus line crossed" aria-pressed={bonus.on} disabled={!bonus.ok && !bonus.on} onClick={onBonus}>
-                <b>Bonus</b>
-                <small>{bonus.ok || bonus.on ? 'line crossed' : 'not this raid'}</small>
-              </button>}
-            </div>
-            <div className="kl-results" role="group" aria-label="How the raid ended">
-              {results.map((r) => (
-                <button key={r.key} type="button" className={`se-ctl kl-result kl-result-${r.key}${r.key === 'safe' && !r.tint ? ' kl-result-idle' : ''}`} disabled={!scoring || !r.entry} onClick={() => onResult(r.key)}>
-                  <b>{r.label}</b>
-                  <small>{r.sub}</small>
-                </button>
-              ))}
+            {!named && (
+              <div className="kl-group">
+                <h3 className="kl-label" id={countId}>Touches · back safe</h3>
+                <div className="kl-counts" role="group" aria-label="Quick touch count" aria-describedby={countId}>
+                  {(moreCounts ? Array.from({ length: onMat - 2 }, (_, i) => i + 3) : [1, 2]).map(n => (
+                    <button className="se-ctl kl-count" key={n} type="button" disabled={n > onMat}
+                      onClick={() => { onCount(n); setExpandedRaid(null); }}>+{n}</button>
+                  ))}
+                  <button className={`se-ctl kl-count${moreCounts ? ' kl-count-back' : ' kl-count-more'}`} type="button"
+                    disabled={onMat < 3 && !moreCounts} aria-expanded={moreCounts}
+                    onClick={() => setExpandedRaid(moreCounts ? null : activeRaidId)}>{moreCounts ? '1 / 2' : '3+'}</button>
+                </div>
+              </div>
+            )}
+            <div className="kl-group">
+              <h3 className="kl-label" id={endingsId}>Or the raid ended</h3>
+              <div className="kl-results" role="group" aria-labelledby={endingsId}>
+                {results.map((r) => (
+                  <button key={r.key} type="button" className={`se-ctl kl-result kl-result-${r.key}${r.key === 'safe' && !r.tint ? ' kl-result-idle' : ''}`} disabled={!scoring || !r.entry} onClick={() => onResult(r.key)}>
+                    <b>{r.label}</b>
+                    <small>{r.sub}</small>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
           <>
             <div className="ko-status">
-              <button type="button" className={`ko-last${moment ? ' ko-last-moment' : ''}`} disabled aria-live="polite"
+              <div className="ko-last" role="status"
                 style={moment ? { '--kit-underline': `var(--team-${teamKey(moment.team)}-line)` } : undefined}>
+                {last.recorded && <span className="kl-label">Recorded</span>}
                 <small>{last.label}{reopenable ? ' · Undo reopens it' : ''}</small>
-                <span>
+                <span className="ko-last-text">
                   {moment
                     ? <><HandUnderline>{moment.word}</HandUnderline>{` · ${names[moment.team]} +${moment.points} · ${moment.totals.join('–')}`}</>
                     : last.text}
                 </span>
-              </button>
+              </div>
             </div>
             {view.phase === 'finishReview' && <div className="ko-go"><button type="button" className="se-go" onClick={onFinish}>Finish match</button></div>}
             {view.phase === 'halfTime' && <div className="ko-go"><button type="button" className="se-go" onClick={onStartHalf}>Start 2nd half</button></div>}
@@ -371,6 +397,7 @@ KabaddiLiveBoard.propTypes = {
   flashId: PropTypes.string,
   pending: PropTypes.object,
   live: PropTypes.bool,
+  activeRaidId: PropTypes.string,
   mode: PropTypes.string,
   showRaidBy: PropTypes.bool,
   tokens: PropTypes.array.isRequired,

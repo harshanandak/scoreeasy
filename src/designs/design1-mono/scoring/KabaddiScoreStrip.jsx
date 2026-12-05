@@ -2,14 +2,6 @@ import PropTypes from 'prop-types';
 import { HandUnderline } from '../kit/KitParts';
 import './kabaddiScoreStrip.css';
 
-// Kabaddi score strip, round 5 (exploration k2, 2026-11-01). Two team cards in the app's own team
-// gradient (hi, core, lo plus the 7% sheen, as the setup keys and the sets board use) and one centre
-// disc. Players on the mat are a count and slim pips instead of seven little people: the number is
-// what the scorer reads, the pips only show how full the mat is. While a raid runs, a small
-// preview shows what the engine would do with the marks so far (a pending "+2", the mat count
-// "6 → 4", pips going out); nothing is scored until the raid ends. Presentation only: every number
-// and word arrives from the raid engine through the board.
-
 const side = (team) => (team === 0 ? 'a' : 'b');
 const RING = 2 * Math.PI * 27;
 
@@ -44,7 +36,7 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
   const ClockSurface = hasClock ? 'button' : 'div';
   return (
     <>
-      <div className="k5-strip">
+      <div className="k5-strip" role="group" aria-label="Match score">
         {[0, 1].map((team) => {
           const flag = flags[team];
           const on = view.mat[team].on;
@@ -61,13 +53,12 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
               <span className="k5-score" aria-label={`${names[team]} score`}>{view.totals[team]}</span>
               <span className="k5-foot">
                 {view.playerOuts && <>
-                <span className="k5-count" aria-hidden="true">
-                  {on}{after !== on && <> → {after}</>} on mat
-                </span>
-                <span className="k5-pips" aria-hidden="true">
-                  {pipStates(view.seats, on, flag, after - on).map((state, i) => <i key={i} className={`k5-pip ${state}`} />)}
-                </span>
-                {flashId && (flag.allOut || flag.outText || flag.backText) && <span key={flashId} className="k5-flash-wrap" aria-hidden="true"><Flash flag={flag} /></span>}
+                  <span className="k5-pips" aria-hidden="true">
+                    {pipStates(view.seats, on, flag, after - on).map((state, i) => <i key={i} className={`k5-pip ${state}`} />)}
+                  </span>
+                  <span className="k5-count" aria-hidden="true">{on}{after !== on && <> → {after}</>}</span>
+                  {after !== on && <span className="sr-only">{after} on the mat if the raid ends safe</span>}
+                  {flashId && (flag.allOut || flag.outText || flag.backText) && <span key={flashId} className="k5-flash-wrap" aria-hidden="true"><Flash flag={flag} /></span>}
                 </>}
               </span>
             </section>
@@ -83,8 +74,10 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
             </svg>
             <span className="k5-ring-in">{secs === null ? <i className="k5-disc-mark" aria-hidden="true" /> : <b>{secs}</b>}</span>
           </span>
-          <b className="k5-clock">{view.timed ? clock : `Raid ${view.raidNumber}`}</b>
-          <small>{halfWord}</small>
+          <span className="k5-clockline">
+            <b className="k5-clock">{view.timed ? clock : `Raid ${view.raidNumber}`}</b>
+            <small>{halfWord}</small>
+          </span>
         </ClockSurface>
       </div>
 
