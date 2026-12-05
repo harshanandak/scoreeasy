@@ -81,6 +81,8 @@ export function applyPeriodAction(state, action) {
   } else if (type === 'finish' && state.phase === 'interval' && state.periodIndex >= state.durations.length - 1) {
     next = { ...next, phase: 'finished', elapsed: before.elapsed, startedAt: null };
   } else if (type === 'overtime' && state.phase === 'interval' && state.periodIndex >= state.durations.length - 1 && (state.overtimeSeconds > 0 || state.extraDurations?.length > 0)) {
+    const { A, B } = periodTotals(state);
+    if (A !== B) return state;
     const extra = state.extraDurations?.length ? state.extraDurations : [state.overtimeSeconds];
     next = { ...next, phase: 'playing', durations: [...state.durations, ...extra], extraDurations: [],
       scores: [...next.scores, ...extra.map(() => ({ A: 0, B: 0 }))],

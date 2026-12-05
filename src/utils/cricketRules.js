@@ -9,7 +9,7 @@ function freezeRules(format) {
 }
 
 /** Resolve setup aliases once; the engine only consumes this versioned shape. */
-export function resolveGuidedRules(setup = {}) {
+export function resolveGuidedRules(setup = {}, rulesVersion = 1) {
   if (setup.rulesVersion != null) return freezeRules(setup);
   const format = makeFormat({
     name: setup.name ?? setup.preset ?? 'custom',
@@ -26,7 +26,7 @@ export function resolveGuidedRules(setup = {}) {
       ...setup.houseRules,
     },
   });
-  return freezeRules({ ...format, rulesVersion: 1,
+  return freezeRules({ ...format, rulesVersion,
     maxLegalBalls: setup.trackOvers === false ? setup.maxBalls ?? null
       : format.oversPerInnings > 0 ? format.oversPerInnings * format.ballsPerOver : null });
 }
@@ -37,7 +37,7 @@ export function guidedRulesForMatch(match, setup) {
   const started = match.status === 'in-progress' || match.status === 'completed' || match.striker
     || (match.draftState?.phase && match.draftState.phase !== 'setup1')
     || [match.team1Score, match.team2Score].some(s => s?.balls > 0 || s?.runs > 0 || s?.wickets > 0);
-  if (!started) return resolveGuidedRules(setup);
+  if (!started) return resolveGuidedRules(setup, 2);
   const previous = makeFormat(setup);
   const players = match.draftState?.guidedInnings?.playersPerSide ?? previous.playersPerSide;
   return freezeRules({ ...previous, playersPerSide: players, rulesVersion: 0,

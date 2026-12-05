@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyDelivery, applyRetire, canBowl, changeBowler, createInnings, deriveInnings,
+  editDelivery, makeDelivery, retiredBatters, undo,
+} from './cricketEngine';
+import { guidedCompletionReason, guidedRulesForMatch } from './cricketRules';
+
+const rules = guidedRulesForMatch({ status: 'pending' }, {});
+const play = (innings, fields = {}, format = rules) => applyDelivery(innings, makeDelivery(fields), format);
+
+describe('cricket engine audit', () => {
+  it.each([false, true])('uses the original ends on a catch, including the final ball of an over (%s)', finalBall => {
+    let innings = createInnings();
+    if (finalBall) for (let ball = 0; ball < 5; ball += 1) innings = play(innings);
+    const caught = play(innings, { wicket: { type: 'caught', out: 'p1', incoming: 'p3', crossed: true } });
+    expect(caught).toMatchObject(finalBall ? { striker: 'p2', nonStriker: 'p3' } : { striker: 'p3', nonStriker: 'p2' });
+    expect(undo(caught)).toEqual(innings);
+  });
+
+  it('credits runs entered in the wicket sheet exactly once', () => {
+    const innings = createInnings({ target: 2 });
+    const wicket = { type: 'run-out', out: 'p1', completedRuns: 1, incoming: 'p3' };
+    const next = play(innings, { wicket });
+    const score = deriveInnings(next, rules);
+    expect(next).toMatchObject({ striker: 'p2', nonStriker: 'p3', deliveries: [{ batsmanRuns: 1 }] });
+    expect(score).toMatchObject({ runs: 1, wkts: 1, batters: { p1: { R: 1 } } });
+    expect(guidedCompletionReason(next, score, rules)).toBeNull();
+    expect(deriveInnings(play(innings, { batsmanRuns: 1, wicket }), rules).runs).toBe(1);
+  });
+
+  it('does not count a run-out after a completed run has already won the chase', () => {
+    const innings = createInnings({ target: 1 });
+    const next = play(innings, { wicket: { type: 'run-out', out: 'p1', completedRuns: 2 } });
+    const score = deriveInnings(next, rules);
+    expect(score).toMatchObject({ runs: 1, wkts: 0, legalBalls: 1 });
+    expect(guidedCompletionReason(next, score, rules)).toBe('chased');
+    expect(undo(next)).toEqual(innings);
+  });
+
+  it.each(['hit-twice', 'obstructing'])('allows %s on a free hit, but not a bowled dismissal on a no-ball', type => {
+    const noBall = { extras: [{ type: 'no-ball', runs: 1 }] };
+    const innings = createInnings();
+    const freeHit = play(play(play(innings, noBall), { extras: [{ type: 'wide', runs: 1 }] }), noBall);
+    expect(freeHit.freeHit).toBe(true);
+    expect(play(freeHit, { wicket: { type, out: 'p1', incoming: 'p3' } }).freeHit).toBe(false);
+    expect(() => play(innings, { ...noBall, wicket: { type: 'bowled', out: 'p1' } })).toThrow(/no-ball/i);
+    expect(() => play(innings, { extras: [{ type: 'wide', runs: 1 }], wicket: { type: 'caught', out: 'p1' } })).toThrow(/wide/i);
+  });
+
+  it('applies consecutive-over eligibility to every bowler who took part in a split over', () => {
+    let innings = createInnings();
+    innings = play(innings, { extras: [{ type: 'wide', runs: 1 }] });
+    innings = changeBowler(innings, 'b2');
+    for (let ball = 0; ball < 6; ball += 1) innings = play(innings);
+    expect(canBowl(innings, 'b1', rules)).toBe(false);
+    expect(canBowl(innings, 'b2', rules)).toBe(false);
+    expect(canBowl(innings, 'b3', rules)).toBe(true);
+    innings = changeBowler(innings, 'b3');
+    innings = play(innings);
+    expect(canBowl(innings, 'b1', rules)).toBe(false);
+    expect(canBowl(innings, 'b3', rules)).toBe(true);
+  });
+
+  it('counts a split over against both quotas without changing legal-ball figures', () => {
+    const capped = { ...rules, maxOversPerBowler: 1, houseRules: { consecutiveOverAllowed: true } };
+    let innings = play(createInnings(), {}, capped);
+    innings = changeBowler(innings, 'b2');
+    for (let ball = 0; ball < 5; ball += 1) innings = play(innings, {}, capped);
+    expect(deriveInnings(innings, capped).bowlers.b1.O).toBe('0.1');
+    expect(canBowl(innings, 'b1', capped)).toBe(false);
+    expect(canBowl(innings, 'b2', capped)).toBe(false);
+    expect(canBowl(innings, 'b3', capped)).toBe(true);
+  });
+
+  it('keeps byes from an overthrow off the bowler and preserves a maiden', () => {
+    let innings = play(createInnings(), { overthrow: { batRuns: 0, overthrowRuns: 4, reachedBoundary: true, offBatOrExtra: 'extra' } });
+    for (let ball = 0; ball < 5; ball += 1) innings = play(innings);
+    expect(deriveInnings(innings, rules)).toMatchObject({
+      runs: 4, extrasBreakdown: { b: 4 }, bowlers: { b1: { R: 0, M: 1 } },
+    });
+  });
+
+  it('keeps retirement during replay and does not offer a previously retired batter after dismissal', () => {
+    let innings = play(createInnings(), { batsmanRuns: 2 });
+    innings = applyRetire(innings, { batter: 'p1', mode: 'hurt', incoming: 'p3' }, rules);
+    const { diff: _diff, ...replayed } = editDelivery(innings, 0, { batsmanRuns: 4 }, rules);
+    expect(replayed.striker).toBe('p3');
+    expect(retiredBatters(replayed)).toEqual([{ batter: 'p1', mode: 'hurt' }]);
+    const resumed = play(replayed, { wicket: { type: 'bowled', out: 'p3', incoming: 'p1' } });
+    const dismissed = play(resumed, { wicket: { type: 'bowled', out: 'p1', incoming: 'p4' } });
+    expect(retiredBatters(dismissed)).toEqual([]);
+    expect(undo(dismissed)).toEqual(resumed);
+  });
+
+  it('completes a chase on an illegal extra without advancing the over', () => {
+    const innings = play(createInnings({ target: 1 }), { extras: [{ type: 'wide', runs: 1 }] });
+    const score = deriveInnings(innings, rules);
+    expect(score.legalBalls).toBe(0);
+    expect(guidedCompletionReason(innings, score, rules)).toBe('chased');
+  });
+
+  it('keeps the original catch and run-out behavior for drafts already frozen on version 1', () => {
+    const legacy = guidedRulesForMatch({ cricketRules: { ...rules, rulesVersion: 1 } }, {});
+    const innings = createInnings();
+    expect(play(innings, { wicket: { type: 'caught', out: 'p1', crossed: true, incoming: 'p3' } }, legacy).striker).toBe('p2');
+    expect(deriveInnings(play(innings, { wicket: { type: 'run-out', out: 'p1', completedRuns: 1 } }, legacy), legacy).runs).toBe(0);
+  });
+});

@@ -58,6 +58,26 @@ function setTo(events, a, b) {
 
 const STANDARD = TENNIS_PRESETS.standard; // ATP/WTA: setsToWin 2, TB to 7
 
+it('plays an advantage deciding set through 6–6 and undoes its winning game', () => {
+  const config = { ...STANDARD, finalSetTiebreak: false };
+  const splitSets = setTo(setTo([], 6, 0), 0, 6);
+  const sixAll = setTo(splitSets, 6, 6);
+  expect(tennisState(sixAll, config)).toMatchObject({
+    currentSet: { gamesA: 6, gamesB: 6 }, currentGame: { inTiebreak: false }, server: 'A',
+  });
+  const sevenSix = gameToLove(sixAll, 'B');
+  expect(tennisState(sevenSix, config)).toMatchObject({
+    currentSet: { gamesA: 6, gamesB: 7 }, isMatchOver: false, server: 'B',
+  });
+  const eightSix = gameToLove(sevenSix, 'B');
+  expect(tennisState(eightSix, config)).toMatchObject({
+    sets: [{ a: 6, b: 0 }, { a: 0, b: 6 }, { a: 6, b: 8 }], isMatchOver: true, winner: 'B',
+  });
+  expect(tennisState(appendUndo(eightSix), config)).toMatchObject({
+    currentSet: { gamesA: 6, gamesB: 7 }, currentGame: { ptsB: 3, inTiebreak: false }, isMatchOver: false,
+  });
+});
+
 // ─── pointLabel ladder ───────────────────────────────────────────────────────
 
 describe('pointLabel — 15/30/40 ladder', () => {

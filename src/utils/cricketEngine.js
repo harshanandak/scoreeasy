@@ -174,6 +174,8 @@ const ALL_WICKET_TYPES = new Set([
   'bowled', 'caught', 'lbw', 'run-out', 'stumped', 'hit-wicket',
   'mankad', 'obstructing', 'hit-twice', 'timed-out', 'retired-out',
 ]);
+const NO_BALL_WICKETS = new Set(['run-out', 'mankad', 'obstructing', 'hit-twice']);
+const WIDE_WICKETS = new Set(['run-out', 'obstructing', 'stumped', 'hit-wicket']);
 
 /**
  * A "legal ball" is one that advances the over. Illegal (re-bowl / not counted) if:
@@ -230,19 +232,19 @@ function runningRuns(d) {
 }
 
 /** Crossings for a wicket delivery (for new-batter / survivor end derivation). */
-function crossingsOf(d) {
+function crossingsOf(d, rulesVersion) {
   if (!d.wicket) return runningRuns(d);
   if (d.wicket.type === 'caught' || d.wicket.type === 'hit-twice') {
-    return d.wicket.crossed ? 1 : 0;
+    return !(rulesVersion >= 2) && d.wicket.crossed ? 1 : 0;
   }
   return d.wicket.completedRuns || 0;
 }
 
-/** Runs charged to the bowler: bat + overthrows + wides + no-ball penalty. Byes/leg-byes/penalty excluded. */
+/** Byes, leg-byes and penalties are not charged to the bowler. */
 function bowlerConceded(d) {
   const short = d.overthrow ? 0 : shortRunOf(d);
   const bat = d.overthrow ? (d.overthrow.batRuns || 0) : Math.max(0, (d.batsmanRuns || 0) - short);
-  const otr = d.overthrow ? (d.overthrow.overthrowRuns || 0) : 0;
+  const otr = d.overthrow?.offBatOrExtra === 'bat' ? (d.overthrow.overthrowRuns || 0) : 0;
   let r = bat + otr;
   for (const e of d.extras || []) {
     if (e.type === 'wide' || e.type === 'no-ball') r += e.runs;
@@ -324,9 +326,25 @@ export function applyDelivery(innings, delivery, format) {
     if (delivery.wicket.type === 'lbw' && hr.noLBW) {
       throw new Error('LBW is disabled by house rules (noLBW)');
     }
-    if (innings.freeHit && delivery.wicket.type !== 'run-out') {
-      // On a free hit ONLY a run-out dismisses; anything else is rejected/reverts.
-      throw new Error(`On a free hit only run-out is a valid dismissal (got ${delivery.wicket.type})`);
+    const { type, completedRuns } = delivery.wicket;
+    if (innings.freeHit && !NO_BALL_WICKETS.has(type)) {
+      throw new Error(`Invalid dismissal on a free hit: ${type}`);
+    }
+    if (hasNoBall(delivery) && !NO_BALL_WICKETS.has(type)) {
+      throw new Error(`Invalid dismissal on a no-ball: ${type}`);
+    }
+    if (hasWide(delivery) && !WIDE_WICKETS.has(type)) {
+      throw new Error(`Invalid dismissal on a wide: ${type}`);
+    }
+    // The wicket sheet supplies completed runs without a separate bat/extras entry.
+    if (format.rulesVersion >= 2 && type === 'run-out' && completedRuns > 0
+      && !delivery.extras?.length && !delivery.overthrow) {
+      const batRuns = delivery.batsmanRuns || completedRuns;
+      const needed = innings.target == null ? Infinity : innings.target - deriveInnings(innings, format).runs;
+      // The match stops when the winning run is made, before the later wicket.
+      delivery = needed > 0 && needed <= batRuns
+        ? { ...delivery, batsmanRuns: needed, wicket: null }
+        : { ...delivery, batsmanRuns: batRuns };
     }
   }
 
@@ -346,7 +364,7 @@ export function applyDelivery(innings, delivery, format) {
 
   if (delivery.wicket && ALL_WICKET_TYPES.has(delivery.wicket.type)) {
     // Apply crossings parity first, then place incoming at the out batter's end.
-    const crossings = crossingsOf(delivery);
+    const crossings = crossingsOf(delivery, format.rulesVersion);
     if (!suppressRotation && crossings % 2 === 1) {
       [sEnd, nEnd] = [nEnd, sEnd];
     }
@@ -508,16 +526,19 @@ export function applyRetire(innings, { batter, mode, incoming = null }, format) 
  * @returns {Array<{batter:string, mode:'hurt'|'rotate'}>}
  */
 export function retiredBatters(innings) {
-  const seen = new Set();
-  const out = [];
+  const available = new Map();
   for (const d of innings.deliveries) {
+    available.delete(d.striker);
+    available.delete(d.nonStriker);
+    if (d.wicket) available.delete(d.wicket.out);
     const r = d.retire;
-    if (r && (r.mode === 'hurt' || r.mode === 'rotate') && !seen.has(r.batter)) {
-      seen.add(r.batter);
-      out.push({ batter: r.batter, mode: r.mode });
+    if (r && (r.mode === 'hurt' || r.mode === 'rotate')) {
+      available.set(r.batter, { batter: r.batter, mode: r.mode });
     }
   }
-  return out.filter(r => r.batter !== innings.striker && r.batter !== innings.nonStriker);
+  available.delete(innings.striker);
+  available.delete(innings.nonStriker);
+  return [...available.values()];
 }
 
 /**
@@ -567,11 +588,14 @@ export function editDelivery(innings, index, newFields, format) {
     bowler: at.bowler,
     freeHit: at.freeHit || false,
   };
-  state = applyDelivery(state, edited, format);
+  const replay = (current, d) => d.retire
+    ? applyRetire(current, d.retire, format)
+    : applyDelivery(current, d, format);
+  state = replay(state, edited);
   // Replay the tail from raw fields; restore each ball's own bowler snapshot first.
   for (const d of tail) {
     state = { ...state, bowler: d.bowler };
-    state = applyDelivery(state, d, format);
+    state = replay(state, d);
   }
 
   const afterD = deriveInnings(state, format);
@@ -785,21 +809,20 @@ export function deriveChase(innings, format) {
  */
 export function canBowl(innings, bowlerId, format) {
   const hr = format.houseRules || {};
-  // Last completed over's bowler.
-  let lastOverBowler = null;
-  for (let i = innings.deliveries.length - 1; i >= 0; i--) {
-    if (isLegalDelivery(innings.deliveries[i])) {
-      lastOverBowler = innings.deliveries[i].bowler;
-      break;
+  const bpo = format.ballsPerOver || 6;
+  const oversBowled = new Set();
+  let legalBalls = 0;
+  for (const delivery of innings.deliveries) {
+    const legal = isLegalDelivery(delivery);
+    const bowled = legal || (!delivery.deadBall && (hasWide(delivery) || hasNoBall(delivery)));
+    if (bowled && delivery.bowler === bowlerId) {
+      oversBowled.add(Math.floor(legalBalls / bpo));
     }
+    if (legal) legalBalls += 1;
   }
-  if (!hr.consecutiveOverAllowed && lastOverBowler === bowlerId) return false;
-
-  if (format.maxOversPerBowler != null) {
-    const bpo = format.ballsPerOver || 6;
-    const balls = innings.deliveries.reduce(
-      (n, d) => n + (isLegalDelivery(d) && d.bowler === bowlerId ? 1 : 0), 0);
-    if (Math.floor(balls / bpo) >= format.maxOversPerBowler) return false;
-  }
-  return true;
+  const currentOver = Math.floor(legalBalls / bpo);
+  if (!hr.consecutiveOverAllowed && oversBowled.has(currentOver - 1)) return false;
+  const quota = format.maxOversPerBowler;
+  const oversBeforeCurrent = oversBowled.size - Number(oversBowled.has(currentOver));
+  return quota == null || oversBeforeCurrent < quota;
 }

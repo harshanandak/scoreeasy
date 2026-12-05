@@ -469,8 +469,8 @@ export function reopenRaid(match, { raidId, startedAtMs, atMs = startedAtMs ?? D
 export { timeUp, startHalf };
 
 export function callDeadline(match, atMs) {
+  if (boardPhase(match.state) !== 'playing' || !match.state.clock || remainingTime(match.state, atMs) > 0) return match;
   const state = match.state.phase === 'paused' ? resume(match.state, { atMs }) : match.state;
-  if (remainingTime(state, atMs) > 0) return match;
   return { ...match, state: timeUp(state, { atMs }) };
 }
 
