@@ -63,7 +63,7 @@ export default function PlayerPickerSheet({
                 }
               }}
             />
-            <button type="button" className="pill" onClick={submitCustom}>Add</button>
+            <button type="button" className="se-ctl" disabled={!custom.trim()} onClick={submitCustom}>Add</button>
           </div>
         ) : null}
       </div>

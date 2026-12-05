@@ -1,3 +1,4 @@
+import { CricketHero, CricketOpposition } from './MonoCricketGuidedScorer';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isLimitedOversMatchDecided } from '../../../utils/cricketCalculations';
 import { BoardBar, BoardHeader, BoardOptionsSheet } from './BoardShell';
@@ -953,59 +954,33 @@ export default function MonoCricketLiveScore() {
           </div>
         )}
 
-        {/* Batting team score */}
-        <div className="mono-scorer-main-score cricket-hero cricket-aggregate-hero">
-          <span className="cricket-mark" aria-hidden="true" />
-          <p className="text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--se-color-ink-muted)' }}>
-            {currentName} batting
-          </p>
-          <p key={scoreAnimKey} className="mono-scorer-score-value font-bold font-mono mono-score mono-score-animate mb-2" style={{ color: 'var(--se-color-ink)' }}>
-            {currentScore.runs}
-            <span style={{ color: 'var(--se-color-ink-faint)', fontSize: '0.5em' }}>/{currentScore.wickets}</span>
-          </p>
-          <p className="text-sm font-mono mb-1" style={{ color: 'var(--se-color-ink-muted)' }}>
-            {oversDisplay} &middot; RR {currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2) : '0.00'}
-          </p>
 
-          {/* Powerplay indicator */}
-          {powerplayPhase && (
-            <p className="text-xs mt-1" style={{ color: 'var(--primary)' }}>
-              {powerplayPhase.label} (Overs {powerplayPhase.start}-{powerplayPhase.end})
-            </p>
-          )}
-
-          {/* Last Man Stands */}
-          {isLastMan && (
-            <p className="text-xs mt-1 font-medium" style={{ color: 'var(--se-color-warning)' }}>Last Man Batting</p>
-          )}
-
-          {/* Free Hit banner */}
-          {freeHit && (
-            <div className="mono-row-panel cricket-warning mt-3 mb-1" style={{ padding: '8px 16px', borderColor: 'var(--se-color-warning)', backgroundColor: 'var(--se-color-warning-soft)' }}>
-              <p className="text-sm font-bold" style={{ color: 'var(--se-color-warning)' }}>FREE HIT</p>
-              <p className="text-xs" style={{ color: 'var(--se-color-ink-muted)' }}>Run Out Only</p>
+        <CricketHero team={currentName} inning={innings} runs={currentScore.runs} wickets={currentScore.wickets}
+          scoreClassName="mono-scorer-score-value"
+          overs={oversDisplay} rate={`RR ${currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2) : '0.00'}`}
+          animationKey={scoreAnimKey}
+          tags={<>
+            {powerplayPhase && <span className="cricket-moment">{powerplayPhase.label} (Overs {powerplayPhase.start}-{powerplayPhase.end})</span>}
+            {isLastMan && <span className="ck-lastman">Last Man Batting</span>}
+            {freeHit && <span className="ck-freehit">FREE HIT · Run Out Only</span>}
+          </>}>
+          {target !== null && (
+            <div className="ck-hero-chase">
+              <span>Need <b>{Math.max(0, target + 1 - currentScore.runs)}</b>
+                {totalBalls !== Infinity ? ` from ${totalBalls - currentScore.balls} balls` : ''}
+              </span>
+              {totalBalls !== Infinity && totalBalls > currentScore.balls && (
+                <span>RRR {calculateRunRate(Math.max(0, target + 1 - currentScore.runs), totalBalls - currentScore.balls).toFixed(2)}</span>
+              )}
+              <span className="ck-target">Target {target + 1}</span>
             </div>
           )}
+        </CricketHero>
 
-          {/* Target line */}
-          {target !== null && (
-            <p className="text-sm mt-2" style={{ color: 'var(--primary)' }}>
-              Target: {target + 1} &middot; Need {Math.max(0, target + 1 - currentScore.runs)}
-              {totalBalls !== Infinity ? ` from ${totalBalls - currentScore.balls} balls` : ''}
-              {totalBalls !== Infinity && totalBalls > currentScore.balls ? ` \u00b7 RRR ${calculateRunRate(Math.max(0, target + 1 - currentScore.runs), totalBalls - currentScore.balls).toFixed(2)}` : ''}
-            </p>
-          )}
-
-
-        </div>
-
-        {/* Other team score */}
-        <div className="mono-score-mini text-center mb-4" style={{ padding: '12px 16px' }}>
-          <p className="text-xs" style={{ color: 'var(--se-color-ink-muted)' }}>
-            {otherName}: {otherScore.runs}/{otherScore.wickets}
-            {' '}({showOvers ? `${ballsToOvers(otherScore.balls)} ov` : `${otherScore.balls} balls`})
-          </p>
-        </div>
+        <section className="cricket-facts" aria-label="Innings facts">
+          <CricketOpposition name={otherName} score={innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : null}
+            overs={innings === 2 ? (showOvers ? `${ballsToOvers(otherScore.balls)} ov` : `${otherScore.balls} balls`) : null} />
+        </section>
 
         <div className="cricket-aggregate-pad">
         {/* Scoring controls */}

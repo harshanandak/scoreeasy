@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { makeFormat, createInnings } from '../../../utils/cricketEngine.js';
 import MonoCricketGuidedScorer from './MonoCricketGuidedScorer.jsx';
 
@@ -30,23 +30,31 @@ describe('MonoCricketGuidedScorer — C5 enrichments', () => {
     expect(ps).toHaveTextContent('(2)');
   });
 
-  it('striker figure includes strike rate', () => {
+  it('shows runs and balls at the crease and keeps strike rate in the batting card', () => {
     renderScorer();
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     // 4 off 1 ball → SR 400, and striker stays on strike (even run).
-    expect(screen.getByTestId('striker-fig')).toHaveTextContent('SR');
-    expect(screen.getByTestId('striker-fig')).toHaveTextContent('SR 400');
+    expect(screen.getByTestId('striker-fig')).toHaveTextContent(/^4 \(1\)$/);
+    expect(within(screen.getByRole('group', { name: 'Current players' })).getByText('0 (0)', { exact: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    const card = within(screen.getByRole('region', { name: 'Batting card' }));
+    expect(card.getByRole('columnheader', { name: 'SR' })).toBeInTheDocument();
+    expect(within(card.getByRole('row', { name: /Rohit/ })).getByRole('cell', { name: '400.00' })).toBeInTheDocument();
   });
 
-  it('bowler figure includes economy and the over quota', () => {
+  it('shows wickets, runs, overs and quota on the board, with economy in the bowling card', () => {
     renderScorer({ format: makeFormat({ oversPerInnings: 20, maxOversPerBowler: 4 }) });
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     // 4 runs off 1 ball → econ 24.0.
-    expect(screen.getByTestId('bowler-fig')).toHaveTextContent('24.0');
+    expect(screen.getByTestId('bowler-fig')).toHaveTextContent(/^0–4 \(0\.1\)$/);
     // 0 completed overs against a cap of 4.
     const quota = screen.getByTestId('bowler-quota');
     expect(quota).toHaveTextContent('0/4 ov');
     expect(quota.className).not.toContain('ck-quota-max');
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    const card = within(screen.getByRole('region', { name: 'Bowling card' }));
+    expect(card.getByRole('columnheader', { name: 'Econ' })).toBeInTheDocument();
+    expect(within(card.getByRole('row', { name: /Bumrah/ })).getByRole('cell', { name: '24.00' })).toBeInTheDocument();
   });
 
   it('no quota shown when the format has no per-bowler cap', () => {
@@ -95,5 +103,7 @@ describe('MonoCricketGuidedScorer — C5 enrichments', () => {
     expect(screen.getByTestId('striker-name')).toHaveTextContent('Dhoni');
     expect(screen.queryByTestId('nonstriker-name')).not.toBeInTheDocument();
     expect(screen.queryByTestId('partnership')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.getByRole('button', { name: 'Swap strike' })).toBeDisabled();
   });
 });

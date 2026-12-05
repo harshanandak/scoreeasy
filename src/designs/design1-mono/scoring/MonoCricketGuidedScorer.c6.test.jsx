@@ -112,6 +112,7 @@ describe('MonoCricketGuidedScorer — C6', () => {
 
   it('on a free hit the wicket sheet offers run-out only', () => {
     renderScorer();
+    tap('Extras');
     tap('No-ball'); // arms the free hit
     expect(screen.getByTestId('freehit-badge')).toBeInTheDocument();
     tap('Wicket');

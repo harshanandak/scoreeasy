@@ -153,4 +153,22 @@ describe('cricket Test 3rd-innings boundary (scoreeasy-m39)', () => {
     expect(screen.queryByText('3rd Innings')).toBeNull();
     expect(screen.getByText('Save & Return')).toBeInTheDocument();
   });
+
+  it('C: 4th innings shows both of the opponent’s completed innings beside the aggregate target', async () => {
+    h.CURRENT_DRAFT = {
+      innings: [
+        { teamId: 1, runs: 312, balls: 496, wickets: 10, allOut: true, declared: false },
+        { teamId: 2, runs: 240, balls: 420, wickets: 10, allOut: true, declared: false },
+        { teamId: 1, runs: 184, balls: 300, wickets: 6, allOut: false, declared: true },
+        { teamId: 2, runs: 45, balls: 72, wickets: 2, allOut: false, declared: false },
+      ],
+      currentInningsIndex: 3,
+      followOnEnforced: false,
+      history: [],
+    };
+    render(<MonoCricketTestLiveScore />);
+    await screen.findByText('4th Innings');
+    expect(screen.getByText('312/10 & 184/6d')).toBeInTheDocument();
+    expect(screen.getByText('Target 257')).toBeInTheDocument();
+  });
 });
