@@ -17,6 +17,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - 'vite.config.js'
+      - 'postcss.config.js'
       - 'wrangler.jsonc'
       - '.github/workflows/cloudflare-worker-production.yml'
       - '!src/**/*.test.*'
