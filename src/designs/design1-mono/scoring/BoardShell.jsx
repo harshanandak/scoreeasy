@@ -43,18 +43,21 @@ BoardHeader.propTypes = {
 export function BoardBar({ canUndo, undoHint, onUndo, progress, sheetId, sheetOpen, onMore, undoLabel = 'Undo last action', moreLabel = 'Match options' }) {
   const descriptionId = useId();
   const description = canUndo ? undoHint : 'Nothing to undo';
+  const hasProgress = Boolean(progress);
   return (
-    <div className={`sb-bar${progress ? '' : ' sb-bar-compact'}`} role="group" aria-label="Match tools">
+    <div className={`sb-bar${hasProgress ? ' sb-bar-progress' : ''}`} role="group" aria-label="Match tools">
       <button type="button" className="se-ctl sb-undo" onClick={onUndo} disabled={!canUndo} aria-label={undoLabel}
-        title={description || undefined} aria-describedby={description ? descriptionId : undefined}>
+        title={description || undefined} aria-describedby={hasProgress && description ? descriptionId : undefined}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-2" />
         </svg>
         <span className="sb-undo-t">Undo</span>
-        {description && <span id={descriptionId} className="sr-only">{description}</span>}
+        {hasProgress
+          ? description && <span id={descriptionId} className="sr-only">{description}</span>
+          : <span className="sb-undo-w">{description}</span>}
       </button>
-      {progress && <div className="sb-progress" role="group" aria-label="Match progress">{progress}</div>}
-      <BoardMoreButton label={moreLabel} sheetId={sheetId} open={sheetOpen} onClick={onMore} showLabel />
+      {hasProgress && <div className="sb-progress" role="group" aria-label="Match progress">{progress}</div>}
+      <BoardMoreButton label={moreLabel} sheetId={sheetId} open={sheetOpen} onClick={onMore} showLabel={hasProgress} />
     </div>
   );
 }

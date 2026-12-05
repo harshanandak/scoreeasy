@@ -1,4 +1,4 @@
-import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react';
+import { cloneElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { sportIdentityVars } from '../../../lib/sportIdentity';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
@@ -24,6 +24,9 @@ export default function TeamGoalsBoard({
   const quarter = usePicker && periodControlsInOptions && period.periodIndex < regulation
     ? `Quarter ${period.periodIndex + 1} of ${regulation}${period.startedAt == null ? ' · paused' : ''}` : '';
   const pickerTeam = !scoringLocked && !optionsOpen ? selectedTeam : null;
+  useEffect(() => {
+    if (scoringLocked) setSelectedTeam(null);
+  }, [scoringLocked]);
   useLayoutEffect(() => {
     if (!pickerFocus.current) return;
     const target = boardRef.current?.querySelector(pickerFocus.current);

@@ -142,20 +142,60 @@
 }
 
 /* ---- bottom thumb zone: undo + options ---- */
-.sb:is([data-team-board], .crb) .sb-bar {
+/* Default layout stays intact for callers without progress (Cricket, Kabaddi) so their
+   board-specific bar overrides keep working cleanly; 3-part Kit Craft bar applies only
+   to `.sb-bar-progress` boards (Sets, Goals, Tennis). */
+.sb-bar {
   display: grid;
+  grid-template-columns: 1fr 64px;
+  gap: 12px;
+  padding: 14px 17px 18px 14px;
+}
+
+.sb .sb-undo,
+.sb .sb-more {
+  min-height: 60px;
+}
+
+.sb .sb-undo {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 16px;
+  text-align: left;
+}
+
+.sb .sb-more {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.sb-undo-t {
+  font-size: 1rem;
+}
+
+.sb-undo-w {
+  margin-left: auto;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--sb-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb:is([data-team-board], .crb) .sb-bar.sb-bar-progress {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-  padding: 16px;
+  padding: 14px 16px;
 }
 
-.sb:is([data-team-board], .crb) .sb-bar-compact {
-  grid-template-columns: repeat(2, minmax(0, 28%));
-  justify-content: space-between;
-}
-
-.sb:is([data-team-board], .crb) .sb-bar :is(.sb-undo, .sb-more) {
+.sb:is([data-team-board], .crb) .sb-bar.sb-bar-progress :is(.sb-undo, .sb-more) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -175,7 +215,7 @@
   justify-items: center;
   align-content: center;
   min-width: 0;
-  min-height: 62px;
+  height: 62px;
   gap: 2px;
   text-align: center;
 }

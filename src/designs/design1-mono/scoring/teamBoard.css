@@ -17,18 +17,27 @@
 
 .tsb-progress-note {
   color: var(--sb-ink-2);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tsb-point-cue {
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 6px;
   /* The unmixed warning pair is 5.998:1 in light mode; ink lifts it above 6:1. */
   color: color-mix(in srgb, var(--se-color-warning) 99%, var(--se-color-ink));
   background: var(--se-color-warning-soft);
   font-weight: 750;
-  font-size: 0.75rem;
-  overflow-wrap: anywhere;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---- the two point keys: bold team-colour gradients, no frame ---- */

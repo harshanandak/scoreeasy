@@ -34,7 +34,7 @@ describe('BoardHeader', () => {
 
 describe('BoardBar', () => {
   it('always shows Undo; disabled says there is nothing to undo', () => {
-    const props = { undoHint: 'back to 3–2', onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn() };
+    const props = { undoHint: 'back to 3–2', onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn(), progress: <span>Set 2</span> };
     const { rerender } = render(<BoardBar canUndo {...props} />);
     const undo = screen.getByRole('button', { name: 'Undo last action' });
     expect(undo).toHaveClass('se-ctl');
@@ -51,14 +51,17 @@ describe('BoardBar', () => {
     expect(props.onMore).toHaveBeenCalledTimes(1);
   });
 
-  it('uses the center slot when supplied and a compact two-control row otherwise', () => {
-    const props = { canUndo: true, onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn() };
+  it('uses the 3-part progress bar when supplied and keeps the legacy bar for callers without progress', () => {
+    const props = { canUndo: true, undoHint: 'back to 3–2', onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn() };
     const view = render(<BoardBar {...props} progress={<span>Set 2</span>} />);
     expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('Set 2');
-    expect(screen.getByRole('group', { name: 'Match tools' })).not.toHaveClass('sb-bar-compact');
+    expect(screen.getByRole('group', { name: 'Match tools' })).toHaveClass('sb-bar-progress');
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveTextContent('More');
     view.rerender(<BoardBar {...props} />);
     expect(screen.queryByRole('group', { name: 'Match progress' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Match tools' })).toHaveClass('sb-bar-compact');
+    expect(screen.getByRole('group', { name: 'Match tools' })).not.toHaveClass('sb-bar-progress');
+    expect(screen.getByRole('button', { name: 'Undo last action' }).querySelector('.sb-undo-w')).toHaveTextContent('back to 3–2');
+    expect(screen.getByRole('button', { name: 'Match options' })).not.toHaveTextContent('More');
   });
 });
 
