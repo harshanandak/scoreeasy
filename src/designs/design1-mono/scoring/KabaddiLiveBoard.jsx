@@ -307,13 +307,13 @@ export function KabaddiLiveBoard({
   } else if (scoring) {
     pad = (
       <div className={`kl-live ${sides}`}>
-        <div className="kl-raid-head">
+        <header className="kl-raid-head">
           <h2>{names[raiding]} raid</h2>
           {view.rules.bonus.enabled && (
             <button type="button" className="se-ctl kl-bonus" aria-pressed={bonus.on}
               title={bonus.ok ? 'Bonus line crossed' : 'Bonus not available this raid'} disabled={!bonus.ok} onClick={onBonus}>Bonus +1</button>
           )}
-        </div>
+        </header>
         <div className="kl-group">
           <h3 className="kl-label" id={countId}>Touches · back safe</h3>
           <div className="kl-counts" role="group" aria-label="Quick touch count" aria-describedby={countId}>
@@ -348,7 +348,7 @@ export function KabaddiLiveBoard({
 
   return (
     <div className="sb kb ko kl" style={style} data-team-board="">
-      <BoardHeader title={title} subtitle={subtitle} sportColour="var(--sport-core)" onFinish={onFinish} />
+      <BoardHeader title={title} subtitle={subtitle} sportId="kabaddi" sportColour="var(--sport-core)" onFinish={onFinish} />
       {notice}
       <KabaddiScoreStrip view={view} names={names} clock={clock} halfWord={halfWord} scoring={scoring} flags={flags} flashId={flashId}
         momentTeam={momentTeam} onClock={onClock} />
