@@ -332,8 +332,14 @@ export function applyDelivery(innings, delivery, format) {
     };
   }
 
-  // Strip any carried replay snapshot so repeated edits never nest rawDelivery.
-  const { rawDelivery: _rawDelivery, ...cleanDelivery } = delivery;
+  // Strip carried replay metadata AND derived snapshot fields so rawDelivery holds
+  // pure scoring inputs only (never stale striker/overNo across editDelivery replays).
+  const {
+    rawDelivery: _rawDelivery,
+    striker: _s, nonStriker: _ns, bowler: _b, legal: _l,
+    overNo: _o, ballInOver: _bo, freeHit: _fh,
+    ...cleanDelivery
+  } = delivery;
 
   // ---- validation: house rules & free hit ----
   if (cleanDelivery.wicket) {
@@ -652,7 +658,19 @@ export function deriveInnings(innings, format) {
 
   for (const recorded of innings.deliveries) {
     if (recorded.deadBall) continue; // dead ball: no runs, no ball, no credit to anyone
-    const source = recorded.rawDelivery ? { ...recorded, ...recorded.rawDelivery } : recorded;
+    const source = recorded.rawDelivery
+      ? {
+          ...recorded,
+          ...recorded.rawDelivery,
+          striker: recorded.striker,
+          nonStriker: recorded.nonStriker,
+          bowler: recorded.bowler,
+          legal: recorded.legal,
+          overNo: recorded.overNo,
+          ballInOver: recorded.ballInOver,
+          freeHit: recorded.freeHit,
+        }
+      : recorded;
     const d = usesRunOutRuns(source, format)
       ? scoreRunOut(source, innings.target == null ? Infinity : innings.target - runs)
       : recorded;

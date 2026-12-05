@@ -68,9 +68,11 @@ describe('cricket engine audit', () => {
     const replayed = editDelivery(finished, 0, { batsmanRuns: 0 }, rules);
     const score = deriveInnings(replayed, rules);
     expect(score).toMatchObject({ runs: 2, wkts: 0 });
+    expect(score.batters.p1).toMatchObject({ R: 2, B: 2 });
     expect(guidedCompletionReason(replayed, score, rules)).toBe('chased');
     expect(replayed.deliveries[1]).toMatchObject({ batsmanRuns: 2, wicket: null });
     expect(replayed.deliveries[1].rawDelivery).toMatchObject({ batsmanRuns: 2, wicket });
+    expect(replayed.deliveries[1].rawDelivery.striker).toBeUndefined();
     // Editing an earlier ball down below target must restore the run-out wicket cleanly.
     const chase4 = play(play(createInnings({ target: 4 }), { batsmanRuns: 3 }), { batsmanRuns: 2, wicket });
     expect(chase4.deliveries[1]).toMatchObject({ batsmanRuns: 1, wicket: null });
