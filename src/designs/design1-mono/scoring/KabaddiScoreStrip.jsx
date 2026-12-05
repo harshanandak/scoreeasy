@@ -3,7 +3,7 @@ import { HandUnderline } from '../kit/KitParts';
 import './kabaddiScoreStrip.css';
 
 const side = (team) => (team === 0 ? 'a' : 'b');
-const RING = 2 * Math.PI * 27;
+const PIE = 2 * Math.PI * 14;
 
 /** Pip states left to right from the card's outer edge: on, then out. The last raid's changes only
  *  recolour pips; the row never changes width. */
@@ -39,8 +39,8 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
           return (
             <section key={team} className={`k5-team k5-team-${side(team)}${momentTeam === team ? ' k5-moment' : ''}`}
               aria-label={`${names[team]} ${view.totals[team]}${raider === team ? ', raiding' : ''}, ${on} of ${view.seats} on the mat`}>
+              {raider === team && <i className="k5-watermark" aria-hidden="true" />}
               <span className="k5-name">
-                {raider === team && <i className="k5-mark" aria-hidden="true" />}
                 <span className="k5-name-text">{names[team]}</span>
               </span>
               <span className="k5-score" aria-label={`${names[team]} score`}>{view.totals[team]}</span>
@@ -60,9 +60,8 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
           aria-label={!view.timed ? `${view.progress}. Raid ${view.raidNumber}${secs === null ? '' : `, raid clock ${secs} seconds`}` : view.paused ? `Clock paused at ${clock}. Resume` : `${clock} left in the ${halfWord}${secs === null ? '' : `, raid clock ${secs} seconds`}. Pause`}>
           <span className={`k5-ring k5-ring-${raider === null ? 'a' : side(raider)}${low ? ' k5-ring-low' : ''}${secs === null ? ' k5-ring-idle' : ''}`}>
             <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-              <circle className="k5-track" cx="32" cy="32" r="27" />
-              {secs !== null && <circle className="k5-arc" cx="32" cy="32" r="27" strokeDasharray={RING} strokeDashoffset={RING * (1 - frac)} />}
-              <circle className="k5-disc" cx="32" cy="32" r="22" />
+              <circle className="k5-disc" cx="32" cy="32" r="28" />
+              {secs !== null && <circle className="k5-fill" cx="32" cy="32" r="14" strokeDasharray={PIE} strokeDashoffset={PIE * (1 - frac)} />}
             </svg>
             <span className="k5-ring-in">{secs === null ? <i className="k5-disc-mark" aria-hidden="true" /> : <b>{secs}</b>}</span>
           </span>
