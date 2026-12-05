@@ -1,9 +1,9 @@
 import { onAccountEntry } from '../auth/accountStartup';
 
-export async function initializeServiceWorker({ isNative, isPreview, isProduction }) {
+export async function initializeServiceWorker({ isNative, isProduction }) {
   if (!('serviceWorker' in navigator)) return;
 
-  if (isNative || isPreview) {
+  if (isNative) {
     const registrations = await navigator.serviceWorker.getRegistrations();
     await Promise.all(registrations.map((registration) => registration.unregister()));
     if ('caches' in globalThis) {

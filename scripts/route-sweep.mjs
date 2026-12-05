@@ -8,7 +8,7 @@
 // set-display, brutalist-colors and dashboard-variants showcases are omitted.
 //
 // Usage (dev server must already be running):
-//   bunx vite --port 5193 --strictPort
+//   bun run dev --port 5193 --strictPort
 //   node scripts/route-sweep.mjs out.json
 // Env: BASE (default http://localhost:5193), CHROME (path to chrome.exe),
 //      ONLY (regex on case label), SETTLE_MS, CONCURRENCY, SHOTS (screenshot dir).

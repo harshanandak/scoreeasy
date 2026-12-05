@@ -27,9 +27,6 @@ const CloudAuthRoot = lazy(() => import('./auth/CloudAuthRoot'));
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL;
 const NATIVE_CLOUD_RETRY_DELAY_MS = 5000;
-const IS_VERCEL_PREVIEW =
-  import.meta.env.VITE_VERCEL_PREVIEW === true ||
-  import.meta.env.VITE_VERCEL_PREVIEW === 'true';
 
 const localConvex = new ConvexReactClient('https://offline-placeholder.convex.cloud');
 
@@ -51,10 +48,6 @@ function getCurrentHostname() {
   return typeof globalThis.location?.hostname === 'string'
     ? globalThis.location.hostname
     : '';
-}
-
-function isVercelPreviewBuild() {
-  return IS_VERCEL_PREVIEW;
 }
 
 function subscribeToPathnameChanges(onChange) {
@@ -100,6 +93,7 @@ function initSentryAfterStartup() {
   }
 
   const init = () => {
+    if (!getCurrentOnlineState()) return;
     import('@sentry/react')
       .then((Sentry) => {
         Sentry.init({
@@ -130,7 +124,6 @@ if (shouldLoadReactGrab(import.meta.env)) {
 void setupNativeChrome();
 void initializeServiceWorker({
   isNative: isNativeRuntime(),
-  isPreview: isVercelPreviewBuild(),
   isProduction: import.meta.env.PROD,
 });
 initSentryAfterStartup();

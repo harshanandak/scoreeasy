@@ -2,7 +2,8 @@ pre-commit:
   parallel: true
   jobs:
     - name: lint
-      run: bun run lint
+      glob: '*.{js,jsx,ts,tsx}'
+      run: bunx eslint {staged_files}
     - name: type-check
       run: bun run type-check
     - name: agent-config-sync
