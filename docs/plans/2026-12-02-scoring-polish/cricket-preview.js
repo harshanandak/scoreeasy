@@ -101,7 +101,7 @@ const cricketPreview = (() => {
         ${live ? overStrip(esc) : ''}
       </section>`;
     let controls = '';
-    if (live) controls = afterWicket ? `${stepper()}${whoStep(state, ctx)}` : pad(ctx, team);
+    if (live) controls = afterWicket ? whoStep(state, ctx) : pad(ctx, team);
     return `${hero}${sheetCard}${controls}
       ${utility(matchProgress(completed ? 'Match complete' : state.phase, live ? lastBall() : 'T20'))}`;
   }
@@ -166,7 +166,6 @@ const cricketPreview = (() => {
       <div class="who-head"><h2 id="cricket-who-title" class="panel-title" tabindex="-1">${esc(content.title)}</h2>
         ${choiceContent ? '<button type="button" class="text-key" data-action="close-choice">Back</button>' : ''}</div>
       <div class="who-body">${content.body}</div>
-      ${key('Skip · keep score only', 'cricket-who-skip')}
     </section>`;
   }
 

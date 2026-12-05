@@ -517,12 +517,7 @@
     reviewPicker.innerHTML = Object.entries(sportNames).map(([id, label]) => key(label, `sport-${id}`)).join('');
   }
   if (reviewSkinPicker) {
-    reviewSkinPicker.innerHTML = `<div class="skin-row">${[
-      ['kit-craft', 'A · Kit Craft'],
-      ['sport-pro', 'B · Sport Pro'],
-      ['bold-court', 'C · Bold Court'],
-      ['base', 'Prior v2'],
-    ].map(([id, label]) => key(label, `skin-${id}`)).join('')}</div>
+    reviewSkinPicker.innerHTML = `<div class="two">${key('Kit Craft (Final)', 'skin-kit-craft')}${key('Prior v2', 'skin-base')}</div>
     <div class="two">${key('Light', 'theme-light')}${key('Dark', 'theme-dark')}</div>`;
   }
   screen.addEventListener('change', (event) => {

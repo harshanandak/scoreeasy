@@ -613,64 +613,33 @@ dialog::backdrop { background: rgb(11 11 13 / 45%); }
 
 </style>
   <style>
-/* Kit Craft uses one key profile. Face, rim and lip change with the action;
-   the score and identity colours still come from the team on the board. */
 html[data-skin="kit-craft"] {
   color-scheme: light;
-  --canvas: #f4f5f7;
-  --surface: #fff;
-  --warm: #eceef2;
-  --ink: #0b0b0d;
-  --soft: #4a4b52;
-  --muted: #5f6067;
-  --go: #00662a;
-  --live: #00662a;
-  --on-ink: #fff;
-  --control: #fff;
-  --line: color-mix(in srgb, var(--ink) 13%, var(--surface));
-  --rim: color-mix(in srgb, var(--ink) 46%, var(--control));
-  --lip: color-mix(in srgb, var(--ink) 56%, var(--control));
-  --shine: rgb(255 255 255 / 75%);
+  --kc-border: color-mix(in srgb, var(--ink) 12%, transparent);
+  --kc-lift: 0 1px 2px rgb(11 11 13 / 5%), 0 6px 14px -10px rgb(11 11 13 / 18%);
+  --line: var(--kc-border);
   --ambient: rgb(19 22 28 / 21%);
-  --panel-lift: 0 1px 2px rgb(11 11 13 / 5%), 0 12px 24px -19px var(--ambient);
-  --gold-face: linear-gradient(168deg, #ffdf74, #f5b700 76%, #e6a500);
-  --gold-rim: #826010;
-  --gold-lip: #705014;
-  --crimson-face: linear-gradient(168deg, #b82c39, #9d1729 62%, #841626);
-  --crimson-rim: #782030;
-  --crimson-lip: #5b1422;
-  --go-rim: #0b2415;
-  --key-radius: 14px;
   --panel-radius: 18px;
   --board-radius: 22px;
-  --tap-depth: 4px;
-  --action-depth: 3px;
+  --on-ink: #fff;
 }
 
 html[data-skin="kit-craft"][data-theme="dark"] {
   color-scheme: dark;
   --canvas: #0e0f12;
   --surface: #191a1f;
-  --control: #202228;
   --warm: #25272d;
   --ink: #f4f5f7;
   --soft: #b9bbc2;
   --muted: #a2a4ab;
-  --live: #7ee2a2;
-  --go-soft: #123321;
+  --on-ink: #0b0b0d;
   --gold-soft: #3a2f0c;
   --gold-ink: #f5c84c;
   --danger: #ff8f84;
   --danger-soft: #3a1714;
-  --on-ink: #0b0b0d;
-  --rim: #777b85;
-  --lip: #515761;
-  --shine: rgb(255 255 255 / 13%);
+  --kc-border: color-mix(in srgb, var(--ink) 20%, transparent);
+  --kc-lift: 0 1px 2px rgb(0 0 0 / 25%), 0 6px 14px -10px rgb(0 0 0 / 55%);
   --ambient: rgb(0 0 0 / 75%);
-  --gold-rim: #efc45b;
-  --crimson-rim: #ed8292;
-  --crimson-lip: #823442;
-  --go-rim: #639775;
 }
 
 html[data-skin="kit-craft"] .screen {
@@ -678,157 +647,111 @@ html[data-skin="kit-craft"] .screen {
     radial-gradient(ellipse 75% 116px at 100% 0, color-mix(in srgb, var(--sport) 8%, transparent), transparent);
 }
 html[data-skin="kit-craft"][data-theme="dark"] .screen:has(.board:is(.vb, .tennis, .basketball, .hockey)) .board-header-mark { color: #0b0b0d; }
-html[data-skin="kit-craft"] :is(button, select, summary, a.key) { min-height: 48px; }
+html[data-skin="kit-craft"] :where(button, select, summary, a.key) { min-height: 48px; }
 html[data-skin="kit-craft"] :is(.panel, .review) {
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
   background: var(--surface);
-  box-shadow: var(--panel-lift);
+  box-shadow: var(--kc-lift);
 }
 html[data-skin="kit-craft"] :is(button, select, summary, a):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
-/* Both surfaces contain keys. A single paint rule takes precedence over the
-   prototype's three key presets, including their pressed and disabled styles. */
-html[data-skin="kit-craft"] :is(#prototype, #sheet) :is(.key:not(.team-key), .chip-toggle) {
+/* The board and the dialog both render keys. Scope the shared face here
+   so all three prototype key presets use the same Kit control. */
+html[data-skin="kit-craft"] :is(#prototype, #sheet) :is(.key, .chip-toggle, .sheet-head .text-key, .who-head .text-key, .inline-choice-head .text-key) {
+  border: 0;
+  border-radius: var(--key-radius, 14px);
   color: var(--key-ink, var(--ink));
-  border: 1.5px solid var(--key-rim, var(--rim));
-  border-radius: var(--key-radius);
-  background: var(--key-face, linear-gradient(168deg, var(--control) 48%, var(--warm)));
-  box-shadow: inset 0 1px 0 var(--key-shine, var(--shine)),
-    0 var(--depth, 2px) 0 var(--key-lip, var(--lip)),
-    0 calc(var(--depth, 2px) + 3px) 7px -5px var(--ambient);
+  background: var(--key-face, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--key-edge, var(--kc-border)), var(--kc-lift);
 }
-html[data-skin="kit-craft"] :is(#prototype, #sheet) :is(.key:not(.team-key), .chip-toggle):is(:enabled:active, .hit) {
-  translate: 0 calc(var(--depth, 2px) - 1px);
-  box-shadow: inset 0 1px 2px var(--ambient), 0 1px 0 var(--key-lip, var(--lip));
+html[data-skin="kit-craft"] :is(#prototype, #sheet) :is(.key, .chip-toggle, .text-key, button.team):is(:enabled:active, .hit) {
+  translate: none;
+  transform: scale(.97);
 }
 html[data-skin="kit-craft"] .key[aria-pressed="true"] {
   --key-face: var(--ink);
   --key-ink: var(--on-ink);
-  --key-rim: var(--ink);
+}
+html[data-skin="kit-craft"] :is(#prototype, #sheet) .key.primary:enabled {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(168deg, #007c34, #00662a 55%, #004720);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 800 1.06rem/1.2 var(--sans);
+}
+html[data-skin="kit-craft"] :is(#prototype, #sheet) .key.primary:enabled:is(:active, .hit) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
 }
 html[data-skin="kit-craft"] :is(#prototype, #sheet) .key:disabled {
-  color: var(--muted);
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 36%, var(--canvas));
+  border: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent);
   background: var(--warm);
+  color: var(--muted);
   box-shadow: none;
 }
-html[data-skin="kit-craft"] .key.scoring-fill {
-  --key-face: linear-gradient(168deg, var(--team-hi), var(--team-core) 56%, var(--team-lo));
-  --key-ink: var(--team-on);
-  --key-rim: var(--team-edge);
-  --key-lip: var(--team-edge);
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-skin="kit-craft"] :is(.key, .chip-toggle, .text-key, button.team, .team-key) {
+    transition: transform 180ms cubic-bezier(.34, 1.56, .64, 1);
+  }
+  html[data-skin="kit-craft"] .key.primary { transition: transform 60ms ease, box-shadow 60ms ease; }
 }
-html[data-skin="kit-craft"] .key.scoring-accent {
-  --key-face: linear-gradient(168deg, color-mix(in srgb, var(--team-core) 6%, var(--control)), color-mix(in srgb, var(--team-core) 19%, var(--control)));
-  --key-ink: color-mix(in srgb, var(--ink) 76%, var(--team-core));
-  --key-rim: color-mix(in srgb, var(--team-core) 60%, var(--rim));
-  --key-lip: color-mix(in srgb, var(--team-core) 65%, var(--lip));
-}
-html[data-skin="kit-craft"] .key.danger {
-  --key-face: var(--crimson-face);
-  --key-rim: var(--crimson-rim);
-  --key-lip: var(--crimson-lip);
-  --key-shine: rgb(255 255 255 / 21%);
-  --key-ink: white;
-}
-html[data-skin="kit-craft"] .key.primary {
-  --key-face: linear-gradient(168deg, #007c34, var(--go) 55%, #004720);
-  --key-ink: white;
-  --key-rim: var(--go-rim);
-  --key-lip: #082e17;
-  --key-shine: rgb(255 255 255 / 25%);
-  --depth: 3px;
-}
+
 html[data-skin="kit-craft"] .team { border-radius: var(--board-radius); }
-html[data-skin="kit-craft"] button.team:enabled {
-  --team-depth: 5px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 var(--team-depth) 0 var(--team-edge),
-    0 calc(var(--team-depth) + 8px) 15px -9px var(--ambient);
-}
-html[data-skin="kit-craft"] button.team:enabled:active { --team-depth: 1px; translate: 0 4px; }
-html[data-skin="kit-craft"] .point-keys.row .team-key,
-html[data-skin="kit-craft"] [data-keys="b"] .team-point-keys .team-key {
-  min-height: 48px;
-  border: 1px solid color-mix(in srgb, var(--team-on) 48%, transparent);
-  border-radius: var(--key-radius);
+html[data-skin="kit-craft"] button.team:enabled { box-shadow: var(--kc-lift); }
+html[data-skin="kit-craft"] .point-keys.stack .team-key span { color: var(--team-on); }
+html[data-skin="kit-craft"] :is(.point-keys.row, [data-keys="b"] .team-point-keys) .team-key {
+  border: 0;
+  border-radius: 14px;
   background: var(--team-scrim);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 2px 0 var(--team-edge);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team-on) 45%, transparent), var(--kc-lift);
+}
+html[data-skin="kit-craft"] :is(.point-keys.row, [data-keys="b"] .team-point-keys) .team-key:is(:active, .hit) {
+  translate: none;
+  transform: scale(.97);
+}
+html[data-skin="kit-craft"] #prototype :is(.tap-row, .tap-grid, .act-row, .kb-roster) {
+  gap: 8px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 html[data-skin="kit-craft"] .tap-key:not(.team-key) {
-  --depth: var(--tap-depth);
-  --key-face: linear-gradient(168deg, var(--control) 45%, color-mix(in srgb, var(--team-core, var(--ink)) 6%, var(--control)));
-  --key-lip: color-mix(in srgb, var(--team-core, var(--ink)) 19%, var(--lip));
   font: 800 clamp(2.3rem, 9.5vw, 3rem)/1 var(--num);
   font-variant-numeric: tabular-nums;
 }
-html[data-skin="kit-craft"] .kb-pad .tap-key[data-action^="kabaddi-quick-"] {
-  --key-face: linear-gradient(168deg, var(--team-hi), var(--team-core) 54%, var(--team-lo));
+html[data-skin="kit-craft"] :is(.key.scoring-fill, .kb-pad .tap-key[data-action^="kabaddi-quick-"], .kb-roster .kb-player[aria-pressed="true"]) {
+  --key-face: linear-gradient(168deg, var(--team-hi), var(--team-core) 55%, var(--team-lo));
   --key-ink: var(--team-on);
-  --key-rim: var(--team-edge);
-  --key-lip: var(--team-edge);
-  --key-shine: rgb(255 255 255 / 29%);
 }
-html[data-skin="kit-craft"] .tap-key[data-action="kabaddi-counts"] { --key-rim: var(--soft); --key-lip: var(--soft); }
-html[data-skin="kit-craft"] .tap-key.boundary,
+html[data-skin="kit-craft"] :is(.key.scoring-accent, .tap-key.boundary) {
+  --key-face: color-mix(in srgb, var(--team-core) 10%, var(--surface));
+  --key-ink: color-mix(in srgb, var(--ink) 67%, var(--team-core));
+  --key-edge: color-mix(in srgb, var(--team-core) 40%, var(--kc-border));
+}
+html[data-skin="kit-craft"] .key.danger {
+  --key-face: var(--danger-soft);
+  --key-ink: var(--danger);
+  --key-edge: color-mix(in srgb, var(--danger) 40%, var(--kc-border));
+}
+html[data-skin="kit-craft"] .chip-toggle { --key-radius: 99px; padding-inline: 14px; }
 html[data-skin="kit-craft"] .chip-toggle[aria-pressed="true"] {
-  --key-face: var(--gold-face);
-  --key-ink: #241900;
-  --key-rim: var(--gold-rim);
-  --key-lip: var(--gold-lip);
+  --key-face: var(--gold-soft);
+  --key-ink: var(--gold-ink);
+  --key-edge: var(--gold-ink);
 }
-html[data-skin="kit-craft"] .act-key { --depth: var(--action-depth); }
-html[data-skin="kit-craft"] .act-key[data-action="cricket-extras"] {
-  --key-face: linear-gradient(168deg, #4b433d, #322e2a);
-  --key-ink: #fffaf2;
-  --key-rim: #71685e;
-  --key-lip: #211e1c;
-  --key-shine: rgb(255 255 255 / 25%);
-}
-html[data-skin="kit-craft"] .chip-toggle {
-  --key-radius: 12px;
-  padding: 0 12px;
-  font-weight: 800;
-}
-html[data-skin="kit-craft"] .utility .key { min-height: 52px; }
-html[data-skin="kit-craft"] .utility { padding-top: 2px; }
 html[data-skin="kit-craft"] .board-head .board-finish { padding-inline: 12px; text-decoration: none; }
-html[data-skin="kit-craft"] [data-keys="a"] { --tap-depth: 2px; --action-depth: 2px; }
-html[data-skin="kit-craft"] [data-keys="a"] :is(.tap-row, .tap-grid) { gap: 8px; }
-html[data-skin="kit-craft"] [data-keys="c"] { --tap-depth: 2px; --action-depth: 2px; }
-html[data-skin="kit-craft"] [data-keys="c"] :is(.tap-grid, .act-row, .tap-row) {
-  gap: 6px;
-  padding: 5px 5px 7px;
-  border-color: var(--line);
-  border-radius: var(--panel-radius);
-  background: var(--warm);
-}
-
-html[data-skin="kit-craft"] .steps { flex-wrap: wrap; gap: 5px; margin-block: 0; }
-html[data-skin="kit-craft"] .steps li {
-  gap: 5px;
-  padding: 3px 7px 3px 4px;
-  border-radius: 9px;
-  background: var(--warm);
-  color: var(--soft);
-  font: 750 .76rem/1 var(--sans);
-  letter-spacing: 0;
-  text-transform: none;
-}
-html[data-skin="kit-craft"] .steps li + li::before { content: none; }
-html[data-skin="kit-craft"] .steps li > span {
-  width: 18px;
-  height: 18px;
-  box-shadow: inset 0 0 0 1px var(--rim);
-  font-size: .69rem;
-}
-html[data-skin="kit-craft"] .steps li[aria-current] { background: var(--ink); color: var(--on-ink); }
-html[data-skin="kit-craft"] .steps li[aria-current] > span { background: var(--on-ink); color: var(--ink); box-shadow: none; }
-html[data-skin="kit-craft"] .steps li[data-done] > span { background: var(--go); color: white; box-shadow: none; }
-html[data-skin="kit-craft"] .steps small { padding: 2px 4px; background: transparent; color: inherit; font: 600 .66rem/1 var(--sans); }
+html[data-skin="kit-craft"] .utility .key { min-height: 52px; }
 
 html[data-skin="kit-craft"] .kb-card { box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%); }
 html[data-skin="kit-craft"] .kb-strip[data-shape="notch"] { column-gap: 2px; }
@@ -839,55 +762,72 @@ html[data-skin="kit-craft"] .kb-strip[data-shape="notch"] .kb-ring {
 }
 html[data-skin="kit-craft"] .kb-ring-disc { fill: #101115; }
 html[data-skin="kit-craft"] .kb-ring-track { stroke: color-mix(in srgb, var(--ink) 22%, var(--canvas)); }
-html[data-skin="kit-craft"] .kb-pips { gap: 3px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-html[data-skin="kit-craft"] .kb-card[data-team="B"] .kb-pips { direction: rtl; }
-html[data-skin="kit-craft"] .kb-pips i { height: 5px; border-radius: 2px; }
-html[data-skin="kit-craft"] .kb-who,
-html[data-skin="kit-craft"] .cricket-who,
-html[data-skin="kit-craft"] .inline-choice { gap: 9px; padding: 12px 12px 14px; }
-html[data-skin="kit-craft"] .who-result {
+html[data-skin="kit-craft"] .kb-mat {
+  display: flex;
   align-items: center;
+  gap: 6px;
+  font: 800 .95rem/1 var(--num);
+  font-variant-numeric: tabular-nums;
+}
+html[data-skin="kit-craft"] .kb-card[data-team="B"] .kb-mat { flex-direction: row-reverse; }
+html[data-skin="kit-craft"] .kb-strip[data-shape="notch"] .kb-card .kb-mat { width: calc(100% - 34px); }
+html[data-skin="kit-craft"] .kb-strip .kb-card .kb-mat .kb-pips {
+  display: flex;
+  gap: 3px;
+  width: auto;
+  margin: 0;
+}
+html[data-skin="kit-craft"] .kb-pips i {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+  opacity: .35;
+}
+html[data-skin="kit-craft"] .kb-pips i.on {
+  background: white;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
+  opacity: 1;
+}
+
+html[data-skin="kit-craft"] :is(.kb-who, .cricket-who, .inline-choice) { gap: 8px; padding: 12px 12px 15px; }
+html[data-skin="kit-craft"] .who-result {
+  align-items: baseline;
   gap: 4px 8px;
-  padding: 6px 0 8px;
-  border-bottom: 1px solid var(--line);
+  padding: 2px 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--kc-border);
   border-radius: 0;
   background: transparent;
 }
-html[data-skin="kit-craft"] .who-result .mono-label { gap: 5px; color: var(--live); font-size: .62rem; }
-html[data-skin="kit-craft"] .who-result .mono-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+html[data-skin="kit-craft"] .who-result .mono-label { color: var(--muted); font-size: .65rem; }
+html[data-skin="kit-craft"] .who-result b { font: 800 1.05rem/1.15 var(--display); }
 html[data-skin="kit-craft"] .who-result span:last-child { color: var(--soft); font-variant-numeric: tabular-nums; }
-html[data-skin="kit-craft"] .segmented { padding: 3px 3px 5px; gap: 4px; }
-html[data-skin="kit-craft"] .segmented .key { --key-radius: 11px; --depth: 1px; }
-html[data-skin="kit-craft"] .kb-player { --key-radius: 12px; --depth: 2px; min-height: 48px; }
-html[data-skin="kit-craft"] .kb-roster .kb-player[aria-pressed="true"] {
-  --key-face: linear-gradient(168deg, var(--team-hi), var(--team-core) 60%, var(--team-lo));
-  --key-ink: var(--team-on);
-  --key-rim: var(--team-edge);
-  --key-lip: var(--team-edge);
-  --key-shine: rgb(255 255 255 / 25%);
-  --depth: 1px;
-}
+html[data-skin="kit-craft"] .segmented { padding: 3px; }
+html[data-skin="kit-craft"] .segmented .key { --key-radius: 11px; }
+html[data-skin="kit-craft"] .kb-player { --key-radius: 12px; min-height: 48px; }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) { gap: 8px; }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .kb-strip {
   flex: 1 1 auto;
-  min-height: 160px;
-  max-height: clamp(170px, calc(25 * var(--review-vh)), 240px);
+  min-height: 150px;
+  max-height: clamp(166px, calc(24 * var(--review-vh)), 214px);
 }
-html[data-skin="kit-craft"] .screen:has(.review:not([hidden])) .board.kabaddi:has(.kb-who) .kb-strip { max-height: 178px; }
+html[data-skin="kit-craft"] .screen:has(.review:not([hidden])) .board.kabaddi:has(.kb-who) .kb-strip { max-height: 172px; }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .kb-card { padding-block: 9px; }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .kb-card h2 { min-height: 0; }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .kb-card strong { --score-size: clamp(3.2rem, calc(7.4 * var(--review-vh)), 4.2rem); }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .kb-ring { width: 56px; height: 56px; }
 html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .kb-strip[data-shape="notch"] .kb-mid { margin-top: -29px; }
-html[data-skin="kit-craft"] .board.kabaddi > .kb-who { gap: 7px; margin-top: 0; padding: 10px 10px 12px; }
-html[data-skin="kit-craft"] .kb-who .who-result { padding-block: 3px 7px; }
-html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .utility .key { min-height: 48px; }
-html[data-skin="kit-craft"] .kb-who .kb-who-hint { margin: 2px 0 0; }
+html[data-skin="kit-craft"] .board.kabaddi > .kb-who { margin-top: 0; }
+html[data-skin="kit-craft"] .kb-who > .key.primary { grid-column: 1 / -1; }
+html[data-skin="kit-craft"] .board.kabaddi:has(.kb-who) .utility { margin-top: auto; }
 
 html[data-skin="kit-craft"] .cricket-hero {
   padding: 15px 16px;
   border-radius: var(--board-radius);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), var(--panel-lift);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), var(--kc-lift);
 }
 html[data-skin="kit-craft"] .cricket-hero .hero-mark { display: none; }
 html[data-skin="kit-craft"] .cricket-hero .hero-score { --score-size: 4rem; background: transparent; padding: 0; margin: 0; }
@@ -919,44 +859,32 @@ html[data-skin="kit-craft"] .cricket-players > div:first-child dt::before {
 }
 html[data-skin="kit-craft"] .cricket-players dd { margin-top: 5px; font-weight: 800; }
 html[data-skin="kit-craft"] .cricket-players dd strong { font-weight: 650; }
-html[data-skin="kit-craft"] .cricket-over li {
-  border: 1px solid var(--line);
-  background: linear-gradient(150deg, var(--control), var(--warm));
-  box-shadow: inset 0 1px 0 var(--shine), 0 1px 0 var(--line);
+/* The over list is inside the opposition card, but its deliveries belong to the batting team. */
+html[data-skin="kit-craft"] .cricket-sheet[data-team="A"] .cricket-over { --batting-color: var(--team-b-core); }
+html[data-skin="kit-craft"] .cricket-sheet[data-team="B"] .cricket-over { --batting-color: var(--team-a-core); }
+html[data-skin="kit-craft"] .cricket-over li.pip-boundary {
+  color: color-mix(in srgb, var(--ink) 67%, var(--batting-color));
+  background: color-mix(in srgb, var(--batting-color) 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--batting-color) 40%, var(--kc-border));
 }
-html[data-skin="kit-craft"] .cricket-over li.pip-boundary { background: var(--gold-face); color: #241900; border-color: var(--gold-rim); }
-html[data-skin="kit-craft"] .cricket-over li.pip-wicket { background: var(--crimson-face); color: white; border-color: var(--crimson-rim); }
-html[data-skin="kit-craft"] .cricket-over li.pip-empty { border: 1px dashed var(--rim); background: transparent; box-shadow: none; }
 html[data-skin="kit-craft"] .cricket-pad:has(> .inline-choice) { flex: 0 0 auto; align-content: start; }
 html[data-skin="kit-craft"] .cricket-extras { gap: 10px; }
-html[data-skin="kit-craft"] .cricket-extras .act-key { min-height: 54px; }
-html[data-skin="kit-craft"] .cricket-extras > .two:first-of-type .act-key {
-  --key-face: linear-gradient(168deg, var(--control), color-mix(in srgb, var(--team-core) 12%, var(--control)));
-  --key-rim: color-mix(in srgb, var(--team-core) 38%, var(--rim));
-  --key-lip: color-mix(in srgb, var(--team-core) 45%, var(--lip));
-}
-
+html[data-skin="kit-craft"] .board.cricket:has(.cricket-who) { gap: 8px; }
+html[data-skin="kit-craft"] :is(.sheet-head, .inline-choice-head, .who-head) .text-key { min-width: 48px; }
 html[data-skin="kit-craft"] dialog#sheet {
   padding: 16px 16px 19px;
-  border: 1px solid var(--rim);
+  border: 1px solid var(--kc-border);
   border-radius: var(--board-radius);
+  background: var(--surface);
+  color: var(--ink);
   box-shadow: 0 24px 60px -24px rgb(0 0 0 / 55%);
 }
 html[data-skin="kit-craft"] dialog#sheet::backdrop { background: rgb(9 11 15 / 56%); }
 html[data-skin="kit-craft"] .sheet-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 html[data-skin="kit-craft"] .sheet-head h2 { letter-spacing: -.025em; }
 html[data-skin="kit-craft"] .sheet-body { padding-top: 12px; }
-html[data-skin="kit-craft"] :is(.sheet-head, .inline-choice-head, .who-head) .text-key {
-  min-width: 48px;
-  border: 1px solid var(--rim);
-  border-radius: 12px;
-  background: var(--control);
-  box-shadow: 0 2px 0 var(--lip);
-}
-html[data-skin="kit-craft"] :is(.sheet-head, .inline-choice-head, .who-head) .text-key:active { translate: 0 1px; box-shadow: 0 1px 0 var(--lip); }
 html[data-skin="kit-craft"] .transition { gap: 10px; padding: 14px 14px 17px; }
 html[data-skin="kit-craft"] .transition .panel-title { font-size: 1.1rem; }
-
 
 </style>
   <style>
@@ -2440,7 +2368,7 @@ const cricketPreview = (() => {
         ${live ? overStrip(esc) : ''}
       </section>`;
     let controls = '';
-    if (live) controls = afterWicket ? `${stepper()}${whoStep(state, ctx)}` : pad(ctx, team);
+    if (live) controls = afterWicket ? whoStep(state, ctx) : pad(ctx, team);
     return `${hero}${sheetCard}${controls}
       ${utility(matchProgress(completed ? 'Match complete' : state.phase, live ? lastBall() : 'T20'))}`;
   }
@@ -2505,7 +2433,6 @@ const cricketPreview = (() => {
       <div class="who-head"><h2 id="cricket-who-title" class="panel-title" tabindex="-1">${esc(content.title)}</h2>
         ${choiceContent ? '<button type="button" class="text-key" data-action="close-choice">Back</button>' : ''}</div>
       <div class="who-body">${content.body}</div>
-      ${key('Skip · keep score only', 'cricket-who-skip')}
     </section>`;
   }
 
@@ -2789,8 +2716,8 @@ const kabaddiPreview = (() => {
       return `<section class="kb-card" data-team="${team}" aria-label="${esc(`${name} ${score}${cue ? `, ${cue.toLowerCase()}` : ''}`)}">
         <h2>${raiding ? '<span class="sport-icon" aria-hidden="true"></span>' : ''}<span>${esc(name)}</span></h2>
         <strong class="score-figure">${esc(score)}</strong>
-        ${onMat === undefined ? `<p class="kb-cue">${esc(cue)}</p>` : `<p><b>${onMat}</b> on mat</p><div class="kb-pips" aria-hidden="true">
-          ${Array.from({ length: slots }, (_, i) => `<i${i < onMat ? ' class="on"' : ''}></i>`).join('')}</div>`}
+        ${onMat === undefined ? `<p class="kb-cue">${esc(cue)}</p>` : `<div class="kb-mat" aria-label="${onMat} of ${slots} on mat"><div class="kb-pips" aria-hidden="true">
+          ${Array.from({ length: slots }, (_, i) => `<i${i < onMat ? ' class="on"' : ''}></i>`).join('')}</div><span>${onMat}</span></div>`}
       </section>`;
     });
     const clock = state.clock ? `<span class="kb-clock">${esc(state.clock)}</span>` : '';
@@ -2866,7 +2793,7 @@ const kabaddiPreview = (() => {
         }).join('')}
       </div>
       <p class="kb-who-hint">${esc(hint)}</p>
-      <div class="two">${key('Skip', 'kabaddi-who-skip')}${key('Done', 'kabaddi-who-done', { css: 'primary' })}</div>
+      ${key('Done', 'kabaddi-who-done', { css: 'primary' })}
     </section>`;
   }
 
@@ -2889,9 +2816,9 @@ const kabaddiPreview = (() => {
     if (scene !== 'mid') {
       controls = `<section class="panel kb-status"><span class="mono-label">${esc(state.phase)}</span><p>${esc(state.detail)}</p></section>`;
     } else if (stage === 'outcome') {
-      controls = `${hasRoster ? stepper('outcome') : ''}${outcomeStep(state, ctx)}`;
+      controls = outcomeStep(state, ctx);
     } else if (stage === 'who') {
-      controls = `${stepper('who')}${whoStep(state, ctx)}`;
+      controls = whoStep(state, ctx);
     } else {
       controls = doneStep(state, ctx);
     }
@@ -3524,12 +3451,7 @@ const kabaddiPreview = (() => {
     reviewPicker.innerHTML = Object.entries(sportNames).map(([id, label]) => key(label, `sport-${id}`)).join('');
   }
   if (reviewSkinPicker) {
-    reviewSkinPicker.innerHTML = `<div class="skin-row">${[
-      ['kit-craft', 'A · Kit Craft'],
-      ['sport-pro', 'B · Sport Pro'],
-      ['bold-court', 'C · Bold Court'],
-      ['base', 'Prior v2'],
-    ].map(([id, label]) => key(label, `skin-${id}`)).join('')}</div>
+    reviewSkinPicker.innerHTML = `<div class="two">${key('Kit Craft (Final)', 'skin-kit-craft')}${key('Prior v2', 'skin-base')}</div>
     <div class="two">${key('Light', 'theme-light')}${key('Dark', 'theme-dark')}</div>`;
   }
   screen.addEventListener('change', (event) => {

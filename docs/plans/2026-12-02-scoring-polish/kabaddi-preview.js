@@ -79,8 +79,8 @@ const kabaddiPreview = (() => {
       return `<section class="kb-card" data-team="${team}" aria-label="${esc(`${name} ${score}${cue ? `, ${cue.toLowerCase()}` : ''}`)}">
         <h2>${raiding ? '<span class="sport-icon" aria-hidden="true"></span>' : ''}<span>${esc(name)}</span></h2>
         <strong class="score-figure">${esc(score)}</strong>
-        ${onMat === undefined ? `<p class="kb-cue">${esc(cue)}</p>` : `<p><b>${onMat}</b> on mat</p><div class="kb-pips" aria-hidden="true">
-          ${Array.from({ length: slots }, (_, i) => `<i${i < onMat ? ' class="on"' : ''}></i>`).join('')}</div>`}
+        ${onMat === undefined ? `<p class="kb-cue">${esc(cue)}</p>` : `<div class="kb-mat" aria-label="${onMat} of ${slots} on mat"><div class="kb-pips" aria-hidden="true">
+          ${Array.from({ length: slots }, (_, i) => `<i${i < onMat ? ' class="on"' : ''}></i>`).join('')}</div><span>${onMat}</span></div>`}
       </section>`;
     });
     const clock = state.clock ? `<span class="kb-clock">${esc(state.clock)}</span>` : '';
@@ -156,7 +156,7 @@ const kabaddiPreview = (() => {
         }).join('')}
       </div>
       <p class="kb-who-hint">${esc(hint)}</p>
-      <div class="two">${key('Skip', 'kabaddi-who-skip')}${key('Done', 'kabaddi-who-done', { css: 'primary' })}</div>
+      ${key('Done', 'kabaddi-who-done', { css: 'primary' })}
     </section>`;
   }
 
@@ -179,9 +179,9 @@ const kabaddiPreview = (() => {
     if (scene !== 'mid') {
       controls = `<section class="panel kb-status"><span class="mono-label">${esc(state.phase)}</span><p>${esc(state.detail)}</p></section>`;
     } else if (stage === 'outcome') {
-      controls = `${hasRoster ? stepper('outcome') : ''}${outcomeStep(state, ctx)}`;
+      controls = outcomeStep(state, ctx);
     } else if (stage === 'who') {
-      controls = `${stepper('who')}${whoStep(state, ctx)}`;
+      controls = whoStep(state, ctx);
     } else {
       controls = doneStep(state, ctx);
     }
