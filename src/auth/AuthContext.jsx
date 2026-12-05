@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { LAST_ACCOUNT, lastSignedInAccount } from './localAccount';
+import { isSpectatorPath } from './bootstrap';
 
 const LOCAL_AUTH_STATE = {
   authMode: 'local',
@@ -17,7 +18,14 @@ const LOCAL_AUTH_STATE = {
 
 export const AuthContext = createContext(LOCAL_AUTH_STATE);
 
-export function LocalAuthProvider({
+export function LocalAuthProvider(props) {
+  if (isSpectatorPath(globalThis.location?.pathname)) {
+    return <AuthContext.Provider value={{ ...LOCAL_AUTH_STATE, cloudAuthAvailable: props.cloudAuthAvailable }}>{props.children}</AuthContext.Provider>;
+  }
+  return <LocalAccountProvider {...props} />;
+}
+
+function LocalAccountProvider({
   children,
   reason = 'missing-config',
   cloudAuthAvailable = false,
@@ -58,6 +66,7 @@ LocalAuthProvider.propTypes = {
   cloudAuthAvailable: PropTypes.bool,
   reason: PropTypes.string,
 };
+LocalAccountProvider.propTypes = LocalAuthProvider.propTypes;
 
 export function useAuth() {
   return useContext(AuthContext);

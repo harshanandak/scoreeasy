@@ -183,7 +183,9 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
 
   const team1Id = match?.team1Id;
   const team2Id = match?.team2Id;
-  const colourStyle = useTeamColours(match?.team1Color || tournament?.teams?.find(t => t.id === team1Id)?.color, match?.team2Color || tournament?.teams?.find(t => t.id === team2Id)?.color, 'cricket');
+  const colorA = match?.team1Color || tournament?.teams?.find(t => t.id === team1Id)?.color;
+  const colorB = match?.team2Color || tournament?.teams?.find(t => t.id === team2Id)?.color;
+  const colourStyle = useTeamColours(colorA, colorB, 'cricket');
   const team1Name = getTeamName(team1Id);
   const team2Name = getTeamName(team2Id);
 
@@ -195,6 +197,9 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       innings.reduce((acc, inn) => acc + (inn.teamId === teamId ? inn.runs : 0), 0);
     const inn = innings[currentInningsIndex] || { runs: 0, wickets: 0, balls: 0, teamId: null };
     const battingName = inn.teamId === team2Id ? team2Name : team1Name;
+    const chaseTarget = currentInningsIndex === 3
+      ? sumRuns(inn.teamId === team2Id ? team1Id : team2Id) - (sumRuns(inn.teamId) - inn.runs) + 1
+      : null;
     return {
       pointsA: sumRuns(team1Id),
       pointsB: sumRuns(team2Id),
@@ -203,7 +208,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       setScores: [],
       servingTeam: undefined,
       currentUnit: currentInningsIndex + 1,
-      periodLabel: `${(battingName || '').slice(0, 18)} ${inn.runs}/${inn.wickets} (${ballsToOvers(inn.balls)} ov)`,
+      periodLabel: `${(battingName || '').slice(0, 18)} ${inn.runs}/${inn.wickets} (${ballsToOvers(inn.balls)} ov)${chaseTarget > 0 ? ` · Target ${chaseTarget}` : ''}`,
     };
   };
   const liveSnapshot = buildLiveSnapshot(innings, currentInningsIndex);
@@ -800,7 +805,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
           subtitle={`Test cricket · Over ${ballsToOvers(currentInning.balls)}`}
           isLive={live.isLive} onFinish={handleFinish} />
         <BoardOptionsSheet id="cricket-test-options" open={showActions} onClose={() => setShowActions(false)} onDiscard={handleDiscard}>
-          <LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport: sport || 'cricket', scorecardKind: 'cricket', teamA: { name: team1Name }, teamB: { name: team2Name } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />
+          <LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport: sport || 'cricket', scorecardKind: 'cricket', teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />
           <BoardSheetGroup>
             <div role="menu" aria-label="Test match actions">
             {showDeclare && !isInningsOver && <button role="menuitem" className="sb-row" disabled={scoringPrompt.isInteractionLocked} onClick={() => { setShowActions(false); handleDeclare(); }}>Declare innings</button>}

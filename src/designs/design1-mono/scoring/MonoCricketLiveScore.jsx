@@ -53,7 +53,9 @@ export default function MonoCricketLiveScore() {
   });
   const [history, setHistory] = useState([]);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const colourStyle = useTeamColours(match?.team1Color || tournament?.teams?.find(t => t.id === match?.team1Id)?.color, match?.team2Color || tournament?.teams?.find(t => t.id === match?.team2Id)?.color, 'cricket');
+  const colorA = match?.team1Color || tournament?.teams?.find(t => t.id === match?.team1Id)?.color;
+  const colorB = match?.team2Color || tournament?.teams?.find(t => t.id === match?.team2Id)?.color;
+  const colourStyle = useTeamColours(colorA, colorB, 'cricket');
   const [hasChanges, setHasChanges] = useState(false);
   const [scoreAnimKey, setScoreAnimKey] = useState(0);
 
@@ -686,7 +688,7 @@ export default function MonoCricketLiveScore() {
     setScores: [],
     servingTeam: undefined,
     currentUnit: innings,
-    periodLabel: `${shortName} ${batScore.runs}/${batScore.wickets} (${oversStr})`,
+    periodLabel: `${shortName} ${batScore.runs}/${batScore.wickets} (${oversStr})${target === null ? '' : ` · Target ${target + 1}`}`,
   };
 
   useEffect(() => {
@@ -919,8 +921,8 @@ export default function MonoCricketLiveScore() {
             clientMatchId: liveClientMatchId,
             sport: sport || 'cricket',
             scorecardKind: 'cricket',
-            teamA: { name: team1Name },
-            teamB: { name: team2Name },
+            teamA: { name: team1Name, color: colorA },
+            teamB: { name: team2Name, color: colorB },
           }}
           enabled={liveEnabled}
           onEnableChange={setLiveEnabled}

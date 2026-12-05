@@ -32,6 +32,8 @@ export function pathFromAppUrl(url) {
   }
 }
 
+let handledLaunchUrl;
+
 export function installNativeDeepLinkHandler({ beforeNavigate, navigate, onUnhandled } = {}) {
   if (!isNativeMobile() || !hasNativePlugin('App') || typeof navigate !== 'function') {
     return () => {};
@@ -65,7 +67,12 @@ export function installNativeDeepLinkHandler({ beforeNavigate, navigate, onUnhan
 
   App.getLaunchUrl()
     .then((launchUrl) => {
-      void handleUrl(launchUrl?.url);
+      // The native plugin returns the original launch URL again when navigation
+      // hands off between the spectator and scorer roots.
+      if (!removed && launchUrl?.url && launchUrl.url !== handledLaunchUrl) {
+        handledLaunchUrl = launchUrl.url;
+        void handleUrl(launchUrl.url);
+      }
     })
     .catch((error) => {
       console.warn('Failed to read native launch URL', error);

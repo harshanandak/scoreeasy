@@ -11,7 +11,7 @@ import '../kit/sharelive.css';
 // sheet (native Share plugin → Web Share → clipboard, via src/mobile/share.js).
 // No sign-in needed on the watch side; possession of the token IS the grant.
 
-export default function ShareLiveMatch({ token, teamA, teamB, onClose, onStopSharing }) {
+export default function ShareLiveMatch({ token, teamA, teamB, onClose, onStopSharing, showPublicStatus = true }) {
   const url = watchUrl(token);
   const [copied, setCopied] = useState(false);
   const [shareNote, setShareNote] = useState('');
@@ -110,13 +110,13 @@ export default function ShareLiveMatch({ token, teamA, teamB, onClose, onStopSha
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
-        className="mono-sheet kit-share-sheet"
+        className="kit-share-sheet"
         onKeyDown={handleKeyDown}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="kit-share-grab" aria-hidden="true" />
         <div className="kit-share-livebar">
-          <span className="kit-live-pill">Live · public</span>
+          {showPublicStatus && <span className="kit-live-pill">Live · public</span>}
           <button ref={doneRef} type="button" onClick={onClose} className="se-ctl">Done</button>
         </div>
         <h2 id={headingId}>Share the live score</h2>
@@ -155,4 +155,5 @@ ShareLiveMatch.propTypes = {
   teamB: PropTypes.string,
   onClose: PropTypes.func.isRequired,
   onStopSharing: PropTypes.func,
+  showPublicStatus: PropTypes.bool,
 };

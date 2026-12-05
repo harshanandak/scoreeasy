@@ -1,0 +1,47 @@
+.tv-board {
+  --tv-pad: clamp(16px, 3vw, 72px);
+  display: grid; grid-template-rows: auto minmax(min-content, 1fr) auto;
+  gap: clamp(12px, 2.2vh, 32px); min-height: 100dvh;
+  padding: max(14px, var(--se-safe-top)) var(--tv-pad) max(14px, var(--se-safe-bottom));
+  /* The projector needs the Kit scrim's ink as a fully opaque surface in either theme. */
+  background-color: var(--se-color-on-gold);
+  background-color: rgb(from var(--se-color-scrim) r g b / 1);
+  color: var(--se-color-inverse); font-family: var(--se-font-sans);
+}
+.tv-header, .tv-controls, .tv-identity, .tv-brand { display: flex; align-items: center; gap: 12px; }
+.tv-header { justify-content: space-between; }
+.tv-header h1 { font: 800 clamp(1.45rem, 3vw, 4.6rem)/1 var(--se-font-display); letter-spacing: -.035em; }
+.tv-identity .kit-badge { width: clamp(42px, 5vw, 110px); height: auto; aspect-ratio: 1; border-radius: 24%; }
+.tv-identity .kit-badge svg { width: 66%; height: 66%; }
+.tv-brand { gap: 5px; margin-bottom: 5px; font: 650 clamp(.75rem, 1vw, 1.25rem) var(--se-font-sans); }
+.tv-brand .kit-brand-mark { color: inherit; }
+.tv-status { display: flex; align-items: center; gap: .5em; text-transform: uppercase;
+  font: 650 clamp(.7rem, 1.2vw, 2rem)/1 var(--se-font-mono); letter-spacing: .06em; }
+.tv-status[data-live="true"]::before { content: ''; height: .6em; aspect-ratio: 1; background: var(--se-color-live-soft); border-radius: 50%; }
+.tv-board :focus-visible { outline: 3px solid var(--se-color-inverse); outline-offset: 3px; }
+.tv-board .broadcast-teams { gap: clamp(8px, 1vw, 22px); }
+.tv-board .broadcast-team, .tv-board .broadcast-innings { padding: clamp(20px, 4vw, 88px); gap: clamp(8px, 2vh, 32px); }
+.tv-board .broadcast-team h2, .tv-board .broadcast-innings h2 {
+  font-size: clamp(1.4rem, 3.7vw, 6rem); line-height: 1.05; }
+.tv-board .broadcast-team > strong, .tv-board .broadcast-innings > strong {
+  font-size: clamp(4.2rem, min(18vw, 32vh), 30rem); }
+.tv-board .broadcast-detail, .tv-board .broadcast-innings-meta, .tv-board .broadcast-facts h2 {
+  font-size: clamp(.85rem, 1.6vw, 2.5rem); }
+.tv-board .broadcast-facts strong { font-size: clamp(1.75rem, 3vw, 4.8rem); }
+.tv-board .broadcast-cricket { grid-template-rows: 1fr auto; }
+.tv-board .broadcast-innings { padding-block: clamp(14px, 2.5vh, 46px); gap: clamp(8px, 1.2vh, 22px); }
+.tv-board .broadcast-innings > strong { font-size: clamp(4.2rem, min(16vw, 24vh), 24rem); }
+.tv-board .broadcast-mat { gap: 0; }
+.tv-board .broadcast-raid { width: clamp(48px, 8vw, 180px); }
+.tv-board .broadcast-raid b { font-size: clamp(1.5rem, 3vw, 5rem); }
+.tv-board .broadcast-squad { gap: .6em; }
+.tv-board .broadcast-squad i { width: clamp(4px, .7vw, 16px); }
+.tv-board .broadcast-squad small { font-size: clamp(.7rem, 1.2vw, 2.2rem); }
+.tv-context { min-width: 0; overflow-wrap: anywhere; }
+.tv-context p { font: 750 clamp(1.25rem, 2.8vw, 4.5rem)/1.15 var(--se-font-display); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .tv-board .broadcast-teams:not(.broadcast-mat) { grid-template-columns: 1fr; }
+  .tv-board .broadcast-team:not(.broadcast-mat .broadcast-team) { grid-template-columns: 1fr auto; align-items: center; }
+  .tv-board .broadcast-detail { grid-column: 1 / -1; }
+  .tv-board .broadcast-mat .broadcast-team { padding-inline: 10px; }
+}

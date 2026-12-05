@@ -49,17 +49,7 @@ export function BoardBar({ canUndo, undoHint, onUndo, sheetId, sheetOpen, onMore
         <span className="sb-undo-t">Undo</span>
         <span className="sb-undo-w">{canUndo ? undoHint : 'Nothing to undo'}</span>
       </button>
-      <button
-        type="button"
-        className="se-ctl sb-more"
-        aria-label={moreLabel}
-        aria-haspopup="dialog"
-        aria-expanded={sheetOpen}
-        aria-controls={sheetId}
-        onClick={onMore}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19" cy="12" r="2.2" /></svg>
-      </button>
+      <BoardMoreButton label={moreLabel} sheetId={sheetId} open={sheetOpen} onClick={onMore} />
     </div>
   );
 }
@@ -73,6 +63,19 @@ BoardBar.propTypes = {
   sheetId: PropTypes.string.isRequired,
   sheetOpen: PropTypes.bool.isRequired,
   onMore: PropTypes.func.isRequired,
+};
+
+export function BoardMoreButton({ label = 'Match options', sheetId, open, onClick, buttonRef }) {
+  return (
+    <button type="button" ref={buttonRef} className="se-ctl sb-more" aria-label={label}
+      aria-haspopup="dialog" aria-expanded={open} aria-controls={sheetId} onClick={onClick}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19" cy="12" r="2.2" /></svg>
+    </button>
+  );
+}
+BoardMoreButton.propTypes = {
+  label: PropTypes.string, sheetId: PropTypes.string, open: PropTypes.bool.isRequired,
+  onClick: PropTypes.func.isRequired, buttonRef: PropTypes.object,
 };
 
 /** A hairline group of rows inside the options sheet. */
@@ -103,9 +106,9 @@ export function BoardOptionsSheet({ id, open, onClose, live, onDiscard, children
         </div>
         {live && <div className="sb-sheet-live">{live}</div>}
         {children}
-        <BoardSheetGroup>
+        {onDiscard && <BoardSheetGroup>
           <button type="button" className="sb-row sb-row-danger" onClick={() => { onClose(); onDiscard(); }}>Discard match</button>
-        </BoardSheetGroup>
+        </BoardSheetGroup>}
       </div>
     </div>
   );
@@ -116,6 +119,6 @@ BoardOptionsSheet.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   live: PropTypes.node,
-  onDiscard: PropTypes.func.isRequired,
+  onDiscard: PropTypes.func,
   children: PropTypes.node,
 };

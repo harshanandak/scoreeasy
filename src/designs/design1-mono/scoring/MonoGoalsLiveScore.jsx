@@ -3,7 +3,6 @@ import { useGoalsPeriodClock } from '../../../hooks/useGoalsPeriodClock';
 import GoalsPeriodControls from './GoalsPeriodControls';
 import TeamGoalsBoard from './TeamGoalsBoard';
 import { useTeamColours } from './useTeamColours';
-import { DEFAULT_TEAM_COLOURS } from '../../../lib/teamColour';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isGoalsMatchDecided } from '../../../utils/goalsScoring';
 import { useWakeLock } from '../../../hooks/useWakeLock';
@@ -72,7 +71,9 @@ export default function MonoGoalsLiveScore() {
   const [history, setHistory] = useState([]);
   const [periodState, setPeriodState] = useState(null);
   const periodTime = useGoalsPeriodClock(periodState);
-  const colourStyle = useTeamColours(DEFAULT_TEAM_COLOURS.a, DEFAULT_TEAM_COLOURS.b, sport);
+  const colorA = tournament?.teams?.find(t => t.id === match?.team1Id)?.color;
+  const colorB = tournament?.teams?.find(t => t.id === match?.team2Id)?.color;
+  const colourStyle = useTeamColours(colorA, colorB, sport);
   const [hasChanges, setHasChanges] = useState(false);
   const [sidesSwapped, setSidesSwapped] = useState(false);
   const [scoreAnimKey, setScoreAnimKey] = useState({ left: 0, right: 0 });
@@ -446,8 +447,8 @@ export default function MonoGoalsLiveScore() {
     clientMatchId: liveClientMatchId,
     sport,
     scorecardKind: 'goals',
-    teamA: { name: team1Name },
-    teamB: { name: team2Name },
+    teamA: { name: team1Name, color: colorA },
+    teamB: { name: team2Name, color: colorB },
   };
 
   // Side swap helpers

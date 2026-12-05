@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation } from 'convex/react';
 import { api } from '../../../../convex/_generated/api';
 import { getReporterId } from '../../../lib/live/reporterId';
+
+import './watchMatch.css';
 
 // Signed-out report affordance for the public watch page (q7k / Apple 1.2).
 // A spectator flags objectionable content by share token + reason; the backend
@@ -22,6 +24,16 @@ export default function ReportMatch({ token }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
 
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (open) {
+      const sheet = dialog.current;
+      if (sheet.showModal) sheet.showModal();
+      else sheet.setAttribute('open', '');
+      return () => sheet.close?.();
+    }
+  }, [open]);
+
   const submit = async (reason) => {
     setOpen(false);
     setDone(true);
@@ -32,67 +44,18 @@ export default function ReportMatch({ token }) {
     }
   };
 
-  if (done) {
-    return (
-      <p style={{ fontSize: '0.75rem', color: 'var(--se-color-ink-muted)', textAlign: 'center' }}>
-        Thanks — this match has been reported for review.
-      </p>
-    );
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mono-btn"
-        style={{ fontSize: '0.75rem', color: 'var(--se-color-ink-muted)' }}
-      >
-        Report
-      </button>
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Report match"
-          className="mono-sheet-backdrop"
-          style={{
-            position: 'fixed', inset: 0, zIndex: 60, display: 'flex',
-            alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(0,0,0,0.45)',
-          }}
-          onClick={() => setOpen(false)}
-        >
-          <div
-            className="mono-card"
-            style={{
-              background: 'var(--background)', width: '100%', maxWidth: 440,
-              borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20,
-              display: 'flex', flexDirection: 'column', gap: 8,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p style={{ fontSize: '0.75rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--se-color-ink-muted)', marginBottom: 4 }}>
-              Report this match
-            </p>
-            {REASONS.map((r) => (
-              <button
-                key={r.value}
-                type="button"
-                onClick={() => submit(r.value)}
-                className="mono-btn"
-                style={{ width: '100%', textAlign: 'left' }}
-              >
-                {r.label}
-              </button>
-            ))}
-            <button type="button" onClick={() => setOpen(false)} className="mono-btn" style={{ width: '100%' }}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-    </>
-  );
+  if (done) return <p className="watch-note" role="status">Thanks — this match has been reported for review.</p>;
+  return <>
+    <button type="button" className="watch-link" onClick={() => setOpen(true)}>Report</button>
+    {open && <dialog ref={dialog} className="watch-report" aria-label="Report match"
+      onCancel={() => setOpen(false)} onClick={event => { if (event.target === dialog.current) setOpen(false); }}>
+      <div><h2>Report this match</h2>
+        {REASONS.map(reason => <button type="button" className="watch-report-reason" key={reason.value}
+          onClick={() => submit(reason.value)}>{reason.label}</button>)}
+        <button type="button" className="se-ctl" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </dialog>}
+  </>;
 }
 
 ReportMatch.propTypes = {

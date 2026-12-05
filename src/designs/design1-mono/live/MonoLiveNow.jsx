@@ -11,9 +11,10 @@ import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import { KitTop, KitWash, SportBadge } from '../kit/KitParts';
 import { liveStatus, updateAge } from './liveStatus';
 import '../kit/live.css';
+import './watchMatch.css';
 
 // Badminton counts games, not sets (the scorer says "Game 2 · Games 1–0"); one is singular.
-const SET_UNIT = { badminton: 'game' };
+const SET_UNIT = { badminton: 'game', tabletennis: 'game' };
 const setCount = (sport, n) => `${n} ${SET_UNIT[sport] || 'set'}${n === 1 ? '' : 's'}`;
 
 function EmptyLive() {
@@ -97,16 +98,20 @@ function LiveFeed() {
   );
 }
 
-export default function MonoLiveNow() {
+export default function MonoLiveNow({ publicFeedAvailable = false }) {
   const { cloudAuthAvailable } = useAuth();
   return (
     <div className="kit-screen kit-live-screen" data-screen="live">
       <KitWash from={sportIdentity('hockey')?.tint} to={sportIdentity('kabaddi')?.tint} />
-      <KitTop title="Live" />
+      <KitTop title="Live">{publicFeedAvailable && <nav className="watch-nav" aria-label="Site">
+        <Link className="watch-link" to="/">Home</Link>
+        <Link className="watch-link" to="/play">Score a match</Link>
+      </nav>}</KitTop>
       <h1 className="kit-title">Live now</h1>
       <ErrorBoundary fallback={<EmptyLive />} captureToSentry={false}>
-        {cloudAuthAvailable ? <LiveFeed /> : <EmptyLive />}
+        {publicFeedAvailable || cloudAuthAvailable ? <LiveFeed /> : <EmptyLive />}
       </ErrorBoundary>
     </div>
   );
 }
+MonoLiveNow.propTypes = { publicFeedAvailable: PropTypes.bool };
