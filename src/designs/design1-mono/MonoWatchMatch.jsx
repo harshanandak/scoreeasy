@@ -22,14 +22,14 @@ import { kabaddiWatchMatch } from '../../utils/kabaddiBroadcast';
 // Stats tabs are driven entirely by the always-current getByToken snapshot.
 // ───────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useQuery, usePaginatedQuery, useConvexConnectionState } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
 import { BrandMark, SportBadge } from './kit/KitParts';
 import { sportIdentityVars } from '../../lib/sportIdentity';
-import ShareLiveMatch from './live/ShareLiveMatch';
+import SpectatorOptions from './live/SpectatorOptions';
 import BroadcastTeams from './live/BroadcastTeams';
 import ReportMatch from './live/ReportMatch';
 import { getSportById } from '../../models/sportRegistry';
@@ -84,7 +84,7 @@ function formatClock(at) {
   return `${hh}:${mm}`;
 }
 
-function PinnedScorebug({ snapshot, meta, now }) {
+function PinnedScorebug({ snapshot, meta, now, options }) {
   const sport = getSportById(snapshot.sport);
   const { periodClock: clock, periodLabel, status } = snapshot;
   const final = status === 'final';
@@ -109,12 +109,13 @@ function PinnedScorebug({ snapshot, meta, now }) {
         <SportBadge sportId={snapshot.sport} />
         <div><h1>{sport.name}</h1>{period && <p>{period}</p>}</div>
         <span className={badge === 'LIVE' ? 'kit-live-status' : 'kit-live-paused'}>{badge}</span>
+        {options}
       </div>
       <BroadcastTeams snapshot={snapshot} meta={meta} />
     </header>
   );
 }
-PinnedScorebug.propTypes = { snapshot: PropTypes.object.isRequired, meta: PropTypes.object, now: PropTypes.number.isRequired };
+PinnedScorebug.propTypes = { snapshot: PropTypes.object.isRequired, meta: PropTypes.object, now: PropTypes.number.isRequired, options: PropTypes.node };
 
 /**
  * The Feed: list of public events (timestamp + description + score-after),
@@ -364,7 +365,12 @@ function WatchMatchPage({ onRetry }) {
   }, [location.pathname, location.search, location.hash, navigate]);
   const exitTv = useCallback(() => setTv(false), [setTv]);
   useTvControls(tv, exitTv);
-  const tvButton = <button type="button" className="se-ctl watch-tv-control" onClick={() => setTv(!tv)}>{tv ? 'Exit TV view' : 'TV / Projector'}</button>;
+  const menuRef = useRef(null);
+  const previousTv = useRef(tv);
+  useEffect(() => {
+    if (previousTv.current !== tv) menuRef.current?.focus();
+    previousTv.current = tv;
+  }, [tv]);
 
   // SPLIT-QUERY CONTRACT (see file header). getByToken is the only per-point
   // reactive surface; getMeta is read-once names; listEvents is paginated.
@@ -385,7 +391,6 @@ function WatchMatchPage({ onRetry }) {
   useEffect(() => { const id = setInterval(() => setViewerNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const [tab, setTab] = useState('Feed');
   const [ctaDismissed, setCtaDismissed] = useState(false);
-  const [sharing, setSharing] = useState(false);
 
   // Give the snapshot SNAPSHOT_WAIT_MS to arrive; after that the skeleton becomes a retry screen.
   // The timer only matters while the snapshot is undefined and is cleared the moment it lands.
@@ -400,7 +405,7 @@ function WatchMatchPage({ onRetry }) {
   // useQuery returns undefined while loading, null when getByToken resolves to
   // not-found/private/removed. Skeleton on undefined (retry screen once the wait runs out);
   // unavailable on null.
-  const waitingView = view => <>{tv && tvButton}{view}</>;
+  const waitingView = view => <>{tv && <button type="button" className="se-ctl" onClick={exitTv}>Exit TV view</button>}{view}</>;
   if (snapshot === undefined) return waitingView(waitedOut ? <LoadFailedScreen onRetry={onRetry} /> : <WatchSkeleton />);
   if (snapshot === null) return waitingView(<UnavailableScreen />);
   if (!getSportById(snapshot.sport)) return waitingView(<UnsupportedSportScreen />);
@@ -412,17 +417,14 @@ function WatchMatchPage({ onRetry }) {
   const isKabaddi = snapshot.sport === 'kabaddi' && (snapshot.kabaddi !== undefined || snapshot.scorecardKind === 'kabaddi');
   const match = isKabaddi ? kabaddiWatchMatch(snapshot, meta, eventRows) : null;
   if (isKabaddi && !match) return waitingView(<UnsupportedSportScreen />);
-  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} token={token} now={viewerNow}
-    onExit={exitTv} connectionStatus={connectionStatus} />;
+  const options = (tv || !kiosk) && <SpectatorOptions buttonRef={menuRef} token={token} teamA={nameA} teamB={nameB}
+    tv={tv} onSwitchView={setTv} />;
+  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} now={viewerNow}
+    options={options} connectionStatus={connectionStatus} />;
   const navigation = !kiosk && <nav className="watch-nav kit-top" aria-label="Site">
     <Link className="kit-brand" to={getHomePath(isAuthenticated)} aria-label="Score Easy home"><BrandMark />Score Easy</Link>
     <Link className="watch-link" to="/live">Live now</Link><Link className="watch-link" to="/play">Score a match</Link>
   </nav>;
-  const actions = !kiosk && <div className="watch-actions">
-    <button type="button" className="se-ctl" onClick={() => setSharing(true)}>Share link</button>
-    {tvButton}
-    {sharing && <ShareLiveMatch token={token} teamA={nameA} teamB={nameB} showPublicStatus={false} onClose={() => setSharing(false)} />}
-  </div>;
   if (match) {
     const roster = ['A', 'B'].map(team => {
       const players = (meta?.players ?? []).filter(p => p.team === team);
@@ -433,7 +435,7 @@ function WatchMatchPage({ onRetry }) {
     return <div className="watch-kabaddi watch-wash" style={sportIdentityVars(snapshot.sport)}>
       <div className="watch-wrap">{navigation}</div>
       <ConnectionBanner status={connectionStatus} />
-      <KabaddiWatch match={match} now={viewerNow} roster={roster} actions={actions} />
+      <KabaddiWatch match={match} now={viewerNow} roster={roster} options={options} />
       {canLoadMore && <div className="kw-load"><p>Showing loaded raids. Score and point totals include the whole match.</p><button type="button" className="se-ctl" onClick={() => loadMore(50)}>Load earlier raids</button></div>}
       <footer className="watch-footer"><ReportMatch token={token} /></footer>
     </div>;
@@ -445,8 +447,7 @@ function WatchMatchPage({ onRetry }) {
       {navigation}
       <div className="watch-pinned watch-wash">
         <ConnectionBanner status={connectionStatus} />
-        <PinnedScorebug snapshot={snapshot} meta={meta} now={viewerNow} />
-        {actions}
+        <PinnedScorebug snapshot={snapshot} meta={meta} now={viewerNow} options={options} />
         {!kiosk && <div className="kit-seg watch-tabs" role="tablist" aria-label="Match views">
           {TABS.map(label => <button type="button" key={label} role="tab" aria-selected={label === tab}
             style={{ minHeight: '44px' }} onClick={() => setTab(label)}>{label}</button>)}

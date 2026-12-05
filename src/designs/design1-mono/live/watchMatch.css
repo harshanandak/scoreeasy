@@ -17,8 +17,10 @@
 .watch-connection { padding: 8px 0; text-align: center; border-bottom: 1px solid var(--se-color-line-soft); }
 .watch-pinned { position: sticky; top: var(--se-safe-top); z-index: 2; background-color: var(--se-color-canvas); }
 .watch-pinned { margin-inline: -16px; padding-inline: 16px; }
-.watch-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 10px 0; }
-.watch-actions .se-ctl, .watch-report .se-ctl { min-height: 48px; border: 1px solid var(--se-color-line-soft); box-shadow: var(--se-lift); }
+.watch-options-host.sb { display: contents; }
+:is(.watch-heading, .kw-top, .tv-controls) .sb-more { flex: none; width: 48px; height: 48px; padding: 0; }
+.watch-tabs { margin-top: 12px; }
+.watch-report .se-ctl { min-height: 48px; border: 1px solid var(--se-color-line-soft); box-shadow: var(--se-lift); }
 .watch-tabs button[aria-selected="true"] { border: 1px solid var(--se-color-line-soft); box-shadow: var(--se-lift); }
 .watch-body { padding-block: 14px; }
 .watch-feed, .watch-card, .watch-empty {

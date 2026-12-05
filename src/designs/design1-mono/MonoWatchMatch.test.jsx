@@ -130,6 +130,12 @@ function renderAt(token = 'ABC123', search = '') {
   );
 }
 
+function selectOption(label) {
+  fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+  const sheet = screen.getByRole('dialog', { name: 'Match options' });
+  fireEvent.click(within(sheet).getByRole('button', { name: label }));
+}
+
 describe('TV / Projector', () => {
   it.each([
     [VOLLEY_SNAPSHOT, 'SET 2'],
@@ -151,12 +157,11 @@ describe('TV / Projector', () => {
       expect(team.getByText(String(snapshot[`points${side}`]))).toBeInTheDocument();
     }
     expect(board.getByText(detail, { exact: false })).toBeInTheDocument();
-    const link = board.getByRole('link', { name: 'Scan to follow live' });
-    expect(link).toHaveAttribute('href', 'https://scoreeasy.app/live/ABC123');
-    expect(link.querySelector('svg')).toBeTruthy();
+    expect(board.queryByRole('link', { name: 'Scan to follow live' })).toBeNull();
+    expect(board.getByRole('button', { name: 'Match options' })).toHaveAttribute('aria-haspopup', 'dialog');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.getByTestId('current-search').textContent).toBe('?hall=west');
-    expect(screen.getByRole('button', { name: 'TV / Projector' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
   });
 
   it('shows kabaddi raid and mat state, releases the screen lock when exiting', async () => {
@@ -167,13 +172,14 @@ describe('TV / Projector', () => {
     const request = vi.fn().mockResolvedValue({ release });
     vi.spyOn(window, 'navigator', 'get').mockReturnValue(Object.assign(Object.create(navigator), { wakeLock: { request } }));
     renderAt();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector view' })));
     expect(request).toHaveBeenCalledWith('screen');
     expect(screen.getByText(/Raid 1/)).toBeInTheDocument();
     expect(screen.getAllByText('5 on mat')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Exit TV view' }));
+    selectOption('Exit TV view');
     expect(release).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'TV / Projector' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
   });
 
   it('releases a pending wake lock if sharing stops and the viewer leaves TV mode', async () => {
@@ -198,7 +204,7 @@ describe('TV / Projector', () => {
     Date.now.mockReturnValue(6000);
     renderAt();
     expect(screen.getByLabelText('Raid clock: 25 seconds')).toHaveTextContent('25');
-    fireEvent.click(screen.getByRole('button', { name: 'TV / Projector' }));
+    selectOption('TV / Projector view');
     const tv = within(screen.getByRole('main', { name: 'TV scoreboard' }));
     expect(tv.getByLabelText('Raid clock: 25 seconds')).toHaveTextContent('25');
     expect(tv.getAllByText('7 on mat')).toHaveLength(2);
@@ -528,19 +534,43 @@ describe('MonoWatchMatch', () => {
     expect(within(siteNav).getByRole('link', { name: 'Score a match' })).toHaveAttribute('href', '/play');
   });
 
-  it('lets a spectator copy the ordinary watch link from the Kit share sheet', async () => {
+  it.each(['', '?tv=1'])('shares the ordinary watch link from the options menu on %s', async (search) => {
     mocks.snapshot = VOLLEY_SNAPSHOT;
     mocks.meta = META;
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(window, 'navigator', 'get').mockReturnValue(Object.assign(Object.create(navigator), { clipboard: { writeText } }));
-    renderAt();
-    fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
+    renderAt('ABC123', search);
+    selectOption('Share live score');
     const sheet = within(screen.getByRole('dialog', { name: 'Share the live score' }));
+    expect(sheet.getByLabelText('QR code to open the live match')).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
     await act(async () => fireEvent.click(sheet.getByRole('button', { name: 'Copy link' })));
     expect(writeText).toHaveBeenCalledWith('https://scoreeasy.app/live/ABC123');
     expect(sheet.queryByRole('button', { name: 'Stop sharing' })).toBeNull();
-    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    fireEvent.keyDown(sheet.getByRole('button', { name: 'Done' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
+    expect(screen.getByTestId('current-search').textContent).toBe(search);
+  });
+
+  it.each(['Escape', 'Done', 'backdrop'])('closes the TV options with %s before leaving the broadcast', (method) => {
+    mocks.snapshot = VOLLEY_SNAPSHOT;
+    mocks.meta = META;
+    renderAt('ABC123', '?tv=1');
+    const menu = screen.getByRole('button', { name: 'Match options' });
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(done).toHaveFocus();
+    if (method === 'Escape') fireEvent.keyDown(done, { key: 'Escape' });
+    else if (method === 'Done') fireEvent.click(done);
+    else fireEvent.click(screen.getByRole('button', { name: 'Close match options' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('current-search').textContent).toBe('?tv=1');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.getByTestId('current-search').textContent).toBe('');
   });
 
   it('does not render the brand bar in kiosk mode', () => {

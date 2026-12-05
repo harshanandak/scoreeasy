@@ -16,7 +16,7 @@ export function useTvControls(enabled, exit) {
       finally { pending = false; }
     };
     const onKey = event => {
-      if (event.key === 'Escape') exit();
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) exit();
     };
     void keepAwake();
     window.addEventListener('keydown', onKey);

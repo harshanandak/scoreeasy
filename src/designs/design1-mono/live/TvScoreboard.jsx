@@ -1,8 +1,6 @@
 import PropTypes from 'prop-types';
-import { QRCodeSVG } from 'qrcode.react';
 import { sportIdentityVars } from '../../../lib/sportIdentity';
 import BroadcastTeams, { KabaddiTeams } from './BroadcastTeams';
-import { watchUrl } from '../../../lib/live/watchUrl';
 import { clockRemaining, formatPeriodClock } from '../../../utils/goalsPeriods';
 import { clockText, liveNow } from '../../../utils/kabaddiLiveModel';
 import { ABANDONED_LABEL, isAbandoned } from '../../../utils/matchOutcome';
@@ -45,10 +43,9 @@ function matchDetail(snapshot, kabaddi, now) {
   return periodLabel;
 }
 
-export default function TvScoreboard({ snapshot, meta, match, now, token, onExit, connectionStatus }) {
+export default function TvScoreboard({ snapshot, meta, match, now, options, connectionStatus }) {
   const sport = getSportById(snapshot.sport);
   const kabaddi = match ? liveNow(match, now) : null;
-  const mobileUrl = watchUrl(token);
   const status = statusLabel(snapshot, kabaddi, now);
   return (
     <main className="tv-board watch-wash" aria-label="TV scoreboard" style={sportIdentityVars(snapshot.sport)}>
@@ -58,22 +55,18 @@ export default function TvScoreboard({ snapshot, meta, match, now, token, onExit
         </div>
         <div className="tv-controls">
           <span className="tv-status" data-live={status === 'Live' && connectionStatus === 'online'}>{connectionStatus === 'online' ? status : connectionStatus}</span>
-          <button type="button" className="se-ctl tv-exit" onClick={onExit}>Exit TV view</button>
+          {options}
         </div>
       </header>
       {kabaddi ? <KabaddiTeams live={kabaddi} meta={meta} /> : <BroadcastTeams snapshot={snapshot} meta={meta} />}
       <footer className="tv-footer">
         <div className="tv-context"><p>{snapshot.sport === 'cricket' ? `Innings ${snapshot.currentUnit}` : matchDetail(snapshot, kabaddi, now)}</p></div>
-        <a className="tv-qr" href={mobileUrl} aria-label="Scan to follow live">
-          <QRCodeSVG value={mobileUrl} size={192} marginSize={4} aria-hidden="true" />
-          <span>Scan to follow live</span>
-        </a>
       </footer>
     </main>
   );
 }
 TvScoreboard.propTypes = {
   snapshot: PropTypes.object.isRequired, meta: PropTypes.object, match: PropTypes.object,
-  now: PropTypes.number.isRequired, token: PropTypes.string.isRequired, onExit: PropTypes.func.isRequired,
+  now: PropTypes.number.isRequired, options: PropTypes.node.isRequired,
   connectionStatus: PropTypes.string.isRequired,
 };
