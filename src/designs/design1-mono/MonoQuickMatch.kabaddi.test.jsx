@@ -72,13 +72,44 @@ describe('kabaddi raid route', () => {
 
   it('shows no clocks or bonus for Quick casual and scores a one-touch raid in two taps', () => {
     render(<MonoQuickMatch />);
-    expect(screen.queryByRole('button', { name: /Bonus line/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bonus +1' })).toBeNull();
     expect(screen.queryByText(/second clock/)).toBeNull();
     expect(screen.queryByRole('button', { name: /clock|0:00/i })).toBeNull();
     start();
     fireEvent.click(within(screen.getByRole('group', { name: 'Quick touch count' })).getByRole('button', { name: '+1' }));
     expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
     expect(ctx.draft.kabaddi.state.mat.map(m => m.length)).toEqual([5, 5]);
+  });
+
+  it('puts the quick counts in a labelled row and opens the available 3+ counts without scoring', () => {
+    render(<MonoQuickMatch />); start();
+    const counts = screen.getByRole('group', { name: 'Quick touch count' });
+    expect(counts).toHaveAttribute('aria-describedby', screen.getByText('Touches · back safe').id);
+    const more = within(counts).getByRole('button', { name: '3+' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    expect(within(counts).getByRole('button', { name: /1 \/ 2/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
+    fireEvent.click(within(counts).getByRole('button', { name: '+4' }));
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('4');
+    expect(ctx.draft.kabaddi.state.mat[1]).toHaveLength(5);
+  });
+
+  it('keeps named defender marks pending and preserves the engine readback on landing', () => {
+    const format = { kabaddiRules: resolveKabaddiRules('standard') };
+    ctx.draft.format = format;
+    ctx.draft.kabaddi = createKabaddiMatch({ format, names: ['Royals', 'Strikers'], rosters: [[], ['Maya', 'Asha']] });
+    render(<MonoQuickMatch />); start();
+    expect(screen.queryByRole('group', { name: 'Quick touch count' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Maya' }));
+    expect(screen.getByRole('button', { name: 'Maya, touched' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('1 pending')).toBeInTheDocument();
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('0');
+    const endings = screen.getByRole('group', { name: 'Or the raid ended' });
+    expect(within(endings).getByRole('button', { name: /Tackled.*1 touch not counted/ })).toBeEnabled();
+    fireEvent.click(within(endings).getByRole('button', { name: /Back safe/ }));
+    expect(screen.getByLabelText('Royals score')).toHaveTextContent('1');
+    expect(screen.getByText('Recorded').closest('[role=status]')).toHaveTextContent(/Recorded.*Raid 1.*Undo reopens it.*Maya out/);
   });
 
   it('restores live marks and reopens a landed raid after refresh', () => {
