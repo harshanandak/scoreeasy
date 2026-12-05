@@ -1,14 +1,28 @@
 name: Cloudflare Worker Production
 
-# Production deploy of the scoreeasy Worker (assets-only Vite SPA) on push to
-# master. Modeled on harshanandak/Zwapit. The Convex BACKEND is deployed here too
-# (`convex deploy --cmd`) so backend + frontend ship together on every merge — a
-# referenced-but-undeployed function can't reach prod. See docs/DEPLOY.md. The job
-# fails if required deployment inputs are missing.
+# Production deploy of the scoreeasy Worker (assets-only Vite SPA) on pushes to
+# master that change deployable paths, or on manual dispatch from master. Convex
+# deploys first (`convex deploy --cmd`) so backend and frontend ship together.
+# See docs/DEPLOY.md. The job fails if required deployment inputs are missing.
 
 on:
   push:
     branches: [master]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'convex/**'
+      - 'worker/**'
+      - 'index.html'
+      - 'package.json'
+      - 'bun.lock'
+      - 'vite.config.js'
+      - 'wrangler.jsonc'
+      - '.github/workflows/cloudflare-worker-production.yml'
+      - '!src/**/*.test.*'
+      - '!src/test/**'
+      - '!convex/**/*.test.*'
+      - '!worker/**/*.test.*'
   workflow_dispatch:
 
 permissions:

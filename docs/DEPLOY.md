@@ -7,7 +7,12 @@ production backend URL. PR previews select a shared or isolated backend below.
 
 ## Production: `.github/workflows/cloudflare-worker-production.yml`
 
-On push to `master`:
+Production runs on pushes to `master` that change app, backend, Worker, or
+deployment inputs listed in the workflow. Test-only, docs-only, and
+prototype-only pushes do not trigger it. For a manual deploy, use **Run workflow**
+on `master`.
+
+Each production run:
 
 1. Type-check and run the full test suite.
 2. `convex deploy --cmd 'bun run build' --cmd-url-env-var-name VITE_CONVEX_URL`
@@ -16,9 +21,11 @@ On push to `master`:
 
 ## PR previews: `.github/workflows/cloudflare-worker-preview.yml`
 
-Same-repository, non-draft PRs run on open, push, reopen, and draft/readiness
-changes. Drafts and forked PRs skip deployment. The workflow checks out the PR
-head with full history and compares the PR base and head using
+Add the `preview` label to a same-repository, non-draft PR to deploy a preview.
+Pushes refresh it while the label is present. Drafts, forks, and PRs without
+the label skip deployment. Removing the label stops future refreshes. For an
+eligible PR, the workflow checks out the PR head with full history and compares
+the PR base and head using
 `git diff --name-only --no-renames -z <base>...<head>`.
 
 - Changes under `convex/` or to `bun.lock`, or a `package.json` change to a field
