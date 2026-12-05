@@ -20,8 +20,10 @@ const key = 'se_quickmatch_draft_basketball_3101';
 const board = () => document.querySelector('[data-goals-board]');
 const undo = () => screen.getByRole('button', { name: 'Undo last action' });
 const score = name => screen.getByLabelText(`${name} score`);
+const choose = name => screen.getByRole('button', { name: `Choose points for ${name}` });
 const add = (name, value) => {
   act(() => vi.advanceTimersByTime(200));
+  fireEvent.click(choose(name));
   fireEvent.click(screen.getByRole('button', { name: `Add +${value} for ${name}` }));
 };
 function seed(extra = {}) {
@@ -39,7 +41,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Basketball on the shared goals board', () => {
-  it('restores black v yellow, six registry actions, the basketball chip and countdown', () => {
+  it('restores black v yellow, two idle cards, the Kit badge and countdown', () => {
     render(<MonoQuickMatch />);
     const colours = deriveTeamColours('#111111', '#facc15');
     expect(board().style.getPropertyValue('--team-a-core')).toBe(colours.A.core);
@@ -48,13 +50,30 @@ describe('Basketball on the shared goals board', () => {
     expect(screen.getByText('40 min match · No draws')).toBeInTheDocument();
     for (const name of ['Hoops', 'Dunkers']) {
       const team = screen.getByRole('group', { name: `Score for ${name}` });
-      expect(within(team).getAllByRole('button')).toHaveLength(3);
-      expect(team.querySelector('.tgb-sport-mark')).toBeNull();
+      expect(within(team).getAllByRole('button')).toEqual([choose(name)]);
+      expect(team.querySelector('.kit-badge')).toBeNull();
     }
-    expect(board().querySelector('.tgb-sport .tgb-sport-mark')).toBeInTheDocument();
+    expect(board().querySelector('.sb-top .kit-badge')).toBeInTheDocument();
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('39:48');
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('39:47');
+    expect(undo()).toBeDisabled();
+  });
+
+  it('opens only the selected panel and exits without scoring on cancel or Escape', () => {
+    render(<MonoQuickMatch />);
+    fireEvent.click(choose('Hoops'));
+    const picker = screen.getByRole('group', { name: 'Points for Hoops' });
+    expect(within(picker).getAllByRole('button').map(button => button.textContent)).toEqual(['1', '2', '3']);
+    expect(screen.getByRole('heading', { name: /Hoops/ })).toHaveFocus();
+    expect(choose('Dunkers')).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel points for Hoops' }));
+    expect(choose('Hoops')).toHaveFocus();
+    fireEvent.click(choose('Dunkers'));
+    fireEvent.keyDown(screen.getByRole('heading', { name: /Dunkers/ }), { key: 'Escape' });
+    expect(choose('Dunkers')).toHaveFocus();
+    expect(score('Hoops')).toHaveTextContent('52');
+    expect(score('Dunkers')).toHaveTextContent('49');
     expect(undo()).toBeDisabled();
   });
 
@@ -77,14 +96,13 @@ describe('Basketball on the shared goals board', () => {
 
   it('restarts consecutive score bumps without replacing the focused action', () => {
     render(<MonoQuickMatch />);
-    const button = screen.getByRole('button', { name: 'Add +3 for Hoops' });
-    button.focus(); add('Hoops', 3);
+    choose('Hoops').focus(); add('Hoops', 3);
     const first = score('Hoops');
     add('Hoops', 3);
     expect(score('Hoops')).not.toBe(first);
     expect(score('Hoops')).toHaveClass('tgb-moment');
     expect(score('Hoops')).toHaveTextContent('58');
-    expect(button).toHaveFocus();
+    expect(choose('Hoops')).toHaveFocus();
   });
 
   it('restores the real saved +3 draft, then corrects and undoes through both history entries', () => {
@@ -128,7 +146,7 @@ describe('Basketball on the shared goals board', () => {
     mounted.unmount(); render(<MonoQuickMatch />);
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent("Time's up!");
     fireEvent.click(screen.getByRole('button', { name: 'Keep scoring' }));
-    for (const button of board().querySelectorAll('.tgb-actions button')) expect(button).toBeDisabled();
+    for (const name of ['Hoops', 'Dunkers']) expect(choose(name)).toBeDisabled();
     expect(undo()).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'End match' })));
@@ -142,7 +160,7 @@ describe('Basketball on the shared goals board', () => {
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent("Time's up!");
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Deciding score needed')).toBeInTheDocument();
-    for (const button of board().querySelectorAll('.tgb-actions button')) expect(button).toBeEnabled();
+    for (const name of ['Hoops', 'Dunkers']) expect(choose(name)).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     expect(screen.getByRole('dialog')).toHaveTextContent(/abandoned.*no result/i);
     fireEvent.click(screen.getByRole('button', { name: 'Keep scoring' }));
@@ -150,10 +168,10 @@ describe('Basketball on the shared goals board', () => {
     add('Dunkers', 2);
     expect(score('Dunkers')).toHaveTextContent('51');
     fireEvent.click(screen.getByRole('button', { name: 'Keep scoring' }));
-    for (const button of board().querySelectorAll('.tgb-actions button')) expect(button).toBeDisabled();
+    for (const name of ['Hoops', 'Dunkers']) expect(choose(name)).toBeDisabled();
     fireEvent.click(undo());
     expect(score('Dunkers')).toHaveTextContent('49');
-    expect(screen.getByRole('button', { name: 'Add +3 for Hoops' })).toBeEnabled();
+    expect(choose('Hoops')).toBeEnabled();
     expect(document.querySelector('.tgb-moment')).toBeNull();
   });
 

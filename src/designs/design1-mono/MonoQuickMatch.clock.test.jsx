@@ -26,7 +26,7 @@ vi.mock('../../utils/storage', () => ({
 const { default: MonoQuickMatch } = await import('./MonoQuickMatch');
 const scorer = () => <StrictMode><MonoQuickMatch /></StrictMode>;
 const tick = (seconds) => act(() => vi.advanceTimersByTime(seconds * 1000));
-const setsClock = () => document.querySelector('.tsb-meta');
+const setsClock = () => screen.getByRole('group', { name: 'Match progress' });
 const draftCalls = () => storage.saveData.mock.calls.filter(([key]) => key.startsWith('se_quickmatch_draft_'));
 
 function seed(sport, extra = {}) {

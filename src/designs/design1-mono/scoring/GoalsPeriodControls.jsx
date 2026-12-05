@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { AppScoringConfirmDialog } from '../components/AppScoringPrompt';
 import './goalsPeriods.css';
 
-export default function GoalsPeriodControls({ state, remaining, onAction, onFinish, locked = false, tied = false }) {
+export default function GoalsPeriodControls({ state, remaining, onAction, onFinish, onPeriodEnded, locked = false, tied = false }) {
   const [confirm, setConfirm] = useState(false);
   const prompted = useRef(null);
   const zero = state.phase === 'playing' && remaining === 0;
@@ -27,8 +27,13 @@ export default function GoalsPeriodControls({ state, remaining, onAction, onFini
     {confirm && <AppScoringConfirmDialog title={zero ? "Time's up: end period?" : 'End this period?'}
       message={remaining > 0 ? 'This period is ending early. Finishing this match will record Abandoned / no result.' : 'Confirm the referee decision. The clock never ends a period automatically.'}
       cancelLabel="Keep scoring" confirmLabel="Confirm period end" onCancel={() => setConfirm(false)}
-      onConfirm={() => { if (!locked) { setConfirm(false); onAction('endPeriod'); } }} />}
+      onConfirm={() => {
+        if (locked) return;
+        setConfirm(false);
+        onAction('endPeriod');
+        onPeriodEnded?.();
+      }} />}
 
   </div>;
 }
-GoalsPeriodControls.propTypes = { state: PropTypes.object.isRequired, remaining: PropTypes.number.isRequired, onAction: PropTypes.func.isRequired, onFinish: PropTypes.func.isRequired, locked: PropTypes.bool, tied: PropTypes.bool };
+GoalsPeriodControls.propTypes = { state: PropTypes.object.isRequired, remaining: PropTypes.number.isRequired, onAction: PropTypes.func.isRequired, onFinish: PropTypes.func.isRequired, onPeriodEnded: PropTypes.func, locked: PropTypes.bool, tied: PropTypes.bool };

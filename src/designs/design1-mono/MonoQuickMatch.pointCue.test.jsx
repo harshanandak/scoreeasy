@@ -63,7 +63,7 @@ describe('sets board point cue', () => {
     expect(cue()).toBeNull();
     point();
     expect(cue()).toHaveTextContent(`${unit} point · Royals`);
-    expect(cue().closest('.tsb-meta')).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'Match progress' })).toContainElement(cue());
     ctx.draft = structuredClone(ctx.saved);
     view.unmount();
     render(<MonoQuickMatch />);

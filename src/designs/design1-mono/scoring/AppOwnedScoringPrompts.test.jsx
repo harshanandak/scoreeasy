@@ -266,7 +266,7 @@ describe('app-owned scoring prompts', () => {
         expect(source).toContain('className="tsb-big mono-score-animate"');
         const shellCss = readFileSync(`${import.meta.dirname}/boardShell.css`, 'utf8');
         expect(shellCss).toContain('min-height: calc(100dvh - var(--se-safe-top))');
-        expect(shellCss).toContain('min-height: 60px');
+        expect(shellCss).toMatch(/\.sb-bar :is\(\.sb-undo, \.sb-more\)\s*\{[^}]*min-height: 52px/);
         expect(shellCss).toContain('var(--se-safe-bottom)');
         continue;
       }

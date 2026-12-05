@@ -20,7 +20,9 @@ function renderBoard(overrides = {}, wrapper) {
     isLive: false,
     colourStyle: { '--sport-mark': sportMarkMaskUrl('volleyball') },
     halves: halves(),
-    meta: ['Set 2', 'Sets 1–0', '18:42'],
+    progressLabel: 'Set 2',
+    progressValue: '1 – 0',
+    progressDetail: '18:42',
     setHistory: [],
     lastLine: 'Last · point Royals · 22–19',
     canUndo: true,
@@ -41,9 +43,9 @@ const key = (name) => screen.getByRole('button', { name: `Add point for ${name}`
 describe('TeamSetsBoard', () => {
   it('shows the match status once, as plain text', () => {
     renderBoard();
-    const meta = document.querySelector('.tsb-meta');
+    const meta = screen.getByRole('group', { name: 'Match progress' });
     expect(meta).toHaveTextContent('Set 2');
-    expect(meta).toHaveTextContent('Sets 1–0');
+    expect(meta).toHaveTextContent('1 – 0');
     expect(meta).toHaveTextContent('18:42');
     expect(screen.queryByText('Live')).toBeNull();
   });

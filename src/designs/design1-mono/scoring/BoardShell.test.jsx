@@ -39,11 +39,26 @@ describe('BoardBar', () => {
     const undo = screen.getByRole('button', { name: 'Undo last action' });
     expect(undo).toHaveClass('se-ctl');
     expect(undo).toHaveTextContent('back to 3–2');
+    expect(undo).toHaveAccessibleDescription('back to 3–2');
+    expect(undo).toHaveAttribute('title', 'back to 3–2');
+    expect(undo.querySelector('.sr-only')).toHaveTextContent('back to 3–2');
     rerender(<BoardBar canUndo={false} {...props} />);
     expect(undo).toBeDisabled();
     expect(undo).toHaveTextContent('Nothing to undo');
+    expect(undo.querySelector('.sr-only')).toHaveTextContent('Nothing to undo');
+    expect(screen.getByRole('button', { name: 'Match options' })).toHaveTextContent('More');
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(props.onMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the center slot when supplied and a compact two-control row otherwise', () => {
+    const props = { canUndo: true, onUndo: vi.fn(), sheetId: 's', sheetOpen: false, onMore: vi.fn() };
+    const view = render(<BoardBar {...props} progress={<span>Set 2</span>} />);
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('Set 2');
+    expect(screen.getByRole('group', { name: 'Match tools' })).not.toHaveClass('sb-bar-compact');
+    view.rerender(<BoardBar {...props} />);
+    expect(screen.queryByRole('group', { name: 'Match progress' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Match tools' })).toHaveClass('sb-bar-compact');
   });
 });
 

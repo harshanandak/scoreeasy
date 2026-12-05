@@ -515,6 +515,7 @@ export default function MonoGoalsLiveScore() {
         }} onFinish={saveMatch} onDiscard={handleDiscard}
         notice={saveWarning ? <p role="alert">{saveWarning}</p> : null}
         periodControls={<GoalsPeriodControls state={periodState} remaining={periodTime.remaining} onAction={periodAction} onFinish={saveMatch} locked={scoringPrompt.isInteractionLocked} tied={score1 === score2} />}
+        period={periodState}
         live={<LiveBroadcastBar broadcast={live} descriptor={liveDescriptor} enabled={liveEnabled} onEnableChange={setLiveEnabled} />} />
     </>;
   }

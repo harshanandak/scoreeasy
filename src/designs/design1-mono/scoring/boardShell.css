@@ -81,9 +81,12 @@
 .sb-top {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px 6px 18px;
+  gap: 12px;
+  min-height: 82px;
+  padding: 10px 16px 12px;
 }
+
+.sb-top .kit-badge { flex: none; width: 40px; height: 40px; border-radius: 12px; }
 
 .sb-title {
   flex: 1;
@@ -92,9 +95,8 @@
 
 .sb-title b {
   display: block;
-  font-size: 1.06rem;
-  font-weight: 750;
-  letter-spacing: -0.015em;
+  font: 800 clamp(1.05rem, 5vw, 1.3rem)/1.05 var(--se-font-display);
+  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -134,56 +136,59 @@
 }
 
 .sb .sb-finish {
-  padding: 0 16px;
+  flex: none;
+  padding: 0 12px;
   font-size: 0.92rem;
 }
 
 /* ---- bottom thumb zone: undo + options ---- */
-.sb-bar {
+.sb:is([data-team-board], .crb) .sb-bar {
   display: grid;
-  grid-template-columns: 1fr 64px;
-  gap: 12px;
-  padding: 14px 17px 18px 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
 }
 
-.sb .sb-undo,
-.sb .sb-more {
-  min-height: 60px;
+.sb:is([data-team-board], .crb) .sb-bar-compact {
+  grid-template-columns: repeat(2, minmax(0, 28%));
+  justify-content: space-between;
 }
 
-.sb .sb-undo {
+.sb:is([data-team-board], .crb) .sb-bar :is(.sb-undo, .sb-more) {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
-  padding: 0 16px;
-  text-align: left;
+  min-height: 52px;
+  padding: 0 6px;
+  position: relative;
+  font-size: 0.95rem;
+  font-weight: 800;
 }
 
-.sb .sb-more {
+.sb-bar svg { flex: none; width: 19px; height: 19px; }
+
+.sb-progress {
   display: grid;
-  place-items: center;
-  padding: 0;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  gap: 4px;
+  text-align: center;
 }
 
-.sb-undo-t {
-  font-size: 1rem;
-}
-
-.sb-undo-w {
-  margin-left: auto;
-  font-size: 0.84rem;
-  font-weight: 600;
+.sb-progress-label {
   color: var(--sb-ink-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: 700 0.7rem/1.2 var(--se-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.sb-undo:disabled .sb-undo-w {
-  color: inherit;
+.sb-progress-value {
+  font: 800 1.45rem/1 var(--sb-num);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- options sheet: soft surface, hairline groups ---- */

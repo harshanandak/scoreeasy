@@ -3,16 +3,7 @@
    only what is specific to a two-key sets board: the status line, the two team-colour keys, the
    sport mark and the completed-set chips.
 
-   Contrast: the key gradient uses exactly the engine's stops (hi -> core -> lo plus the 7% white
-   sheen it models), and the sport mark is painted in the engine's --team-x-motif. The engine gates
-   the on-colour text at >= 4.6:1 (6.5:1 on bright fills) on every one of those surfaces, with and
-   without the motif under it (src/lib/teamColour.js contrastReport), so no pair can drop below
-   4.5:1. Chrome text is ink or --sb-ink-2 (about 8:1) on the canvas. */
-
-.tsb {
-  /* the engine's 7% white sheen (its contrast gate models exactly this); inverse is the app white */
-  --tsb-sheen: linear-gradient(180deg, color-mix(in srgb, var(--se-color-inverse) 7%, transparent), transparent 40%);
-}
+   The team colour engine gates on-colour contrast on all gradient stops. */
 
 /* reset the keys (plain buttons) */
 .tsb :where(.tsb-key) {
@@ -24,28 +15,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ---- status line + last action: plain text, no boxes ---- */
-.tsb-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  column-gap: 8px;
-  row-gap: 2px;
-  margin: 0;
-  padding: 8px 16px 2px;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.tsb-meta-item + .tsb-meta-item::before {
-  content: '\00b7';
-  margin-right: 8px;
+.tsb-progress-note {
   color: var(--sb-ink-2);
-}
-
-.tsb-meta-item:first-child {
-  font-weight: 750;
+  font-size: 0.75rem;
 }
 
 .tsb-point-cue {
@@ -55,28 +27,19 @@
   color: color-mix(in srgb, var(--se-color-warning) 99%, var(--se-color-ink));
   background: var(--se-color-warning-soft);
   font-weight: 750;
-}
-
-.tsb-last {
-  min-height: 1.6em;
-  margin: 0;
-  padding: 2px 16px 10px;
-  text-align: center;
-  font-size: 0.82rem;
-  color: var(--sb-ink-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 /* ---- the two point keys: bold team-colour gradients, no frame ---- */
 .tsb-keys {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto minmax(120px, 1fr) minmax(32px, auto);
   gap: 10px;
-  padding: 0 14px;
+  row-gap: 2px;
+  padding: 0 16px;
   min-height: 260px;
 }
 
@@ -88,11 +51,12 @@
   min-height: 240px;
   border-radius: 22px;
   box-shadow: inset 0 0 0 1px var(--sb-hair), var(--sb-lift);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  justify-items: center;
   align-items: center;
-  justify-content: center;
-  padding: 44px 8px 22px;
+  padding: 15px 10px 12px;
   text-align: center;
   touch-action: manipulation;
   transition: transform 80ms ease;
@@ -108,57 +72,32 @@
 }
 
 .tsb .tsb-key-a {
-  background: var(--tsb-sheen), linear-gradient(168deg, var(--team-a-hi) 0%, var(--team-a-core) 52%, var(--team-a-lo) 100%);
+  background: linear-gradient(168deg, var(--team-a-hi), var(--team-a-core) 52%, var(--team-a-lo));
   color: var(--team-a-on);
 }
 
 .tsb .tsb-key-b {
-  background: var(--tsb-sheen), linear-gradient(168deg, var(--team-b-hi) 0%, var(--team-b-core) 52%, var(--team-b-lo) 100%);
+  background: linear-gradient(168deg, var(--team-b-hi), var(--team-b-core) 52%, var(--team-b-lo));
   color: var(--team-b-on);
 }
 
-/* "show the game": the sport's ball-and-action mark on the serving key, flying at the net and
-   cropped by the key's inner edge. Engine motif colour, so it can never cost text contrast. */
 .tsb-mark {
-  position: absolute;
-  z-index: -1;
-  bottom: 2%;
-  left: 4%;
-  width: 118%;
-  aspect-ratio: 140 / 100;
-  /* on short keys (360 x 640) the mark shrinks instead of climbing into the numeral; it stays
-     anchored to the bottom and the net-side edge */
-  max-height: 29%;
-  -webkit-mask: var(--sport-mark) right bottom / contain no-repeat;
-  mask: var(--sport-mark) right bottom / contain no-repeat;
-  pointer-events: none;
+  width: 16px;
+  height: 13px;
+  background: currentColor;
+  mask: var(--sport-mark) center / contain no-repeat;
 }
 
-.tsb-key[data-side='right'] .tsb-mark {
-  left: auto;
-  right: 4%;
-  transform: scaleX(-1);
-}
-
-.tsb-key-a .tsb-mark {
-  background: var(--team-a-motif);
-}
-
-.tsb-key-b .tsb-mark {
-  background: var(--team-b-motif);
-}
+.tsb-cue { min-height: 24px; }
 
 /* serving tag: inverted (on-colour fill, team-colour text), the same gated pair as the labels */
 .tsb-srv {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 8px;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 750;
   white-space: nowrap;
@@ -175,23 +114,25 @@
 }
 
 .tsb-who {
-  max-width: 94%;
-  font-size: 1.06rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  min-height: 43px;
+  max-width: 100%;
+  font: 800 clamp(1rem, 4.5vw, 1.2rem)/1.08 var(--se-font-display);
+  letter-spacing: -0.023em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .tsb-big {
   font: 800 clamp(6.25rem, min(36vw, 24vh), 10rem)/0.92 var(--sb-num);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  margin: 8px 0 6px;
 }
 
 .tsb-word {
+  grid-row: 4;
   font-size: 0.82rem;
   font-weight: 650;
 }

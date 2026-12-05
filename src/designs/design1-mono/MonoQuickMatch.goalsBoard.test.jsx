@@ -48,8 +48,8 @@ describe('Kabaddi shared goals board', () => {
     const colours = deriveTeamColours('#111111', '#facc15');
     expect(board().style.getPropertyValue('--team-a-core')).toBe(colours.A.core);
     expect(board().style.getPropertyValue('--team-b-core')).toBe(colours.B.core);
-    expect(board().querySelector('.tgb-sport-mark')).toBeInTheDocument();
-    expect(team('Raiders').querySelector('.tgb-sport-mark')).toBeNull();
+    expect(board().querySelector('.sb-top .kit-badge')).toBeInTheDocument();
+    expect(team('Raiders').querySelector('.kit-badge')).toBeNull();
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('39:48');
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByLabelText('Time remaining')).toHaveTextContent('39:47');

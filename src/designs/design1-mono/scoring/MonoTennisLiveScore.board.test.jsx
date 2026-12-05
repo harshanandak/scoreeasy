@@ -35,7 +35,7 @@ it('shares private tennis games and the current point label together', async () 
   expect(ctx.descriptor.snapshot).toMatchObject({ pointsA: 2, pointsB: 0, periodLabel: '40-0' });
 });
 
-it('uses picked colours, serve dot and tennis mark, saves 15–0 and restores it with Undo after remount', async () => {
+it('uses picked colours and the serving badge, saves 15–0 and restores it with Undo after remount', async () => {
   const first = render(<Scorer storageMode="quick" />);
   await screen.findByRole('button', { name: /^Anya:/ });
   const board = () => document.querySelector('[data-tennis-board]');
@@ -43,7 +43,7 @@ it('uses picked colours, serve dot and tennis mark, saves 15–0 and restores it
   expect(board().style.getPropertyValue('--team-a-core')).toBe(deriveTeamColours('#2563eb', '#facc15').A.core);
   expect(board().style.getPropertyValue('--sport-mark')).toBe(sportMarkMaskUrl('tennis'));
   expect(key('Anya').querySelector('.tsb-mark')).not.toBeNull();
-  expect(key('Anya').querySelector('.tennis-server')).toHaveTextContent('●');
+  expect(key('Anya').querySelector('.tsb-srv')).toHaveTextContent('Serving');
   fireEvent.click(key('Anya'));
   expect(score('Anya')).toBe('15');
   expect(screen.getByRole('button', { name: 'Undo last action' })).toHaveTextContent('0–0');
@@ -71,7 +71,10 @@ it('shows the set strip and restores games, points and set number when undoing t
   seed({ games1: 5, games2: 4, points1: 3 });
   render(<Scorer storageMode="quick" />); await screen.findByRole('button', { name: /^Anya:/ });
   fireEvent.click(key('Anya'));
-  expect(screen.getByText('Set 1: 6-4')).toBeVisible(); expect(screen.getByText('Set 2 of 3')).toBeVisible();
+  expect(screen.getByText('Set 2 of 3')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+  expect(screen.getByText('Set 1: 6-4')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   undo(); expect(screen.queryByText('Set 1: 6-4')).toBeNull(); expect(screen.getByText('Set 1 of 3')).toBeVisible();
   expect(score('Anya')).toBe('40'); expect(key('Anya')).toHaveTextContent('5 games');
 });

@@ -1,48 +1,10 @@
-/* Team gradients and inset scoring keys. All team colours come from the gated engine.
-   The sport mark belongs to the clock chip: a team mark would imply possession. */
-.tgb-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-}
-.tgb-sport, .tgb-clock {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 800;
-}
-.tgb-sport { background: var(--sport-core); color: var(--sport-on); }
-.tgb-sport-mark {
-  width: 28px;
-  height: 22px;
-  background: currentColor;
-  mask: var(--sport-mark) center / contain no-repeat;
-  -webkit-mask: var(--sport-mark) center / contain no-repeat;
-}
-.tgb-clock { background: var(--se-color-surface); color: var(--sb-ink); font-variant-numeric: tabular-nums; }
-.tgb-status { font-size: 0.85rem; font-weight: 750; }
-.tgb-last {
-  min-height: 2.6em;
-  margin: 0;
-  padding: 2px 14px 10px;
-  text-align: center;
-  font-size: 0.85rem;
-  color: var(--sb-ink-2);
-  overflow-wrap: anywhere;
-}
+/* Team gradients and scoring keys use the gated team colour tokens. */
 .tgb-keys {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
-  padding: 0 17px 0 14px;
+  padding: 0 16px;
 }
 .tgb-team {
   display: flex;
@@ -71,10 +33,10 @@
   --tgb-on: var(--team-b-on);
   --tgb-scrim: var(--team-b-scrim);
 }
-.tgb-name { font-size: 1rem; font-weight: 800; overflow-wrap: anywhere; text-align: center; max-width: 100%; }
-.tgb-score { font: 800 clamp(4.5rem, min(26vw, 17vh), 8.5rem)/1 var(--sb-num); font-variant-numeric: tabular-nums; margin: 8px 0 12px; }
+.tgb-name { font: 800 clamp(1rem, 4.5vw, 1.2rem)/1.08 var(--se-font-display); letter-spacing: -0.023em; overflow-wrap: anywhere; text-align: center; text-wrap: balance; max-width: 100%; }
+.tgb-score { font: 800 clamp(4.5rem, min(26vw, 17vh), 8.5rem)/1 var(--sb-num); font-variant-numeric: tabular-nums; }
 .tgb-actions { display: grid; gap: 8px; width: 100%; }
-.tgb-actions button, .tgb-whole {
+.tgb-actions button, .tgb-whole, .tgb-picker-keys button, .tgb-picker-cancel {
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -96,7 +58,44 @@
 .tgb-actions button:disabled { cursor: default; box-shadow: var(--tgb-key-edge); }
 .tgb-whole:disabled { cursor: default; box-shadow: inset 0 0 0 1px var(--sb-hair); }
 .tgb button:focus-visible { outline: 3px solid var(--se-color-focus-ring); outline-offset: 3px; }
-.tgb-whole { min-height: 260px; width: 100%; }
+.tgb-whole {
+  display: grid;
+  grid-template-rows: auto minmax(95px, 1fr);
+  justify-items: center;
+  align-items: center;
+  min-height: 260px;
+  width: 100%;
+  padding: 23px 10px 12px;
+}
+.tgb-picker-slot { padding: 0; min-width: 0; overflow: hidden; }
+.tgb-card-button { flex: 1; border: 0; background: transparent; color: inherit; }
+.tgb-card-button:focus-visible { outline-offset: -4px; }
+.team-point-picker { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); width: 100%; min-height: 208px; }
+.tgb-picker-head { position: relative; padding: 12px 48px 10px 14px; }
+.tgb-picker-title { margin: 0; font: 800 0.88rem/1.12 var(--se-font-display); overflow-wrap: anywhere; }
+.tgb-picker-title strong { display: block; margin-top: 2px; font: 800 1.4rem/1 var(--sb-num); font-variant-numeric: tabular-nums; }
+.tgb-picker-cancel {
+  position: absolute;
+  inset: 2px 2px auto auto;
+  width: 48px;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.35rem;
+}
+.tgb-picker-keys { display: grid; grid-template-rows: repeat(3, minmax(48px, 1fr)); }
+.tgb-picker-keys button {
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--tgb-on) 24%, transparent);
+  background: transparent;
+  color: inherit;
+  font: 800 clamp(4rem, 22vw, 7rem)/1 var(--sb-num);
+  font-variant-numeric: tabular-nums;
+}
+.tgb-picker-keys button:active, .tgb-picker-cancel:active { background: var(--tgb-scrim); }
+.tgb .team-point-picker button:focus-visible { outline-color: var(--tgb-on); outline-offset: -4px; }
 .tgb-actions button:enabled:active, .tgb-whole:enabled:active { transform: scale(0.97); }
 .tgb-moment { animation: tgb-bump 260ms ease-out; }
 .tgb-whole.tgb-moment { animation-name: tgb-key-bump; }
@@ -107,9 +106,6 @@
 @keyframes tgb-key-bump-repeat { 0% { transform: scale(0.985); } 45% { transform: scale(1.02); } 100% { transform: scale(1); } }
 @media (max-height: 680px) {
   .tgb .sb-top { padding-top: 10px; }
-  .tgb .sb-bar { padding-top: 12px; padding-bottom: 14px; }
-  .tgb-team { padding-top: 10px; padding-bottom: 10px; }
-  .tgb-score { margin: 4px 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tgb-moment, .tgb .tgb-whole.tgb-moment { animation: none; }

@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { getSportById } from '../../../models/sportRegistry';
+import { SportBadge } from '../kit/KitParts';
 import './boardShell.css';
 
 // The scorer chrome every sport's board shares (Kit plan 2026-10-22, F0): the header (title,
@@ -10,12 +12,15 @@ import './boardShell.css';
 // owns the rules, so the chrome can't disagree with the match state.
 
 /** Header: title + subtitle, Live (only while shared live) and Finish. */
-export function BoardHeader({ title, subtitle, isLive, onFinish, finishDisabled = false }) {
+export function BoardHeader({ title, subtitle, sportId, isLive, onFinish, finishDisabled = false }) {
+  const sport = sportId && getSportById(sportId);
   return (
     <header className="sb-top">
+      {sport && <SportBadge sportId={sportId} />}
       <div className="sb-title">
-        <b>{title}</b>
-        {subtitle && <small>{subtitle}</small>}
+        <b>{sport ? sport.name : title}</b>
+        {sport ? <small title={title}>{title}</small> : subtitle && <small>{subtitle}</small>}
+        {sport && subtitle && <span className="sr-only">{subtitle}</span>}
       </div>
       {isLive && <span className="sb-live">Live</span>}
       <button type="button" className="se-ctl sb-finish" onClick={onFinish} disabled={finishDisabled}>Finish</button>
@@ -27,6 +32,7 @@ BoardHeader.propTypes = {
   finishDisabled: PropTypes.bool,
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,
+  sportId: PropTypes.string,
   // Still accepted from older callers. The wash takes --sport-core from the board root.
   sportColour: PropTypes.string,
   isLive: PropTypes.bool,
@@ -34,17 +40,21 @@ BoardHeader.propTypes = {
 };
 
 /** Bottom thumb bar: Undo stays visible when there is nothing to undo. */
-export function BoardBar({ canUndo, undoHint, onUndo, sheetId, sheetOpen, onMore, undoLabel = 'Undo last action', moreLabel = 'Match options' }) {
+export function BoardBar({ canUndo, undoHint, onUndo, progress, sheetId, sheetOpen, onMore, undoLabel = 'Undo last action', moreLabel = 'Match options' }) {
+  const descriptionId = useId();
+  const description = canUndo ? undoHint : 'Nothing to undo';
   return (
-    <div className="sb-bar">
-      <button type="button" className="se-ctl sb-undo" onClick={onUndo} disabled={!canUndo} aria-label={undoLabel}>
+    <div className={`sb-bar${progress ? '' : ' sb-bar-compact'}`} role="group" aria-label="Match tools">
+      <button type="button" className="se-ctl sb-undo" onClick={onUndo} disabled={!canUndo} aria-label={undoLabel}
+        title={description || undefined} aria-describedby={description ? descriptionId : undefined}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-2" />
         </svg>
         <span className="sb-undo-t">Undo</span>
-        <span className="sb-undo-w">{canUndo ? undoHint : 'Nothing to undo'}</span>
+        {description && <span id={descriptionId} className="sr-only">{description}</span>}
       </button>
-      <BoardMoreButton label={moreLabel} sheetId={sheetId} open={sheetOpen} onClick={onMore} />
+      {progress && <div className="sb-progress" role="group" aria-label="Match progress">{progress}</div>}
+      <BoardMoreButton label={moreLabel} sheetId={sheetId} open={sheetOpen} onClick={onMore} showLabel />
     </div>
   );
 }
@@ -54,23 +64,26 @@ BoardBar.propTypes = {
   moreLabel: PropTypes.string,
   canUndo: PropTypes.bool.isRequired,
   undoHint: PropTypes.string,
+  progress: PropTypes.node,
   onUndo: PropTypes.func.isRequired,
   sheetId: PropTypes.string.isRequired,
   sheetOpen: PropTypes.bool.isRequired,
   onMore: PropTypes.func.isRequired,
 };
 
-export function BoardMoreButton({ label = 'Match options', sheetId, open, onClick, buttonRef }) {
+export function BoardMoreButton({ label = 'Match options', sheetId, open, onClick, buttonRef, showLabel }) {
   return (
     <button type="button" ref={buttonRef} className="se-ctl sb-more" aria-label={label}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={sheetId} onClick={onClick}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19" cy="12" r="2.2" /></svg>
+      {showLabel && <span>More</span>}
     </button>
   );
 }
 BoardMoreButton.propTypes = {
   label: PropTypes.string, sheetId: PropTypes.string, open: PropTypes.bool.isRequired,
   onClick: PropTypes.func.isRequired, buttonRef: PropTypes.object,
+  showLabel: PropTypes.bool,
 };
 
 /** A hairline group of rows inside the options sheet. */

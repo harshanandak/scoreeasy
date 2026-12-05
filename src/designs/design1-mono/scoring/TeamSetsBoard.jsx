@@ -7,13 +7,10 @@ import './teamBoard.css';
 
 // Team-colour scorer for sets sports. Kit Craft pairs neutral controls with team-colour keys.
 // The chrome is the shared board shell (BoardShell.jsx); this file adds what a two-key sets board
-// needs: the status line, the two point keys, the sport mark and the completed-set chips.
+// needs: match progress, two point keys, the serving badge and the completed-set chips.
 // Presentational only: every number, label and handler comes from the scorer that owns the rules
 // (MonoQuickMatch), so the board can't disagree with the match state.
-// Layout is thumb-first: status at the top, the two point keys in the middle, Undo and the options
-// sheet in the bottom thumb zone. Team colour is the engine's --team-{a,b}-* variables (colourStyle).
-// The sport's mark (--sport-mark, when the sport has one) sits on the serving team's key only, so
-// the decoration names the game and carries the serve instead of being wallpaper.
+// Progress, Undo and More share the bottom row. Colours come from the team colour engine.
 
 export default function TeamSetsBoard({
   title,
@@ -23,7 +20,10 @@ export default function TeamSetsBoard({
   isLive,
   colourStyle,
   halves,
-  meta,
+  progressLabel,
+  progressValue,
+  progressDetail,
+  meta = [],
   pointCue,
   setHistory,
   lastLine,
@@ -49,15 +49,10 @@ export default function TeamSetsBoard({
 
   return (
     <div className="sb tsb" style={{ '--sport-core': sportCore, ...colourStyle }} data-team-board="">
-      <BoardHeader title={title} subtitle={subtitle} isLive={isLive} onFinish={onFinish} finishDisabled={controlsDisabled} />
+      <BoardHeader title={title} subtitle={subtitle} sportId={sport} isLive={isLive} onFinish={onFinish} finishDisabled={controlsDisabled} />
       {notice}
 
-      <p className="tsb-meta">
-        {meta.map((m) => <span key={m} className="tsb-meta-item">{m}</span>)}
-        {pointCue && <span className="tsb-point-cue" role="status">{pointCue}</span>}
-      </p>
-
-      <p className="tsb-last" aria-live="polite">{lastLine}</p>
+      <p className="tsb-last sr-only" aria-live="polite">{lastLine}</p>
 
       <div className="tsb-keys">
         {halves.map((h, i) => (
@@ -71,11 +66,12 @@ export default function TeamSetsBoard({
             disabled={scoringDisabled}
             aria-label={`Add point for ${h.name}`}
           >
-            {hasMark && h.serving && <span className="tsb-mark" aria-hidden="true" />}
-            {h.serving && <span className="tsb-srv">Serving</span>}
             <span className="tsb-who">{h.name}</span>
+            <span className="tsb-cue">{h.serving && <span className="tsb-srv">
+              {hasMark && <span className="tsb-mark" aria-hidden="true" />}Serving
+            </span>}</span>
             <span className="tsb-big">{h.score}</span>
-            <span className="tsb-word">{scoringDisabled ? 'Scoring paused' : 'Tap +1'}</span>
+            {scoringDisabled && <span className="tsb-word">Scoring paused</span>}
           </button>
         ))}
       </div>
@@ -83,6 +79,13 @@ export default function TeamSetsBoard({
       <BoardBar
         canUndo={canUndo}
         undoHint={undoHint}
+        progress={<>
+          <span className="sb-progress-label">{progressLabel}</span>
+          {progressValue && <strong className="sb-progress-value">{progressValue}</strong>}
+          {progressDetail && <span className="sr-only">{progressDetail}</span>}
+          {meta.map(line => <span key={line} className="tsb-progress-note">{line}</span>)}
+          {pointCue && <span className="tsb-point-cue" role="status">{pointCue}</span>}
+        </>}
         onUndo={onUndo}
         sheetId={sheetId}
         sheetOpen={optionsOpen}
@@ -148,7 +151,10 @@ TeamSetsBoard.propTypes = {
   isLive: PropTypes.bool,
   colourStyle: PropTypes.object.isRequired,
   halves: PropTypes.arrayOf(half).isRequired,
-  meta: PropTypes.arrayOf(PropTypes.string).isRequired,
+  progressLabel: PropTypes.string.isRequired,
+  progressValue: PropTypes.string,
+  progressDetail: PropTypes.string,
+  meta: PropTypes.arrayOf(PropTypes.string),
   pointCue: PropTypes.string,
   setHistory: PropTypes.arrayOf(PropTypes.shape({
     label: PropTypes.string.isRequired,

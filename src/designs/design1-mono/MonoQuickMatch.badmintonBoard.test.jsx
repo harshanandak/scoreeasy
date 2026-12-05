@@ -60,7 +60,7 @@ describe('badminton team board', () => {
     render(<MonoQuickMatch />);
     await screen.findByRole('button', { name: 'Add point for Royals' });
     expect(board()).toHaveTextContent('Game 1');
-    expect(board()).toHaveTextContent('Games 0–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('0 – 0');
     expect(board().style.getPropertyValue('--sport-mark')).toBe(sportMarkMaskUrl('badminton'));
     expect(key('Royals').querySelector('.tsb-mark')).not.toBeNull();
     fireEvent.click(key('Strikers'));
@@ -79,7 +79,7 @@ describe('badminton team board', () => {
     const view = render(<MonoQuickMatch />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add point for Royals' }));
     await waitFor(() => expect(board()).toHaveTextContent('Game 2'));
-    expect(board()).toHaveTextContent('Games 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
     expect(undo()).toHaveTextContent(`back to ${score1}–${score2}`);
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByLabelText('Completed games')).toHaveTextContent(`Game 1 ${score1 + 1}–${score2}`);
@@ -88,10 +88,10 @@ describe('badminton team board', () => {
     view.unmount();
     render(<MonoQuickMatch />);
     await screen.findByRole('button', { name: 'Add point for Royals' });
-    expect(board()).toHaveTextContent('Games 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
     fireEvent.click(undo());
     expect(board()).toHaveTextContent('Game 1');
-    expect(board()).toHaveTextContent('Games 0–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('0 – 0');
     expect(key('Royals').querySelector('.tsb-big')).toHaveTextContent(String(score1));
     expect(key('Strikers').querySelector('.tsb-big')).toHaveTextContent(String(score2));
     expect(key('Royals')).toHaveTextContent('Serving');
@@ -122,12 +122,12 @@ describe('badminton team board', () => {
     render(<MonoQuickMatch />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add point for Royals' }));
     expect(key('Royals').querySelector('.tsb-big')).toHaveTextContent('20');
-    expect(board()).toHaveTextContent('Games 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
     fireEvent.click(undo());
     expect(key('Royals').querySelector('.tsb-big')).toHaveTextContent('19');
     expect(key('Strikers')).toHaveTextContent('Serving');
     expect(board()).toHaveTextContent('Game 2');
-    expect(board()).toHaveTextContent('Games 1–0');
+    expect(screen.getByRole('group', { name: 'Match progress' })).toHaveTextContent('1 – 0');
   });
 
   it('keeps colours and serve attached to the team across a side swap and manual Finish', async () => {

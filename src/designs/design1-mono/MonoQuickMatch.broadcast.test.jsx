@@ -124,6 +124,7 @@ describe('MonoQuickMatch live broadcast wiring', () => {
     render(<MonoQuickMatch />);
     const name = sport === 'football' || sport === 'hockey' ? 'Add 1 to Reds' : 'Add +1 for Reds';
     expect(screen.getByText('First to 10')).toBeInTheDocument();
+    if (sport === 'basketball') fireEvent.click(screen.getByRole('button', { name: 'Choose points for Reds' }));
     fireEvent.click(screen.getByRole('button', { name }));
     expect(live.point.mock.calls.at(-1)[0].snapshot).toMatchObject({ pointsA: 1, periodLabel: 'First to 10' });
     fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
@@ -349,6 +350,7 @@ describe('goals period board integration', () => {
     try {
       seedPeriodBoard();
       const view = render(<MonoQuickMatch />);
+      fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
       expect(screen.queryByRole('button', { name: 'Pause clock' })).toBeInTheDocument();
       act(() => vi.advanceTimersByTime(10000));
       fireEvent.click(screen.getByRole('button', { name: 'Pause clock' }));
@@ -359,6 +361,7 @@ describe('goals period board integration', () => {
       ctx.draft = draft;
       render(<MonoQuickMatch />);
       expect(screen.getByLabelText('Time remaining')).toHaveTextContent('0:50');
+      fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
       fireEvent.click(screen.getByRole('button', { name: 'Resume clock' }));
       act(() => vi.advanceTimersByTime(5000));
       expect(screen.getByLabelText('Time remaining')).toHaveTextContent('0:45');
@@ -367,8 +370,9 @@ describe('goals period board integration', () => {
   it('advances a period and undoes the boundary with its score intact', () => {
     seedPeriodBoard();
     render(<MonoQuickMatch />);
-    expect(screen.queryByRole('button', { name: 'End half' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Reds' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    expect(screen.queryByRole('button', { name: 'End half' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'End half' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm period end' }));
     expect(screen.getByText('Half-time')).toBeInTheDocument();
@@ -398,6 +402,7 @@ describe.each(['football', 'basketball', 'hockey'])('%s period completion', spor
     expect(screen.getByRole('dialog', { name: "Time's up: end period?" })).toBeInTheDocument();
     expect(saveQuickMatch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Keep scoring' }));
+    if (sport === 'basketball') fireEvent.click(screen.getByRole('button', { name: 'Choose points for Reds' }));
     fireEvent.click(screen.getByRole('button', { name: sport === 'basketball' ? 'Add +1 for Reds' : 'Add 1 to Reds' }));
     expect(live.point.mock.calls.at(-1)[0].snapshot.pointsA).toBe(1);
     expect(saveQuickMatch).not.toHaveBeenCalled();
@@ -405,6 +410,7 @@ describe.each(['football', 'basketball', 'hockey'])('%s period completion', spor
   it('records a confirmed early finish as abandoned even with a lead', () => {
     seedClock();
     render(<MonoQuickMatch />);
+    if (sport === 'basketball') fireEvent.click(screen.getByRole('button', { name: 'Choose points for Reds' }));
     fireEvent.click(screen.getByRole('button', { name: sport === 'basketball' ? 'Add +1 for Reds' : 'Add 1 to Reds' }));
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     expect(screen.getByRole('dialog')).toHaveTextContent(/abandoned/i);
@@ -437,6 +443,7 @@ describe('review regression: terminal quick clocks', () => {
     try {
       seedRunning(); render(<MonoQuickMatch />);
       act(() => vi.advanceTimersByTime(10000));
+      fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Reds' }));
       act(() => vi.advanceTimersByTime(20000));
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }));

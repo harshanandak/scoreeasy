@@ -36,6 +36,7 @@ it.each(['volleyball', 'badminton', 'tabletennis', 'football', 'basketball', 'ka
     expect(notice.previousElementSibling).toHaveClass('sb-top');
     const undo = screen.getByRole('button', { name: /Undo last/ });
     expect(undo).toBeDisabled();
+    if (sport === 'basketball') fireEvent.click(screen.getByRole('button', { name: 'Choose points for Royals' }));
     const score = sport === 'cricket' ? screen.getByRole('button', { name: '1 run' })
       : sport === 'football' || sport === 'hockey' ? screen.getByRole('button', { name: 'Add 1 to Royals' })
         : sport === 'basketball' || sport === 'kabaddi' ? screen.getByRole('button', { name: 'Add +1 for Royals' })

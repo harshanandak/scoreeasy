@@ -659,7 +659,10 @@ export default function MonoSetsLiveScore() {
           colourStyle={teamColourStyle}
           halves={halves}
           isLive={Boolean(live.isLive)}
-          meta={[formatType === 'single' ? `Single ${rules.unit}` : `${rules.unit} ${currentSet + 1} of ${rules.sets}`, `${rules.unit}s ${wins(leftTeam)}–${wins(rightTeam)}`, ...(rules.version === 1 && servingTeam == null ? ['Server unknown'] : [])]}
+          progressLabel={formatType === 'single' ? `Single ${rules.unit}` : `${rules.unit} ${currentSet + 1}`}
+          progressValue={formatType === 'single' ? `First to ${targetPoints}` : `${wins(leftTeam)} – ${wins(rightTeam)}`}
+          progressDetail={formatType === 'single' ? undefined : `${rules.unit} ${currentSet + 1} of ${rules.sets}`}
+          meta={rules.version === 1 && servingTeam == null ? ['Server unknown'] : []}
           pointCue={pointCue}
           lastLine={isCurrentSetComplete ? 'Match complete · Finish to save result' : `Score ${leftScore}–${rightScore} · ${scoringMode === 'side-out' ? 'Side-out' : 'Rally'}`}
           setHistory={completedSets.map((s, i) => ({

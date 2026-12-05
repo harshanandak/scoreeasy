@@ -770,22 +770,12 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
       <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
       {saveWarning && <div className="mono-alert mono-alert-danger">{saveWarning}</div>}
       {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-      <BoardHeader title={`${team1Name} v ${team2Name}`} subtitle="Tennis" isLive={live.isLive} onFinish={saveMatch} />
-      <div className="tennis-state" aria-live="polite">
-        <b className={isTiebreakMode && !isMatchComplete ? 'tennis-tiebreak' : ''}>{status}</b>
-        <p>{leftSetsWon} &ndash; {rightSetsWon} sets &middot; best of {sets.length}</p>
-        <span className="tennis-moment">{deuce ? 'Deuce' : '\u00a0'}</span>
-      </div>
+      <BoardHeader title={`${team1Name} v ${team2Name}`} sportId={sport} isLive={live.isLive} onFinish={saveMatch} />
       <output aria-live="polite" aria-atomic="true" className="sr-only">
         {leftName}: {leftScoreDisplay}. {rightName}: {rightScoreDisplay}. {status}.
         {' '}Serving: {servingTeam === 1 ? team1Name : team2Name}.
         {milestone ? ` ${milestone.text}` : ''}
       </output>
-      {sets.some(s => s.completed) && (
-        <div className="tennis-strip" aria-label="Completed sets">
-          {sets.map((s, i) => s.completed && <span key={i}>Set {i + 1}: {sidesSwapped ? s.games2 : s.games1}-{sidesSwapped ? s.games1 : s.games2}</span>)}
-        </div>
-      )}
       <div className="tsb-keys">
         {halves.map((h, i) => <button
           key={h.team} type="button" className={`tsb-key tsb-key-${h.team === 1 ? 'a' : 'b'}`}
@@ -793,15 +783,25 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
           onClick={() => canScoreCurrentSet && addPoint(h.team)} disabled={!canScoreCurrentSet}
           aria-label={`${h.name}: ${h.score}. ${scoreCardAssistiveHint}`}
         >
-          {h.serving && <><span className="tsb-mark" aria-hidden="true" /><span className="tsb-srv">Serving</span></>}
-          <span className="tsb-who">{h.serving && <span className="tennis-server" aria-hidden="true">{'\u25cf '}</span>}{h.name}</span>
+          <span className="tsb-who">{h.name}</span>
+          <span className="tsb-cue">{h.serving && <span className="tsb-srv"><span className="tsb-mark" aria-hidden="true" />Serving</span>}</span>
           <span key={scoreAnimKey[h.team === 1 ? 'left' : 'right']} className="tsb-big mono-score-animate">{h.score}</span>
           <span className="tsb-word">{h.games} {h.games === 1 ? 'game' : 'games'}</span>
         </button>)}
       </div>
-      <BoardBar canUndo={history.length > 0 && !scoringPrompt.isInteractionLocked} undoHint={undoHint} onUndo={undo} sheetId={sheetId} sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)} />
+      <BoardBar canUndo={history.length > 0 && !scoringPrompt.isInteractionLocked} undoHint={undoHint} onUndo={undo} sheetId={sheetId} sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)}
+        progress={<>
+          <span className="sb-progress-label">{status}</span>
+          <strong className="sb-progress-value" aria-label={`${leftSetsWon} to ${rightSetsWon} sets`}>{leftSetsWon} &ndash; {rightSetsWon}</strong>
+          {deuce && <span className="tsb-point-cue" role="status">Deuce</span>}
+        </>} />
       <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleCancel}
         live={<LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport, scorecardKind: 'tennis', teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />}>
+        {sets.some(s => s.completed) && (
+          <div className="tennis-strip" aria-label="Completed sets">
+            {sets.map((s, i) => s.completed && <span key={i}>Set {i + 1}: {sidesSwapped ? s.games2 : s.games1}-{sidesSwapped ? s.games1 : s.games2}</span>)}
+          </div>
+        )}
         <BoardSheetGroup>
           <button type="button" className="sb-row" disabled={scoringPrompt.isInteractionLocked} onClick={() => { handleSwapSides(); setOptionsOpen(false); }}>Swap sides</button>
         </BoardSheetGroup>
