@@ -1,4 +1,5 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useLayoutEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import PublicHome from './designs/design1-mono/landing/PublicHome';
@@ -8,16 +9,35 @@ import { usePendingLiveFinalizations } from './hooks/usePendingLiveFinalizations
 import { useGuestMatchUploads } from './hooks/useGuestMatchUploads';
 import GuestUploadNotice from './components/GuestUploadNotice';
 import MatchStorageBoundary from './auth/MatchStorageBoundary';
+import { isSpectatorPath } from './auth/bootstrap';
+import { finishAccountStartup, hasDeferredStartup } from './auth/accountStartup';
 
 const Design = lazy(() => import('./designs/design1-mono/index'));
+const SpectatorRoutes = lazy(() => import('./designs/design1-mono/live/SpectatorRoutes'));
 
 export default function App() {
   const { isLoading } = useAuth();
   const { pathname } = useLocation();
-  // Home reads no private match data; scoring stays behind the account storage boundary.
-  if (pathname === '/' && isLoading) return <PublicHome />;
+  if (isSpectatorPath(pathname)) {
+    return <Suspense fallback={<AppLoading />}><SpectatorRoutes /></Suspense>;
+  }
+  return <AccountEntry homeLoading={pathname === '/' && isLoading} />;
+}
+
+function AccountEntry({ homeLoading }) {
+  const [pending, setPending] = useState(hasDeferredStartup);
+  useLayoutEffect(() => {
+    if (pending) {
+      finishAccountStartup();
+      setPending(false);
+    }
+  }, [pending]);
+  if (pending) return <AppLoading />;
+  if (homeLoading) return <PublicHome />;
   return <MatchStorageBoundary><AccountApp /></MatchStorageBoundary>;
 }
+
+AccountEntry.propTypes = { homeLoading: PropTypes.bool };
 
 function AccountApp() {
   const matchQueue = usePendingMatchSaves();

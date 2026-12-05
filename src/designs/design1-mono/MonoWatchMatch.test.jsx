@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import MonoWatchMatch from './MonoWatchMatch';
 import { api } from '../../../convex/_generated/api';
 import { createKabaddiMatch } from '../../utils/kabaddiQuickMatch';
@@ -114,15 +114,81 @@ const CRICKET_SNAPSHOT = {
   isYouthMatch: false,
 };
 
+function CurrentSearch() {
+  return <span hidden data-testid="current-search">{useLocation().search}</span>;
+}
+
 function renderAt(token = 'ABC123', search = '') {
   return render(
     <MemoryRouter initialEntries={[`/live/${token}${search}`]}>
+      <CurrentSearch />
       <Routes>
         <Route path="/live/:token" element={<MonoWatchMatch />} />
       </Routes>
     </MemoryRouter>,
   );
 }
+
+describe('TV / Projector', () => {
+  it.each([
+    [VOLLEY_SNAPSHOT, 'SET 2'],
+    [{ ...VOLLEY_SNAPSHOT, sport: 'badminton', periodLabel: 'Game 2' }, 'Game 2'],
+    [{ ...VOLLEY_SNAPSHOT, sport: 'tabletennis', periodLabel: 'Game 2' }, 'Game 2'],
+    [{ ...VOLLEY_SNAPSHOT, sport: 'tennis', scorecardKind: 'tennis', periodLabel: '40-AD' }, '40-AD'],
+    [{ ...GOALS_SNAPSHOT, periodLabel: 'Second half' }, 'Second half'],
+    [{ ...GOALS_SNAPSHOT, sport: 'hockey', periodLabel: 'Q2' }, 'Q2'],
+    [{ ...GOALS_SNAPSHOT, sport: 'basketball', periodLabel: 'Q3',
+      periodClock: { phase: 'playing', startedAt: 1000, elapsed: 35, duration: 600 } }, '9:25'],
+    [{ ...CRICKET_SNAPSHOT, currentUnit: 2, periodLabel: 'Blues 92/4 (14.2 ov) · Target 151' }, 'Target 151'],
+  ])('opens the published $sport scoreboard directly', (snapshot, detail) => {
+    mocks.snapshot = snapshot;
+    mocks.meta = META;
+    renderAt('ABC123', '?hall=west&tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    for (const side of ['A', 'B']) {
+      const team = within(board.getByRole('region', { name: META[`team${side}`].name }));
+      expect(team.getByText(String(snapshot[`points${side}`]))).toBeInTheDocument();
+    }
+    expect(board.getByText(detail, { exact: false })).toBeInTheDocument();
+    const link = board.getByRole('link', { name: 'Scan to follow live' });
+    expect(link).toHaveAttribute('href', 'https://scoreeasy.app/live/ABC123');
+    expect(link.querySelector('svg')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('current-search').textContent).toBe('?hall=west');
+    expect(screen.getByRole('button', { name: 'TV / Projector' })).toBeInTheDocument();
+  });
+
+  it('shows kabaddi raid and mat state, releases the screen lock when exiting', async () => {
+    const raid = beginLiveRaid(createKabaddiMatch({ names: ['Reds', 'Blues'] }), { atMs: 1000 });
+    mocks.snapshot = { ...GOALS_SNAPSHOT, sport: 'kabaddi', scorecardKind: 'kabaddi', pointsA: 0, pointsB: 0, kabaddi: kabaddiSnapshot(raid) };
+    mocks.meta = META;
+    const release = vi.fn().mockResolvedValue(undefined);
+    const request = vi.fn().mockResolvedValue({ release });
+    vi.spyOn(window, 'navigator', 'get').mockReturnValue(Object.assign(Object.create(navigator), { wakeLock: { request } }));
+    renderAt();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector' })));
+    expect(request).toHaveBeenCalledWith('screen');
+    expect(screen.getByText(/Raid 1/)).toBeInTheDocument();
+    expect(screen.getAllByText('5 on mat')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Exit TV view' }));
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'TV / Projector' })).toBeInTheDocument();
+  });
+
+  it('releases a pending wake lock if sharing stops and the viewer leaves TV mode', async () => {
+    mocks.snapshot = null;
+    let resolveLock;
+    const request = vi.fn(() => new Promise(resolve => { resolveLock = resolve; }));
+    const release = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(window, 'navigator', 'get').mockReturnValue(Object.assign(Object.create(navigator), { wakeLock: { request } }));
+    renderAt('ABC123', '?tv=1');
+    expect(screen.getByRole('heading', { name: 'This match is not being shared' })).toBeInTheDocument();
+    expect(screen.queryByRole('main', { name: 'TV scoreboard' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Exit TV view' }));
+    await act(async () => resolveLock({ release }));
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+});
 
 beforeEach(() => {
   mocks.snapshot = undefined;

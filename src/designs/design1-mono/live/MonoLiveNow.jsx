@@ -97,7 +97,7 @@ function LiveFeed() {
   );
 }
 
-export default function MonoLiveNow() {
+export default function MonoLiveNow({ publicFeedAvailable = false }) {
   const { cloudAuthAvailable } = useAuth();
   return (
     <div className="kit-screen kit-live-screen" data-screen="live">
@@ -105,8 +105,9 @@ export default function MonoLiveNow() {
       <KitTop title="Live" />
       <h1 className="kit-title">Live now</h1>
       <ErrorBoundary fallback={<EmptyLive />} captureToSentry={false}>
-        {cloudAuthAvailable ? <LiveFeed /> : <EmptyLive />}
+        {publicFeedAvailable || cloudAuthAvailable ? <LiveFeed /> : <EmptyLive />}
       </ErrorBoundary>
     </div>
   );
 }
+MonoLiveNow.propTypes = { publicFeedAvailable: PropTypes.bool };

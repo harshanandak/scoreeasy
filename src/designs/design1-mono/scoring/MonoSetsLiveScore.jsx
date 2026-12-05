@@ -41,11 +41,9 @@ export default function MonoSetsLiveScore() {
   const [sportConfig, setSportConfig] = useState(null);
   const [tournament, setTournament] = useState(null);
   const [match, setMatch] = useState(null);
-  const teamColourStyle = useTeamColours(
-    tournament?.teams.find(t => t.id === match?.team1Id)?.color,
-    tournament?.teams.find(t => t.id === match?.team2Id)?.color,
-    sport,
-  );
+  const colorA = tournament?.teams.find(t => t.id === match?.team1Id)?.color;
+  const colorB = tournament?.teams.find(t => t.id === match?.team2Id)?.color;
+  const teamColourStyle = useTeamColours(colorA, colorB, sport);
   // Load lifecycle: 'loading' until the effect resolves, then 'ready' (match
   // found) or 'notfound' (bad sport/tournament/match) so we can show a real
   // recovery surface instead of a permanent "Loading…" (issue #108).
@@ -673,7 +671,7 @@ export default function MonoSetsLiveScore() {
           onDiscard={handleDiscard} onFinish={saveMatch}
           scoringDisabled={!canScoreCurrentSet} controlsDisabled={isInteractionLocked}
           notice={saveWarning && <div className="mono-alert mono-alert-danger" role="alert">{saveWarning}</div>}
-          live={<LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport, scorecardKind: liveScorecardKind, teamA: { name: team1Name }, teamB: { name: team2Name } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />}
+          live={<LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport, scorecardKind: liveScorecardKind, teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />}
           options={(
             <BoardSheetGroup>
               <p className="sb-sheet-note"><b>{tournament.name}</b> · {targetPoints} points to win · Win by {winBy}</p>
@@ -733,8 +731,8 @@ export default function MonoSetsLiveScore() {
             clientMatchId: liveClientMatchId,
             sport,
             scorecardKind: liveScorecardKind,
-            teamA: { name: team1Name },
-            teamB: { name: team2Name },
+            teamA: { name: team1Name, color: colorA },
+            teamB: { name: team2Name, color: colorB },
           }}
           enabled={liveEnabled}
           onEnableChange={setLiveEnabled}

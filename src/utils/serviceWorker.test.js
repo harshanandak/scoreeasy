@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeServiceWorker } from './serviceWorker';
+import { finishAccountStartup } from '../auth/accountStartup';
 
 const PRODUCTION = { isNative: false, isPreview: false, isProduction: true };
 
@@ -54,6 +55,15 @@ describe('service worker startup', () => {
     expect(worker.register).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('defers offline app and auth chunk downloads until the spectator enters the app', async () => {
+    location.pathname = '/live/ABC';
+    await initializeServiceWorker(PRODUCTION);
+    expect(worker.register).not.toHaveBeenCalled();
+    location.pathname = '/play';
+    finishAccountStartup();
+    expect(worker.register).toHaveBeenCalledExactlyOnceWith('/sw.js');
   });
 
   it.each(['register', 'update'])('ignores an offline %s failure without reloading', async (method) => {

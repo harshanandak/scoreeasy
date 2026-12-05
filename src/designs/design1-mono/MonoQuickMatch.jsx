@@ -784,6 +784,7 @@ export default function MonoQuickMatch() {
   if (isCricket) {
     const battingName = battingTeam === 1 ? team1Name : team2Name;
     const battingScore = battingTeam === 1 ? scores.team1 : scores.team2;
+    const chaseTarget = innings === 2 ? (battingTeam === 1 ? scores.team2 : scores.team1).runs + 1 : null;
     liveSnapshot = {
       pointsA: scores.team1.runs,
       pointsB: scores.team2.runs,
@@ -792,7 +793,7 @@ export default function MonoQuickMatch() {
       setScores: [],
       servingTeam: undefined,
       currentUnit: innings,
-      periodLabel: `${battingName} ${battingScore.runs}/${battingScore.wickets} (${ballsToOvers(battingScore.balls)})`,
+      periodLabel: `${battingName} ${battingScore.runs}/${battingScore.wickets} (${ballsToOvers(battingScore.balls)})${chaseTarget === null ? '' : ` · Target ${chaseTarget}`}`,
     };
   } else if (isGoals) {
     liveSnapshot = {

@@ -85,6 +85,17 @@ describe('isCloudAuthRoute', () => {
 });
 
 describe('shouldUseCloudAuthRoot', () => {
+  it.each(['/live', '/live/', '/live/ABC123', '/LIVE/ABC123/'])(
+    'starts %s without Clerk or a native sign-in wait', pathname => {
+      for (const nativeProbeStatus of ['idle', 'probing', 'retrying', 'reachable']) {
+        const input = { pathname, nativeProbeStatus, shouldProbeNativeCloud: true, authMode: 'cloud' };
+        expect(shouldUseCloudAuthRoot(input)).toBe(false);
+        expect(shouldShowNativeCloudProbeLoading(input)).toBe(false);
+        expect(shouldUseCloudAuthRoot({ ...input, shouldProbeNativeCloud: false })).toBe(false);
+      }
+    },
+  );
+
   it('uses cloud auth for web cloud auth routes', () => {
     expect(
       shouldUseCloudAuthRoot({

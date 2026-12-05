@@ -416,7 +416,9 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
   const team1Name = isQuickMatch ? (match?.team1Name || match?.team1 || 'Team 1') : (team1?.name || 'Team 1');
   const team2Name = isQuickMatch ? (match?.team2Name || match?.team2 || 'Team 2') : (team2?.name || 'Team 2');
 
-  const colourStyle = useTeamColours(isQuickMatch ? match?.team1Color : team1?.color, isQuickMatch ? match?.team2Color : team2?.color, sport);
+  const colorA = isQuickMatch ? match?.team1Color : team1?.color;
+  const colorB = isQuickMatch ? match?.team2Color : team2?.color;
+  const colourStyle = useTeamColours(colorA, colorB, sport);
 
   // Side swap helpers
   const leftName = sidesSwapped ? team2Name : team1Name;
@@ -797,7 +799,7 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
       </div>
       <BoardBar canUndo={history.length > 0 && !scoringPrompt.isInteractionLocked} undoHint={undoHint} onUndo={undo} sheetId={sheetId} sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)} />
       <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleCancel}
-        live={<LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport, scorecardKind: 'tennis', teamA: { name: team1Name }, teamB: { name: team2Name } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />}>
+        live={<LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport, scorecardKind: 'tennis', teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />}>
         <BoardSheetGroup>
           <button type="button" className="sb-row" disabled={scoringPrompt.isInteractionLocked} onClick={() => { handleSwapSides(); setOptionsOpen(false); }}>Swap sides</button>
         </BoardSheetGroup>

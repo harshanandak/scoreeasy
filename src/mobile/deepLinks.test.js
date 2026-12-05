@@ -90,6 +90,19 @@ describe('installNativeDeepLinkHandler', () => {
     expect(onUnhandled).not.toHaveBeenCalled();
   });
 
+  it('keeps listening after a public route handoff without replaying its cold launch', async () => {
+    enableNativeApp();
+    mocks.getLaunchUrl.mockResolvedValue({ url: 'https://scoreeasy.app/live/ABC' });
+    const navigate = vi.fn();
+    const cleanup = installNativeDeepLinkHandler({ navigate });
+    await Promise.resolve();
+    cleanup();
+    const unmount = installNativeDeepLinkHandler({ navigate });
+    await Promise.resolve();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/live/ABC', { replace: false });
+    unmount();
+  });
+
   it('navigates to runtime appUrlOpen events', async () => {
     enableNativeApp();
     let handler;

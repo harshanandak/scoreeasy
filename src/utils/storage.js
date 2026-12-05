@@ -3,6 +3,7 @@ import { migrateTournaments } from './formatMigration';
 import { tournamentCompletionId } from './tournamentSync';
 import { markSaveFailed, markSaveOk } from './saveHealth';
 import { scopedMatchStorage } from './accountStorage';
+import { onAccountEntry } from '../auth/accountStartup';
 
 // One-time migration from old 'gamescore_' prefix to 'se_'
 function migrateStoragePrefix() {
@@ -27,9 +28,13 @@ function migrateStoragePrefix() {
     // Silently fail in environments without globalThis.localStorage
   }
 }
-migrateStoragePrefix();
+onAccountEntry(migrateStoragePrefix);
 
 export function purgeRetiredSportData() {
+  onAccountEntry(purgeRetiredRows);
+}
+
+function purgeRetiredRows() {
   try {
     const storage = globalThis.localStorage;
     if (!storage || storage.getItem('se_retired_purge_v1') === '1') return;

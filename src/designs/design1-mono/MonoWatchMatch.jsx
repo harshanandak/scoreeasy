@@ -22,7 +22,7 @@ import { kabaddiWatchMatch } from '../../utils/kabaddiBroadcast';
 // Stats tabs are driven entirely by the always-current getByToken snapshot.
 // ───────────────────────────────────────────────────────────────────────────
 
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useQuery, usePaginatedQuery, useConvexConnectionState } from 'convex/react';
@@ -35,6 +35,9 @@ import { tabularNums, eyebrowStyle } from './scorecard/scorecardStyles';
 import ReportMatch from './live/ReportMatch';
 import { getSportById } from '../../models/sportRegistry';
 import './kit/history.css';
+import './mono.css';
+import TvScoreboard from './live/TvScoreboard';
+import { useTvControls } from './live/useTvControls';
 
 // A live match with no event in this window reads as PAUSED / DELAY (research
 // §2 "Stale / paused"). 90s mirrors the spec.
@@ -730,6 +733,16 @@ function WatchMatchPage({ onRetry }) {
   const location = useLocation();
   const navigate = useNavigate();
   const kiosk = new URLSearchParams(location.search).get('kiosk') === '1';
+  const tv = new URLSearchParams(location.search).get('tv') === '1';
+  const setTv = useCallback(enabled => {
+    const params = new URLSearchParams(location.search);
+    if (enabled) params.set('tv', '1');
+    else params.delete('tv');
+    navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+  }, [location.pathname, location.search, location.hash, navigate]);
+  const exitTv = useCallback(() => setTv(false), [setTv]);
+  useTvControls(tv, exitTv);
+  const tvButton = <button type="button" className="se-ctl" onClick={() => setTv(!tv)}>{tv ? 'Exit TV view' : 'TV / Projector'}</button>;
 
   // SPLIT-QUERY CONTRACT (see file header). getByToken is the only per-point
   // reactive surface; getMeta is read-once names; listEvents is paginated.
@@ -739,7 +752,7 @@ function WatchMatchPage({ onRetry }) {
     results: events,
     status,
     loadMore,
-  } = usePaginatedQuery(api.live.listEvents, { token }, { initialNumItems: 30 });
+  } = usePaginatedQuery(api.live.listEvents, tv ? 'skip' : { token }, { initialNumItems: 30 });
 
   // Drive the offline / reconnecting banner from Convex's live socket state.
   // Called unconditionally before the early returns to satisfy the Rules of
@@ -764,17 +777,21 @@ function WatchMatchPage({ onRetry }) {
   // useQuery returns undefined while loading, null when getByToken resolves to
   // not-found/private/removed. Skeleton on undefined (retry screen once the wait runs out);
   // unavailable on null.
-  if (snapshot === undefined) return waitedOut ? <LoadFailedScreen onRetry={onRetry} /> : <WatchSkeleton />;
-  if (snapshot === null) return <UnavailableScreen />;
-  if (!getSportById(snapshot.sport)) return <UnsupportedSportScreen />;
+  const waitingView = view => <>{tv && tvButton}{view}</>;
+  if (snapshot === undefined) return waitingView(waitedOut ? <LoadFailedScreen onRetry={onRetry} /> : <WatchSkeleton />);
+  if (snapshot === null) return waitingView(<UnavailableScreen />);
+  if (!getSportById(snapshot.sport)) return waitingView(<UnsupportedSportScreen />);
 
   const nameA = meta?.teamA?.name ?? 'Team A';
   const nameB = meta?.teamB?.name ?? 'Team B';
   const eventRows = events ?? [];
   const canLoadMore = status === 'CanLoadMore';
-  if (snapshot.sport === 'kabaddi' && (snapshot.kabaddi !== undefined || snapshot.scorecardKind === 'kabaddi')) {
-    const match = kabaddiWatchMatch(snapshot, meta, eventRows);
-    if (!match) return <UnsupportedSportScreen />;
+  const isKabaddi = snapshot.sport === 'kabaddi' && (snapshot.kabaddi !== undefined || snapshot.scorecardKind === 'kabaddi');
+  const match = isKabaddi ? kabaddiWatchMatch(snapshot, meta, eventRows) : null;
+  if (isKabaddi && !match) return waitingView(<UnsupportedSportScreen />);
+  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} token={token} now={viewerNow}
+    onExit={exitTv} connectionStatus={connectionStatus} />;
+  if (match) {
     const roster = ['A', 'B'].map(team => {
       const players = (meta?.players ?? []).filter(p => p.team === team);
       const names = Array(snapshot.kabaddi.rules.initialPlayers).fill('');
@@ -783,6 +800,7 @@ function WatchMatchPage({ onRetry }) {
     });
     return <>
       <ConnectionBanner status={connectionStatus} />
+      {tvButton}
       <KabaddiWatch match={match} now={viewerNow} roster={roster} />
       {canLoadMore && <div className="kw-load"><p>Showing loaded raids. Score and point totals include the whole match.</p><button type="button" className="se-ctl" onClick={() => loadMore(50)}>Load earlier raids</button></div>}
       <ReportMatch token={token} />
@@ -826,6 +844,7 @@ function WatchMatchPage({ onRetry }) {
           >
             Score Easy
           </Link>
+          {tvButton}
           <Link
             to="/app"
             className="font-mono cursor-pointer"

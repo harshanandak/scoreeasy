@@ -1395,7 +1395,7 @@ function GlobalNavigation({ requestScoringExit, scoringStarted, boardVisible }) 
 GlobalNavigation.propTypes = {
   boardVisible: PropTypes.bool,
   scoringStarted: PropTypes.bool,
-  requestScoringExit: PropTypes.func.isRequired,
+  requestScoringExit: PropTypes.func,
 };
 
 // Dispatcher component that routes to the correct tournament component based on engine
@@ -1428,6 +1428,13 @@ function TournamentDispatcher() {
       <p style={{ color: '#888' }}>Engine type not supported</p>
     </div>
   );
+}
+
+export function SpectatorFeed() {
+  return <div className="se-app-shell min-h-screen font-swiss">
+    <GlobalNavigation />
+    <main><MonoLiveNow publicFeedAvailable /></main>
+  </div>;
 }
 
 export default function Design1Mono() {

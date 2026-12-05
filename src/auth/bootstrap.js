@@ -1,3 +1,7 @@
+export function isSpectatorPath(pathname = '/') {
+  return /^\/live(?:\/[^/]+)?\/*$/i.test(pathname);
+}
+
 export function getAuthBootstrapMode({
   clerkPublishableKey,
   convexUrl,
@@ -48,7 +52,7 @@ export function shouldUseCloudAuthRoot({
   nativeProbeAttempt = 0,
   pathname = '/',
 } = {}) {
-  if (authMode !== 'cloud') {
+  if (authMode !== 'cloud' || isSpectatorPath(pathname)) {
     return false;
   }
 
@@ -68,7 +72,7 @@ export function shouldShowNativeCloudProbeLoading({
   nativeProbeAttempt = 0,
   pathname = '/',
 } = {}) {
-  if (!shouldProbeNativeCloud) {
+  if (!shouldProbeNativeCloud || isSpectatorPath(pathname)) {
     return false;
   }
 

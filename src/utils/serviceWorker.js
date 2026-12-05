@@ -1,3 +1,5 @@
+import { onAccountEntry } from '../auth/accountStartup';
+
 export async function initializeServiceWorker({ isNative, isPreview, isProduction }) {
   if (!('serviceWorker' in navigator)) return;
 
@@ -21,9 +23,7 @@ export async function initializeServiceWorker({ isNative, isPreview, isProductio
       .catch(() => {});
   };
 
-  if (globalThis.document?.readyState === 'complete') {
-    register();
-  } else {
-    globalThis.addEventListener('load', register, { once: true });
-  }
+  const registerOnAccountEntry = () => onAccountEntry(register);
+  if (globalThis.document?.readyState === 'complete') registerOnAccountEntry();
+  else globalThis.addEventListener('load', registerOnAccountEntry, { once: true });
 }
