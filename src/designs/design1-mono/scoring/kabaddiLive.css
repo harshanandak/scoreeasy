@@ -191,7 +191,7 @@
   border-radius: 14px;
   background: var(--kl-raid-colour);
   color: var(--kl-r-on);
-  font: 800 2.15rem/1 var(--sb-num);
+  font: 800 var(--kl-count-size, 2.15rem)/1 var(--sb-num);
 }
 
 .kb :is(.kl-count-more, .kl-count-back) {
@@ -201,7 +201,16 @@
 
 .kb .kl-count-back { font-size: 1.2rem; }
 
-.kb .kl-counts:has(.kl-count-back) .kl-count { min-height: 48px; }
+.kb .kl-counts:has(.kl-count-back) {
+  --kl-count-size: 1.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+}
+
+.kb .kl-counts:has(.kl-count-back) .kl-count {
+  min-height: 48px;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
 
 .kb .kl-result {
   display: grid;
