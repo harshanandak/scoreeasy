@@ -316,26 +316,51 @@ ScoringNotice.propTypes = {
   message: PropTypes.string,
 };
 
-// CrickHeroes-style "this over" strip, derived from the existing per-delivery log (no new storage).
-function cricketOverPips(history, innings, battingTeam) {
+// CrickHeroes-style "this over" summary, derived from the existing per-delivery log (no new storage).
+function cricketOverSummary(history, innings, battingTeam) {
   const inn = history.filter((h) => h.innings === innings && h.battingTeam === battingTeam);
   const extraLabel = { wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' };
   let cur = [];
   let last = [];
+  let curRuns = 0;
+  let lastRuns = 0;
   let legal = 0;
+  let completedOvers = 0;
   for (const d of inn) {
     let pip;
-    if (d.type === 'wicket') pip = { label: 'W', kind: 'wicket' };
-    else if (d.type === 'extra') pip = { label: extraLabel[d.extraType] || 'Ex', kind: 'extra' };
-    else pip = { label: String(d.value), kind: d.value === 4 ? 'four' : d.value === 6 ? 'six' : 'run' };
+    let runs = 0;
+    if (d.type === 'wicket') {
+      pip = { label: 'W', kind: 'wicket' };
+    } else if (d.type === 'extra') {
+      pip = { label: extraLabel[d.extraType] || 'Ex', kind: 'extra' };
+      runs = typeof d.value === 'number' ? d.value : 1;
+    } else {
+      runs = Number(d.value) || 0;
+      pip = { label: String(runs), kind: runs === 4 ? 'four' : runs === 6 ? 'six' : 'run' };
+    }
     cur.push(pip);
+    curRuns += runs;
     const isLegal = d.type === 'runs' || d.type === 'wicket' || (d.type === 'extra' && (d.extraType === 'bye' || d.extraType === 'legBye'));
     if (isLegal) {
       legal += 1;
-      if (legal === 6) { last = cur; cur = []; legal = 0; }
+      if (legal === 6) {
+        last = cur;
+        lastRuns = curRuns;
+        cur = [];
+        curRuns = 0;
+        legal = 0;
+        completedOvers += 1;
+      }
     }
   }
-  return cur.length ? cur : last;
+  const showingCompleted = cur.length === 0 && last.length > 0;
+  return {
+    pips: showingCompleted ? last : cur,
+    runs: showingCompleted ? lastRuns : curRuns,
+    overNumber: showingCompleted ? completedOvers : completedOvers + 1,
+    legalInOver: showingCompleted ? 6 : legal,
+    lastEntry: inn.length > 0 ? inn[inn.length - 1] : null,
+  };
 }
 
 function getWinnerName(score1, score2, team1Name, team2Name, tiedName = 'Tie') {
@@ -2473,7 +2498,8 @@ export default function MonoQuickMatch() {
       }
 
       // CrickHeroes-style derived context (no new storage)
-      const overPips = cricketOverPips(cricketHistory, innings, battingTeam);
+      const overSummary = cricketOverSummary(cricketHistory, innings, battingTeam);
+      const overPips = overSummary.pips;
       const crr = currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls) : 0;
 
       // Powerplay
@@ -2492,18 +2518,16 @@ export default function MonoQuickMatch() {
         ? `${ballsToOvers(otherScore.balls)} ov`
         : `${otherScore.balls} balls`;
 
-      // Kit Craft hero + facts card (matches MonoCricketGuidedScorer): runs off the
-      // bat in this over for the caption, and the chase numbers when innings 2 sets
+      // Kit Craft hero + facts card (matches MonoCricketGuidedScorer): runs in the
+      // displayed over for the caption, and the chase numbers when innings 2 sets
       // a target. Scoring writes runs/balls/wickets only — these stay derived.
-      const overRuns = overPips.reduce(
-        (sum, p) => sum + (/^\d+$/.test(p.label) ? Number(p.label) : (p.kind === 'extra' ? 1 : 0)),
-        0,
-      );
+      const overRuns = overSummary.runs;
+      const overEmptySlots = Math.max(0, 6 - overSummary.legalInOver);
       const runsNeeded = target !== null ? Math.max(0, target + 1 - currentScore.runs) : null;
       const ballsLeft = target !== null && totalBalls !== Infinity
         ? Math.max(0, totalBalls - currentScore.balls)
         : null;
-      const lastEntry = cricketHistory.length > 0 ? cricketHistory[cricketHistory.length - 1] : null;
+      const lastEntry = overSummary.lastEntry;
       const lastBallLabel = !lastEntry
         ? null
         : lastEntry.type === 'wicket'
@@ -2598,7 +2622,7 @@ export default function MonoQuickMatch() {
                 </span>
               </div>
               <div className="ck-over-row">
-                <div className="ck-over-caption"><strong>Over {currentOver}</strong><small>{overRuns} {overRuns === 1 ? 'run' : 'runs'}</small></div>
+                <div className="ck-over-caption"><strong>{showOvers ? `Over ${overSummary.overNumber}` : 'Recent balls'}</strong><small>{overRuns} {overRuns === 1 ? 'run' : 'runs'}</small></div>
                 <div className="mono-over-strip" role="group" aria-label="Over deliveries">
                   {overPips.map((p, i) => (
                     <span
@@ -2608,7 +2632,7 @@ export default function MonoQuickMatch() {
                       {p.label}
                     </span>
                   ))}
-                  {Array.from({ length: Math.max(0, 6 - overPips.length) }).map((_, i) => (
+                  {Array.from({ length: overEmptySlots }).map((_, i) => (
                     <span key={`e${i}`} className="mono-over-pip mono-over-pip-empty" aria-hidden="true" />
                   ))}
                 </div>

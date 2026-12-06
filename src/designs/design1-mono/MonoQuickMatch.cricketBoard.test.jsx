@@ -71,3 +71,63 @@ it('restores picked cricket colours, saves the same score, refreshes, and undoes
   await waitFor(() => expect(state.saved.scores.team1.runs).toBe(0));
   expect(screen.getByRole('button', { name: 'Undo last action' })).toBeDisabled();
 });
+
+it('keeps over caption, runs, and empty pip slots truthful across over boundaries and wides', async () => {
+  let now = 1000;
+  const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+    now += 200;
+    return now;
+  });
+  try {
+    render(<MonoQuickMatch />);
+    await screen.findByRole('button', { name: 'Four runs' });
+
+    const tap = (name) => fireEvent.click(screen.getByRole('button', { name }));
+
+    // 2 wides + 2 legal dots: Over 1, 2 runs, 4 filled pips, 4 empty legal slots remaining.
+    tap('WD');
+    tap('WD');
+    tap('0 runs');
+    tap('0 runs');
+
+    const captionLabel = () => document.querySelector('.ck-over-caption strong');
+    const captionRuns = () => document.querySelector('.ck-over-caption small');
+    const emptyPips = () => document.querySelectorAll('.mono-over-pip-empty');
+    expect(captionLabel()).toHaveTextContent('Over 1');
+    expect(captionRuns()).toHaveTextContent('2 runs');
+    expect(emptyPips()).toHaveLength(4);
+
+    // Bowl 4 more legal balls to finish Over 1 (total 13 runs in Over 1).
+    tap('Four runs');
+    tap('1 run');
+    tap('Six runs');
+    tap('0 runs');
+
+    // Completed Over 1 pips remain visible with "Over 1" (never "Over 2 · 13 runs") and 0 empty slots.
+    expect(captionLabel()).toHaveTextContent('Over 1');
+    expect(captionRuns()).toHaveTextContent('13 runs');
+    expect(emptyPips()).toHaveLength(0);
+
+    // First ball of Over 2 advances the caption to Over 2 with 5 empty slots.
+    tap('1 run');
+    expect(captionLabel()).toHaveTextContent('Over 2');
+    expect(captionRuns()).toHaveTextContent('1 run');
+    expect(emptyPips()).toHaveLength(5);
+  } finally {
+    nowSpy.mockRestore();
+  }
+});
+
+it('does not bleed innings 1 last ball into the start of innings 2', async () => {
+  state.draft = {
+    phase: 'scoring', sport: 'cricket', quickMatchId: 3003,
+    team1Name: 'Lions', team2Name: 'Tigers', team1Color: '#2563eb', team2Color: '#fbbf24',
+    format: { preset: 'T20', overs: 20, players: 11, totalInnings: 2, trackOvers: true, freeHit: true },
+    innings: 2, battingTeam: 2,
+    cricketHistory: [{ innings: 1, battingTeam: 1, type: 'runs', value: 6 }],
+    scores: { team1: { runs: 145, balls: 120, wickets: 6 }, team2: { runs: 0, balls: 0, wickets: 0 } },
+  };
+  render(<MonoQuickMatch />);
+  await screen.findByRole('button', { name: 'Four runs' });
+  expect(document.querySelector('.sb-progress')).not.toHaveTextContent('Last ball 6');
+});
