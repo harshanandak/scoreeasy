@@ -71,21 +71,6 @@ describe('score card PNG', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it('truncates a single-word team name too wide for the card instead of drawing it under the score', async () => {
-    // Quick-match names allow 50 characters; one unbroken 50-character word.
-    const longWord = 'Supercalifragilisticexpialidociousteamnamewithmore';
-    const longModel = finishFromQuickResult({
-      team1: longWord, team2: 'South', score1: 1, score2: 0,
-      sets: [{ games1: 7, games2: 6, isTiebreak: true, tiebreakPoints1: 7, tiebreakPoints2: 5, completed: true }],
-    }, { kind: 'sets' });
-    await renderScoreCardImage({ model: longModel, sportId: 'tennis', sportName: 'Tennis', date: '2026-12-05T12:00:00Z' });
-    const drawn = record.texts.map(({ text }) => String(text));
-    expect(drawn).not.toContain(longWord);
-    const truncated = drawn.find((t) => t.endsWith('...') && longWord.startsWith(t.slice(0, -3)));
-    expect(truncated).toBeDefined();
-    expect(truncated.length).toBeLessThan(longWord.length);
-  });
-
   it('encodes a 1080x1350 portrait card from the Finish model with engine colours and real type', async () => {
     const team1Colour = paletteHex.gold;
     const team2Colour = paletteHex.action;
@@ -113,13 +98,16 @@ describe('score card PNG', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('floors an unbreakable team name at the minimum size instead of clipping it', async () => {
+  it('floors an unbreakable team name at the minimum size, then truncates it to the column', async () => {
     const name = `W${'estfield'.repeat(12)}`;
     await renderScoreCardImage({ model: { ...model, team2: { ...model.team2, name } } });
     const drawn = record.texts.find(({ text }) => String(text).startsWith('Westfield'));
     expect(drawn).toBeDefined();
-    expect(drawn.text).toBe(name);
     expect(drawn.font).toContain('34px');
+    // Drawn whole it would run under the score and off the card.
+    expect(drawn.text.endsWith('...')).toBe(true);
+    expect(name.startsWith(drawn.text.slice(0, -3))).toBe(true);
+    expect(drawn.text.length).toBeLessThan(name.length);
   });
 
   it.each(['Match drawn', 'Match tied', 'Match abandoned'])('prints %s without awarding a winner', async (headline) => {
