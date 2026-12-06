@@ -92,7 +92,10 @@ describe('LiveNowStrip', () => {
     mocks.feed = [item('T1', 'Reds', 'Blues')];
     render(<MemoryRouter><LiveNowStrip /></MemoryRouter>);
     expect(screen.getByText('Live')).toHaveClass('kit-live-status');
-    act(() => { vi.advanceTimersByTime(78001); });
+    // The strip re-reads the clock once a second; the first tick past the 90s rule is at 91s.
+    act(() => { vi.advanceTimersByTime(78000); });
+    expect(screen.getByText('Live')).toHaveClass('kit-live-status');
+    act(() => { vi.advanceTimersByTime(1000); });
     expect(screen.getByText('Paused')).toHaveClass('kit-live-paused');
   });
 

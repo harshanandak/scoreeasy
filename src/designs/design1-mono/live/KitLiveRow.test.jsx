@@ -88,7 +88,9 @@ describe('KitLiveRow', () => {
     });
     const row = screen.getByRole('link', { name: /Reds versus Blues/ });
     expect(within(row).queryByText('18')).not.toBeInTheDocument();
-    expect(within(row).queryByLabelText(/set/)).not.toBeInTheDocument();
+    // Only side A's set count is missing; side B's real count still shows.
+    expect(within(row).getAllByLabelText(/set/)).toHaveLength(1);
+    expect(within(row).getByLabelText('1 set')).toBeInTheDocument();
     expect(within(row).queryByText('Set 3')).not.toBeInTheDocument();
     expect(within(row).queryByText(/ago/)).not.toBeInTheDocument();
     expect(within(row).queryByText('Live')).not.toBeInTheDocument();
