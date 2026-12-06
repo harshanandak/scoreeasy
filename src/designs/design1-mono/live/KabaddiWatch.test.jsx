@@ -16,6 +16,8 @@ describe('KabaddiWatch status pill', () => {
     const { container } = render(<KabaddiWatch match={targetFinishedMatch('abandoned')} now={1000} />);
     expect(container.querySelector('.kw-top')).toHaveTextContent('No result');
     expect(container.querySelector('.kw-top')).not.toHaveTextContent('Final');
+    expect(container.querySelector('.kw-result')).not.toHaveTextContent('Final');
+    expect(container.querySelector('.kw-result')).toHaveTextContent(/Score 1–0/);
   });
 
   it('uses the shared Paused word at half time while the strip notch keeps HT', () => {

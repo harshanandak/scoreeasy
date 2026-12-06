@@ -165,7 +165,7 @@ function Result({ result, live, match, story, names, roster, halfMs }) {
           {result.winner !== null && <i className={`kit-live-team-dot kw-dot-${sideKey(result.winner)}`} aria-hidden="true" />}
           {result.line}
         </h2>
-        <p>Final {live.totals[0]}–{live.totals[1]} · {story.length} raids</p>
+        <p>{live.resultType === 'abandoned' ? 'Score' : 'Final'} {live.totals[0]}–{live.totals[1]} · {story.length} raids</p>
         <div className="kw-result-halves">
           {halves.map((h) => (
             <span key={h.half}><small>{halfName(h.half)}</small><b>{h.points[0]}–{h.points[1]}</b></span>
