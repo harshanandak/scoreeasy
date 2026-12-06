@@ -8,12 +8,14 @@
 .watch-nav a, .watch-footer a { text-decoration: none; }
 .watch-link { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-inline: 4px;
   background: transparent; border: 0; color: var(--se-color-ink-soft); font: 650 .9rem/1.2 var(--se-font-sans); cursor: pointer; }
-.watch-heading { display: flex; align-items: center; gap: 10px; padding: 10px 0 14px; }
+.watch-heading { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 0 10px; }
 .watch-heading > div { flex: 1; min-width: 0; }
-.watch-heading h1, .watch-report h2 { font: 800 1.55rem/1.05 var(--se-font-display); letter-spacing: -.03em; }
-.watch-heading p, .watch-note, .watch-connection { font: 600 .87rem/1.4 var(--se-font-sans); color: var(--se-color-ink-soft); }
+.watch-heading h1 { font: 800 1.15rem/1.15 var(--se-font-display); letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-report h2 { font: 800 1.55rem/1.05 var(--se-font-display); letter-spacing: -.03em; }
+.watch-heading p { color: var(--se-color-ink-soft); font-size: .82rem; font-weight: 600; }
+.watch-note, .watch-connection { font: 600 .87rem/1.4 var(--se-font-sans); color: var(--se-color-ink-soft); }
 .watch-heading :is(.kit-live-status, .kit-live-paused) { font: 700 .72rem/1.35 var(--se-font-mono); }
-.watch-heading .kit-badge { width: 42px; height: 42px; }
+.watch-heading .kit-badge { width: 44px; height: 44px; }
 .watch-connection { padding: 8px 0; text-align: center; border-bottom: 1px solid var(--se-color-line-soft); }
 .watch-pinned { position: sticky; top: var(--se-safe-top); z-index: 2; background-color: var(--se-color-canvas); }
 .watch-pinned { margin-inline: -16px; padding-inline: 16px; }
@@ -59,3 +61,23 @@
 .watch-report-reason { text-align: start; min-height: 48px; border-bottom: 1px solid var(--se-color-line-soft); }
 .kw-period { text-align: center; margin: 8px auto; }
 @media (max-height: 600px) { .watch-pinned { position: static; } }
+
+/* Match options uses the shared MonoSheet; its rows are quiet list controls,
+   while the two spectator entry controls are the design's honest exceptions
+   to the Mono-strength control shape. */
+.watch-option-list { display: grid; margin-inline: -20px; border-top: 1px solid var(--se-color-line-soft); }
+.watch-option-row {
+  display: grid; gap: 2px; min-height: 56px; padding: 10px 20px;
+  border: 0; border-bottom: 1px solid var(--se-color-line-soft); border-radius: 0;
+  background: transparent; color: var(--se-color-ink); text-align: start; font: inherit; cursor: pointer;
+}
+.watch-option-row span { font-weight: 800; }
+.watch-option-row small { color: var(--se-color-ink-soft); font-size: .8rem; }
+.watch-option-row:active { background: var(--se-color-surface-warm); }
+.sb-more, .watch-load {
+  border: 1px solid var(--se-color-line-soft);
+  box-shadow: var(--se-lift);
+}
+.sb-more:active:not(:disabled), .watch-load:active:not(:disabled) {
+  box-shadow: var(--se-lift);
+}

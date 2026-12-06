@@ -152,9 +152,16 @@ describe('TV / Projector', () => {
     mocks.meta = META;
     renderAt('ABC123', '?hall=west&tv=1');
     const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
-    for (const side of ['A', 'B']) {
-      const team = within(board.getByRole('region', { name: META[`team${side}`].name }));
-      expect(team.getByText(String(snapshot[`points${side}`]))).toBeInTheDocument();
+    if (snapshot.sport === 'cricket') {
+      expect(board.getByText(String(snapshot.pointsA), { exact: false })).toBeInTheDocument();
+      expect(board.getByText(String(snapshot.pointsB), { exact: false })).toBeInTheDocument();
+    } else {
+      for (const side of ['A', 'B']) {
+        const serving = snapshot.servingTeam === side && snapshot.status !== 'final';
+        const name = `${META[`team${side}`].name}${serving ? ', serving' : ''}`;
+        const team = within(board.getByRole('region', { name }));
+        expect(team.getByText(String(snapshot[`points${side}`]))).toBeInTheDocument();
+      }
     }
     expect(board.getByText(detail, { exact: false })).toBeInTheDocument();
     expect(board.queryByRole('link', { name: 'Scan to follow live' })).toBeNull();
@@ -176,7 +183,7 @@ describe('TV / Projector', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector view' })));
     expect(request).toHaveBeenCalledWith('screen');
     expect(screen.getByText(/Raid 1/)).toBeInTheDocument();
-    expect(screen.getAllByText('5 on mat')).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: /5 of 7 on the mat/ })).toHaveLength(2);
     selectOption('Exit TV view');
     expect(release).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
@@ -207,7 +214,7 @@ describe('TV / Projector', () => {
     selectOption('TV / Projector view');
     const tv = within(screen.getByRole('main', { name: 'TV scoreboard' }));
     expect(tv.getByLabelText('Raid clock: 25 seconds')).toHaveTextContent('25');
-    expect(tv.getAllByText('7 on mat')).toHaveLength(2);
+    expect(tv.getAllByRole('region', { name: /7 of 7 on the mat/ })).toHaveLength(2);
   });
 });
 
@@ -302,9 +309,9 @@ describe('MonoWatchMatch', () => {
     expect(within(bug).getByText('18')).toBeInTheDocument();
     expect(within(bug).getByText('21')).toBeInTheDocument();
     // Live eyebrow present; not paused/final.
-    expect(within(bug).getByText('LIVE')).toBeInTheDocument();
-    expect(within(bug).queryByText('PAUSED')).not.toBeInTheDocument();
-    expect(within(bug).queryByText('FINAL')).not.toBeInTheDocument();
+    expect(within(bug).getByText('Live')).toBeInTheDocument();
+    expect(within(bug).queryByText('Paused')).not.toBeInTheDocument();
+    expect(within(bug).queryByText('Final')).not.toBeInTheDocument();
   });
 
   it('renders the feed from the paginated events (newest first, score-after)', () => {
@@ -511,7 +518,7 @@ describe('MonoWatchMatch', () => {
     renderAt();
 
     const bug = screen.getByRole('banner', { name: 'Match scorebug' });
-    expect(within(bug).getByText('PAUSED')).toBeInTheDocument();
+    expect(within(bug).getByText('Paused')).toBeInTheDocument();
   });
 
   it('renders a loading skeleton while the snapshot is undefined', () => {
@@ -553,18 +560,17 @@ describe('MonoWatchMatch', () => {
     expect(screen.getByTestId('current-search').textContent).toBe(search);
   });
 
-  it.each(['Escape', 'Done', 'backdrop'])('closes the TV options with %s before leaving the broadcast', (method) => {
+  it.each(['Escape', 'backdrop'])('closes the TV options with %s before leaving the broadcast', (method) => {
     mocks.snapshot = VOLLEY_SNAPSHOT;
     mocks.meta = META;
     renderAt('ABC123', '?tv=1');
     const menu = screen.getByRole('button', { name: 'Match options' });
     fireEvent.click(menu);
     expect(menu).toHaveAttribute('aria-expanded', 'true');
-    const done = screen.getByRole('button', { name: 'Done' });
-    expect(done).toHaveFocus();
-    if (method === 'Escape') fireEvent.keyDown(done, { key: 'Escape' });
-    else if (method === 'Done') fireEvent.click(done);
-    else fireEvent.click(screen.getByRole('button', { name: 'Close match options' }));
+    const firstRow = screen.getByRole('button', { name: 'Share live score' });
+    expect(firstRow).toHaveFocus();
+    if (method === 'Escape') fireEvent.keyDown(firstRow, { key: 'Escape' });
+    else fireEvent.click(screen.getByRole('button', { name: 'Close sheet' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(menu).toHaveFocus();
     expect(menu).toHaveAttribute('aria-expanded', 'false');
@@ -618,7 +624,7 @@ describe('MonoWatchMatch', () => {
       renderAt();
 
       const bug = screen.getByRole('banner', { name: 'Match scorebug' });
-      expect(within(bug).queryByText('PAUSED')).not.toBeInTheDocument();
+      expect(within(bug).queryByText('Paused')).not.toBeInTheDocument();
 
       // Wall clock advances past the stale window, but NO new snapshot arrives.
       // Only the internal interval tick can surface PAUSED.
@@ -627,7 +633,7 @@ describe('MonoWatchMatch', () => {
         vi.advanceTimersByTime(20000);
       });
 
-      expect(within(bug).getByText('PAUSED')).toBeInTheDocument();
+      expect(within(bug).getByText('Paused')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

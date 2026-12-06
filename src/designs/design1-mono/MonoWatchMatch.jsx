@@ -1,7 +1,7 @@
 import { getHomePath } from '../../utils/appEntry';
 import { useAuth } from '../../hooks/useAuth';
 import { clockRemaining, formatPeriodClock } from '../../utils/goalsPeriods';
-import { isAbandoned, ABANDONED_LABEL } from '../../utils/matchOutcome';
+import { isAbandoned } from '../../utils/matchOutcome';
 import KabaddiWatch from './live/KabaddiWatch';
 import { kabaddiWatchMatch } from '../../utils/kabaddiBroadcast';
 // PUBLIC spectator page for /live/:token — no sign-in required.
@@ -31,6 +31,7 @@ import { BrandMark, SportBadge } from './kit/KitParts';
 import { sportIdentityVars } from '../../lib/sportIdentity';
 import SpectatorOptions from './live/SpectatorOptions';
 import BroadcastTeams from './live/BroadcastTeams';
+import LiveStatusPill from './live/LiveStatusPill';
 import ReportMatch from './live/ReportMatch';
 import { getSportById } from '../../models/sportRegistry';
 import './kit/history.css';
@@ -85,14 +86,15 @@ function formatClock(at) {
   return `${hh}:${mm}`;
 }
 
-function PinnedScorebug({ snapshot, meta, now, options }) {
+export function PinnedScorebug({ snapshot, meta, now, options }) {
   const sport = getSportById(snapshot.sport);
   const { periodClock: clock, periodLabel, status } = snapshot;
   const final = status === 'final';
   const paused = status === 'paused' || (clock
     ? clock.startedAt == null || clock.phase !== 'playing'
     : now - snapshot.lastEventAt > STALE_MS);
-  const badge = final ? (isAbandoned(snapshot) ? ABANDONED_LABEL : 'FINAL') : paused ? 'PAUSED' : 'LIVE';
+  const statusWord = final ? 'Final' : paused ? 'Paused' : 'Live';
+  const badge = statusWord.toUpperCase();
   const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'games' : 'sets';
   let period = periodLabel || (sport.engine === 'sets' ? `${snapshot.setsA}–${snapshot.setsB} ${unit}` : '');
   if (snapshot.sport === 'cricket' && periodLabel && snapshot.currentUnit) period = `Innings ${snapshot.currentUnit}`;
@@ -104,15 +106,15 @@ function PinnedScorebug({ snapshot, meta, now, options }) {
   return (
     <header aria-label="Match scorebug" className="watch-score">
       <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {meta?.teamA?.name ?? 'Team A'} {snapshot.pointsA}, {meta?.teamB?.name ?? 'Team B'} {snapshot.pointsB}. {periodLabel}. {badge.toLowerCase()}.
+        {meta?.teamA?.name ?? 'Team A'} {snapshot.pointsA}, {meta?.teamB?.name ?? 'Team B'} {snapshot.pointsB}. {periodLabel}. {final && isAbandoned(snapshot) ? 'abandoned' : badge.toLowerCase()}.
       </p>
       <div className="watch-heading">
         <SportBadge sportId={snapshot.sport} />
         <div><h1>{sport.name}</h1>{period && <p>{period}</p>}</div>
-        <span className={badge === 'LIVE' ? 'kit-live-status' : 'kit-live-paused'}>{badge}</span>
+        <LiveStatusPill status={statusWord} />
         {options}
       </div>
-      <BroadcastTeams snapshot={snapshot} meta={meta} />
+      <BroadcastTeams snapshot={snapshot} meta={meta} cricketMode={snapshot.sport === 'cricket' ? 'hero' : 'full'} />
     </header>
   );
 }
@@ -508,10 +510,9 @@ function WatchMatchPage({ onRetry }) {
       players.forEach((p, i) => { const index = p.slotId ? Number(p.slotId.slice(1)) - 1 : i; if (index >= 0 && index < names.length) names[index] = p.name; });
       return names;
     });
-    return <div className="watch-kabaddi watch-wash" style={sportIdentityVars(snapshot.sport)}>
-      <div className="watch-wrap">{navigation}</div>
-      <ConnectionBanner status={connectionStatus} />
-      <KabaddiWatch match={match} now={viewerNow} roster={roster} options={options} />
+    return <div className="watch-kabaddi" style={sportIdentityVars(snapshot.sport)}>
+      <KabaddiWatch match={match} now={viewerNow} roster={roster} options={options}
+        navigation={navigation} connection={<ConnectionBanner status={connectionStatus} />} />
       {canLoadMore && <div className="kw-load"><p>Showing loaded raids. Score and point totals include the whole match.</p><button type="button" className="se-ctl" onClick={() => loadMore(50)}>Load earlier raids</button></div>}
       <footer className="watch-footer"><ReportMatch token={token} /></footer>
     </div>;
@@ -520,15 +521,20 @@ function WatchMatchPage({ onRetry }) {
 
   return (
     <div className="kit-screen watch-page" style={sportIdentityVars(snapshot.sport)}>
-      {navigation}
       <div className="watch-pinned watch-wash">
+        {navigation}
         <ConnectionBanner status={connectionStatus} />
         <PinnedScorebug snapshot={snapshot} meta={meta} now={viewerNow} options={options} />
-        {!kiosk && <div className="kit-seg watch-tabs" role="tablist" aria-label="Match views">
-          {TABS.map(label => <button type="button" key={label} role="tab" aria-selected={label === tab}
-            style={{ minHeight: '44px' }} onClick={() => setTab(label)}>{label}</button>)}
-        </div>}
       </div>
+      {snapshot.sport === 'cricket' && (
+        <div className="watch-cricket-facts">
+          <BroadcastTeams snapshot={snapshot} meta={meta} cricketMode="facts" />
+        </div>
+      )}
+      {!kiosk && <div className="kit-seg watch-tabs" role="tablist" aria-label="Match views">
+        {TABS.map(label => <button type="button" key={label} role="tab" aria-selected={label === tab}
+          style={{ minHeight: '44px' }} onClick={() => setTab(label)}>{label}</button>)}
+      </div>}
       <main className="watch-body">
         {kiosk || tab === 'Scorecard' ? <ScorecardPanel snapshot={snapshot} nameA={nameA} nameB={nameB} /> :
           tab === 'Feed' ? <FeedPanel events={eventRows} nameA={nameA} nameB={nameB} loadMore={loadMore} canLoadMore={canLoadMore} /> :

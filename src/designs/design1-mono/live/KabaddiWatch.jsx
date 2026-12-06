@@ -10,6 +10,7 @@ import { HandUnderline, SportBadge } from '../kit/KitParts';
 import ShareScoreCardButton from '../components/ShareScoreCardButton';
 import { kabaddiBreakdownChips } from '../kit/finishModel';
 import { KabaddiTeams } from './BroadcastTeams';
+import LiveStatusPill from './LiveStatusPill';
 import KabaddiCourt, { useCourtStage } from './KabaddiCourt';
 import KabaddiProgress from './KabaddiProgress';
 import KabaddiRaids from './KabaddiRaids';
@@ -34,7 +35,7 @@ function resultOf(live) {
 /* ------------------------------------------------------------------ top: header, score strip */
 
 function Header({ live, options }) {
-  const status = live.resultType === 'abandoned' ? 'No result' : isEnded(live.phase) ? 'Full time' : live.phase === 'halfTime' ? 'Half time' : live.phase === 'paused' ? 'Paused' : 'Live';
+  const status = live.resultType === 'abandoned' || isEnded(live.phase) ? 'Final' : live.phase === 'halfTime' || live.phase === 'paused' ? 'Paused' : 'Live';
   return (
     <header className="kw-top">
       <SportBadge sportId="kabaddi" />
@@ -42,9 +43,7 @@ function Header({ live, options }) {
         <h1>Kabaddi</h1>
         <p>{kabaddiRulesLine(live.rules)}</p>
       </div>
-      <span className={status === 'Live' ? 'kit-live-status kw-status' : 'kit-live-paused kw-status'}>
-        {status === 'Live' && <i aria-hidden="true" />}{status}
-      </span>
+      <LiveStatusPill status={status} />
       {options}
     </header>
   );
@@ -204,7 +203,7 @@ Result.propTypes = {
  * pins the court to a moment ('idle' | 'raid' | 'result'); a real page leaves it unset and the court
  * follows the raids as they arrive.
  */
-export default function KabaddiWatch({ match, now, roster, options, initialTab = 'live', showOut = false, courtStage }) {
+export default function KabaddiWatch({ match, now, roster, options, navigation, connection, initialTab = 'live', showOut = false, courtStage }) {
   const [tab, setTab] = useState(initialTab);
   const vars = useMemo(() => {
     const [A, B] = match.state.teams.map((t) => t.colours);
@@ -239,9 +238,13 @@ export default function KabaddiWatch({ match, now, roster, options, initialTab =
   }
 
   return (
-    <div className="kit-screen kw watch-wash" style={vars}>
-      <Header live={live} options={options} />
-      <ScoreStrip live={live} result={result} roster={roster} outs={outs} />
+    <div className="kit-screen kw" style={vars}>
+      <div className="watch-pinned watch-wash kw-pinned">
+        {navigation}
+        {connection}
+        <Header live={live} options={options} />
+        <ScoreStrip live={live} result={result} roster={roster} outs={outs} />
+      </div>
       <div className="kit-seg kw-tabs watch-tabs" role="tablist" aria-label="Match views" style={{ '--kit-seg-cols': tabs.length }}>
         {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={current === id} onClick={() => setTab(id)}>{label}</button>
@@ -256,6 +259,8 @@ KabaddiWatch.propTypes = {
   match: PropTypes.object.isRequired,
   now: PropTypes.number.isRequired,
   options: PropTypes.node,
+  navigation: PropTypes.node,
+  connection: PropTypes.node,
   roster: PropTypes.array,
   initialTab: PropTypes.oneOf(['live', 'raids', 'stats']),
   showOut: PropTypes.bool,

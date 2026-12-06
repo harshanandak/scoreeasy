@@ -10,6 +10,7 @@ import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './Boa
 // their own (TeamSetsBoard.test.jsx); this pins what the shell promises any of them.
 
 const shellCss = readFileSync(`${import.meta.dirname}/boardShell.css`, 'utf8');
+const watchCss = readFileSync(`${import.meta.dirname}/../live/watchMatch.css`, 'utf8');
 
 describe('BoardHeader', () => {
   it('shows the title, Live only while shared, and a neutral Finish control', () => {
@@ -95,17 +96,18 @@ describe('boardShell.css', () => {
     expect(shellCss).not.toMatch(/\.sb-(finish|sheet-close)\s*\{[^}]*min-height/);
   });
 
-  it('applies Craft to both scoring roots and leaves the spectator portal on the standard Kit', () => {
+  it('applies Craft to both scoring roots and keeps spectator options in the shared MonoSheet', () => {
     const { container } = render(<>
       <div className="sb" data-team-board=""><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
       <div className="sb crb"><button className="se-ctl" disabled /><button className="se-go" /></div>
       <SpectatorOptions buttonRef={createRef()} token="preview" tv={false} onSwitchView={vi.fn()} />
     </>);
     const [teamUndo, teamLocked, teamForward, cricketUndo, cricketForward] = container.querySelectorAll('.sb button');
-    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
-    const spectatorDone = screen.getByRole('button', { name: 'Done' });
-    const spectatorHost = spectatorDone.closest('.sb');
-    expect(spectatorHost).toHaveClass('watch-options-host');
+    const spectatorMenu = screen.getByRole('button', { name: 'Match options' });
+    fireEvent.click(spectatorMenu);
+    const spectatorSheet = screen.getByRole('dialog', { name: 'Match options' });
+    expect(spectatorSheet).toHaveClass('mono-sheet');
+    expect(spectatorSheet.closest('.sb')).toBeNull();
 
     const washes = [];
     const lifts = [];
@@ -122,9 +124,11 @@ describe('boardShell.css', () => {
       });
     });
     const matches = (rules, elements) => elements.map(element => rules.some(selector => element.matches(selector)));
-    expect(matches(washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorHost])).toEqual([true, true, false]);
-    expect(matches(lifts, [teamForward, cricketForward, spectatorDone])).toEqual([true, true, false]);
+    expect(matches(washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorSheet])).toEqual([true, true, false]);
+    expect(matches(lifts, [teamForward, cricketForward, spectatorMenu])).toEqual([true, true, false]);
     expect(matches(hairlines, [teamUndo, teamLocked, cricketUndo, teamForward])).toEqual([true, true, true, false]);
-    expect(matches(reducedPresses, [teamForward, cricketForward, spectatorDone])).toEqual([true, true, false]);
+    expect(matches(reducedPresses, [teamForward, cricketForward, spectatorMenu])).toEqual([true, true, false]);
+    expect(watchCss).toMatch(/\.sb-more, \.watch-load\s*\{[^}]*border:\s*1px[^}]*box-shadow:\s*var\(--se-lift\)/s);
+    expect(watchCss).toMatch(/\.sb-more:active:not\(:disabled\), \.watch-load:active:not\(:disabled\)\s*\{[^}]*box-shadow:\s*var\(--se-lift\)/s);
   });
 });
