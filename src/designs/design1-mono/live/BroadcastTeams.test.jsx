@@ -75,6 +75,13 @@ describe('cricketBroadcastModel', () => {
     expect(model.chasePercent).toBeCloseTo(84.02, 1);
   });
 
+  it('drops NEED and RRR once a chase is final, keeping the target', () => {
+    const model = cricketBroadcastModel({ ...snapshot, status: 'final', resultType: 'abandoned' }, META);
+    expect(model.needed).toBeNull();
+    expect(model.rrr).toBeNull();
+    expect(model.target).toBe(169);
+  });
+
   it('reads quick-cricket overs, which carry no "ov" suffix', () => {
     const model = cricketBroadcastModel({ ...snapshot, periodLabel: 'Mumbai Mavericks 142/3 (16.4) · Target 169' }, META);
     expect(model.balls).toBe(100);

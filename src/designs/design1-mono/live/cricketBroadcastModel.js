@@ -65,7 +65,8 @@ export function cricketBroadcastModel(snapshot, meta) {
   const wickets = Number(wicketsText);
   const { balls, totalOvers } = oversToBalls(oversText);
   const target = targetText ? Number(targetText) : null;
-  const needed = target === null || target - runs <= 0 ? null : target - runs;
+  // A finished chase (won, lost, abandoned) needs nothing more; keep score and target only.
+  const needed = target === null || target - runs <= 0 || snapshot.status === 'final' ? null : target - runs;
   const ballsLeft = totalOvers === null || balls === null ? null : Math.max(0, totalOvers * 6 - balls);
   const oppositionRuns = oppositionSide ? snapshot[`points${oppositionSide}`] : null;
 
