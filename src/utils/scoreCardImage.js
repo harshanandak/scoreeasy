@@ -111,7 +111,14 @@ function wrapName(ctx, text, weight, size, family, maxW) {
     lines.push(line);
     if (lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= maxW)) return { lines, size: s };
   }
-  return { lines: [String(text)], size: 34 };
+  // Still too wide at the floor (one very long word): truncate rather than run into the score.
+  ctx.font = font(weight, 34, family);
+  let label = String(text);
+  if (ctx.measureText(label).width > maxW) {
+    while (label.length > 1 && ctx.measureText(label + '...').width > maxW) label = label.slice(0, -1);
+    label += '...';
+  }
+  return { lines: [label], size: 34 };
 }
 
 // Sport doodles: bold single-colour silhouettes in the passed engine on-colour, drawn in a

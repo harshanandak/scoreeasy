@@ -71,6 +71,21 @@ describe('score card PNG', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+  it('truncates a single-word team name too wide for the card instead of drawing it under the score', async () => {
+    // Quick-match names allow 50 characters; one unbroken 50-character word.
+    const longWord = 'Supercalifragilisticexpialidociousteamnamewithmore';
+    const longModel = finishFromQuickResult({
+      team1: longWord, team2: 'South', score1: 1, score2: 0,
+      sets: [{ games1: 7, games2: 6, isTiebreak: true, tiebreakPoints1: 7, tiebreakPoints2: 5, completed: true }],
+    }, { kind: 'sets' });
+    await renderScoreCardImage({ model: longModel, sportId: 'tennis', sportName: 'Tennis', date: '2026-12-05T12:00:00Z' });
+    const drawn = record.texts.map(({ text }) => String(text));
+    expect(drawn).not.toContain(longWord);
+    const truncated = drawn.find((t) => t.endsWith('...') && longWord.startsWith(t.slice(0, -3)));
+    expect(truncated).toBeDefined();
+    expect(truncated.length).toBeLessThan(longWord.length);
+  });
+
   it('encodes a 1080x1350 portrait card from the Finish model with engine colours and real type', async () => {
     const team1Colour = paletteHex.gold;
     const team2Colour = paletteHex.action;
