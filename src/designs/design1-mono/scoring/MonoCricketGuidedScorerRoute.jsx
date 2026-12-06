@@ -139,18 +139,20 @@ export default function MonoCricketGuidedScorerRoute() {
   const [pendingCompletion, setPendingCompletion] = useState(null);
   const [undoError, setUndoError] = useState(false);
 
-  const navigateToTournament = () => {
-    const destination = `/${sport || 'cricket'}/tournament/${id}`;
+  // A completed match lands on the FULL-TIME result screen (Kit Craft finish 2026-12-06).
+  // Cancelling or exiting an incomplete match leaves via the child scorer's own back control.
+  const resultPath = `/${sport || 'cricket'}/tournament/${id}/match/${matchId}/result`;
+  const navigateToResult = () => {
     if (completeProtectedScoring) {
-      completeProtectedScoring(destination);
+      completeProtectedScoring(resultPath);
     } else {
-      navigate(destination, { replace: true });
+      navigate(resultPath, { replace: true });
     }
   };
 
-  // A completed match is never re-scored — bounce back to the tournament.
+  // A completed match is never re-scored — bounce to the result screen.
   useEffect(() => {
-    completion.hydrate(match, matchIdentity, navigateToTournament);
+    completion.hydrate(match, matchIdentity, navigateToResult);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match?.status, matchIdentity]);
 
@@ -299,7 +301,7 @@ export default function MonoCricketGuidedScorerRoute() {
       if (saved) syncTournament(updated);
       setPendingCompletion(saved ? null : { ...payload, innings: finalInnings });
       return saved;
-    }, navigateToTournament);
+    }, navigateToResult);
   };
 
   const handleComplete2 = (payload) => {
@@ -335,7 +337,7 @@ export default function MonoCricketGuidedScorerRoute() {
       if (saved) syncTournament(updated);
       setPendingCompletion(saved ? null : { ...payload, innings: finalInnings });
       return saved;
-    }, navigateToTournament);
+    }, navigateToResult);
     // The child freezes a finished innings independently of the match save.
     // Retry belongs to this route and uses the same settled engine snapshot.
   };

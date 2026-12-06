@@ -51,14 +51,16 @@ export default function MonoGoalsLiveScore() {
   const { sport, id, matchId } = useParams();
   const saveTournamentToConvex = useTournamentMatchSync({ sport, matchId });
   const navigateToTournament = () => navigate(`/${sport}/tournament/${id}`);
+  // A completed match lands on the FULL-TIME result screen (Kit Craft finish 2026-12-06).
+  // Cancelling, discarding or exiting an incomplete match still returns to the bracket.
+  const resultPath = `/${sport}/tournament/${id}/match/${matchId}/result`;
   const completeMatch = useCallback(() => {
-    const tournamentPath = `/${sport}/tournament/${id}`;
     if (completeProtectedScoring) {
-      completeProtectedScoring(tournamentPath);
+      completeProtectedScoring(resultPath);
     } else {
-      navigate(tournamentPath, { replace: true });
+      navigate(resultPath, { replace: true });
     }
-  }, [completeProtectedScoring, navigate, sport, id]);
+  }, [completeProtectedScoring, navigate, resultPath]);
 
   // Core state
   const [sportConfig, setSportConfig] = useState(null);

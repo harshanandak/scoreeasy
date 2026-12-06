@@ -111,9 +111,16 @@ export default function KnockoutMatchCard({ match, tournament, sport, id, naviga
       {cricket?.result && <FixtureResult tone={cricket.abandoned ? 'warn' : undefined}>{cricket.result}</FixtureResult>}
 
       {bothReady && (
-        <button type="button" onClick={() => navigate(`/${sport}/tournament/${id}/match/${match.id}/score`)} className="se-ctl">
-          {getButtonLabel(match.status, hasScore)}
-        </button>
+        // A completed match reopens its FULL-TIME winning screen; anything else scores.
+        match.status === 'completed' ? (
+          <button type="button" onClick={() => navigate(`/${sport}/tournament/${id}/match/${match.id}/result`)} className="se-ctl">
+            View Result
+          </button>
+        ) : (
+          <button type="button" onClick={() => navigate(`/${sport}/tournament/${id}/match/${match.id}/score`)} className="se-ctl">
+            {getButtonLabel(match.status, hasScore)}
+          </button>
+        )
       )}
 
       {!bothReady && (

@@ -405,7 +405,7 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
       || (found.knockoutMatches || []).find(m => m.id === matchId);
     if (!foundMatch) return;
 
-    if (completion.hydrate(foundMatch, `${sport}:${id}:${matchId}`, () => completeScoring(`/${sport}/tournament/${id}`))) return;
+    if (completion.hydrate(foundMatch, `${sport}:${id}:${matchId}`, () => completeScoring(`/${sport}/tournament/${id}/match/${matchId}/result`))) return;
     setSportConfig(config);
     setTournament(found);
     setMatch(foundMatch);
@@ -673,7 +673,9 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
       setSaveWarning('');
       saveTournamentToConvex(updatedTournament);
       live.finalize({ resultType: isMatchComplete ? 'decided' : 'abandoned', snapshot: liveSnapshot });
-      completeScoring(`/${sport}/tournament/${id}`);
+      // A completed tournament match lands on the FULL-TIME result screen (Kit Craft
+      // finish 2026-12-06); quick tennis keeps its own ?result= address.
+      completeScoring(`/${sport}/tournament/${id}/match/${matchId}/result`);
     });
   };
 

@@ -1,13 +1,12 @@
-// Kit S3 Finish: the winner moment (plan 2026-10-22 §9 S3, prototype `finish`). One presentational
-// screen for every result: quick matches (MonoQuickMatch) and tournament sets results
-// (MonoMatchResult). It renders a FinishModel (finishModel.js) and owns no sport rule.
+// Kit S3 Finish: the winner moment (plan 2026-10-22 §9 S3, Kit Craft polish 2026-12-06).
+// One presentational screen for every result: quick matches (MonoQuickMatch) and tournament
+// results (MonoMatchResult). It renders a FinishModel (finishModel.js) and owns no sport rule.
 //
-// Colour: the winner card is the winner's engine-gated team gradient (teamColour.js), its text the
-// engine's on-colour; the loser row is that team's tint with the engine's ink; the gold Winner tag
-// is the screen's one gold. Hand-drawn layer (medium dosage, one accent per component): scribble
-// confetti and a doodled trophy behind the text, a loose circle round the winner's name. Scores,
-// names, text and every control edge stay crisp; the header (navigation chrome) is never drawn.
-// Motion plays once and is off under prefers-reduced-motion (confetti gone, circle drawn still).
+// Colour: both cards use their own team gradient (teamColour.js); the winner is marked by the
+// gold Winner tag and by being the big card, never by colour. Hand-drawn layer (trophy and
+// confetti, never the name loop — it cut through winner names): scores, names, text and every
+// control edge stay crisp; the header (navigation chrome) is never drawn.
+// Motion plays once and is off under prefers-reduced-motion (confetti gone, trophy drawn still).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useScoringBoard } from '../scoring/scoringProgressContext';
@@ -15,6 +14,7 @@ import { NEUTRAL, colourVars, deriveTeamColours } from '../../../lib/teamColour'
 import { sportIdentityVars } from '../../../lib/sportIdentity';
 import ShareScoreCardButton from '../components/ShareScoreCardButton';
 import { GoArrow } from './KitParts';
+import '../scoring/boardShell.css';
 import './finish.css';
 
 /** OS reduced-motion setting; a boolean override (tests, previews) wins. */
@@ -93,20 +93,21 @@ function Trophy() {
   );
 }
 
-// moment-circle.svg: a loose loop stretched round the name box, drawn in once.
-const LOOP = 'M5.3 25.4C5.2 24.5 4 21.7 4.6 19.8C5.2 17.9 6.7 16 9 14.2C11.2 12.5 14.4 10.7 18.1 9.3C21.8 7.9 26.4 6.6 31.1 5.7C35.8 4.8 41.1 4.2 46.2 3.9C51.2 3.7 56.4 3.8 61.2 4C66.1 4.3 70.8 4.9 75.2 5.7C79.6 6.4 84 7.4 87.5 8.7C91 9.9 94.5 11.5 96.5 13.3C98.5 15 99.7 17.1 99.5 19.1C99.3 21.1 97.6 23.3 95.2 25.1C92.8 27 88.9 28.8 85 30.2C81 31.6 76.3 32.8 71.5 33.8C66.8 34.8 61.8 35.5 56.7 36.1C51.6 36.6 46.3 37 41 36.9C35.8 36.9 30.2 36.7 25.3 36C20.5 35.3 15.6 34.2 11.9 32.9C8.2 31.6 5.2 29.8 3.3 28C1.4 26.2 0.4 24.1 0.4 22C0.4 20 2.7 16.9 3.2 15.9';
+// The unit word under a set sport's own score (the model keeps unit null there, so the screen
+// says it: "3 sets", "1 set"). Goals sports show bare totals (34 | 31); cricket carries overs.
+const SET_SCORE_NOUN = {
+  volleyball: ['set', 'sets'],
+  tennis: ['set', 'sets'],
+  badminton: ['game', 'games'],
+  tabletennis: ['game', 'games'],
+};
 
-function CircledName({ children }) {
-  return (
-    <span className="kit-fin-circled">
-      {children}
-      <svg className="kit-fin-loop" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false" data-testid="finish-circle">
-        <path d={LOOP} pathLength="1" vectorEffect="non-scaling-stroke" />
-      </svg>
-    </span>
-  );
+function setCaption(sportId, score, hasSetChips) {
+  if (!hasSetChips) return null;
+  const nouns = SET_SCORE_NOUN[sportId];
+  if (!nouns) return null;
+  return Number(score) === 1 ? nouns[0] : nouns[1];
 }
-CircledName.propTypes = { children: PropTypes.node.isRequired };
 
 const sideTeam = (model, side) => (side === 'team1' ? model.team1 : model.team2);
 const other = (side) => (side === 'team1' ? 'team2' : 'team1');
@@ -137,16 +138,15 @@ TeamRow.propTypes = {
  * @param {string} [props.meta] the header's second line after the sport ("Best of 5 · 1h 12m")
  * @param {string} [props.team1Colour] team 1's picked colour (any hex; the engine gates it)
  * @param {string} [props.team2Colour]
- * @param {{label: string, onClick: Function}} [props.primary] the one Go (Rematch); omit to hide it
- * @param {Array<{label: string, onClick?: Function, disabled?: boolean}>} props.secondary Mono-strength controls
- * @param {Function} props.onDone the header's Done
- * @param {import('react').ReactNode} [props.notices] save/sync/share status, under the actions
+ * @param {{label: string, onClick: Function}} [props.primary] the one Go (Rematch / Back to bracket); omit to hide it
+ * @param {Array<{label: string, onClick?: Function, disabled?: boolean}>} props.secondary working navigation actions only — no handler, no button (never a disabled dead control)
+ * @param {import('react').ReactNode} [props.notices] save/sync status, under the actions
  * @param {import('react').ReactNode} [props.footer] e.g. a quiet Sign in
  * @param {boolean} [props.reduceMotion] override for prefers-reduced-motion
  */
 export default function KitFinish({
   model, sportId, sportName, meta, date, venue, team1Colour, team2Colour,
-  primary, secondary = [], onDone, doneLabel = 'Done', notices, footer, reduceMotion,
+  primary, secondary = [], notices, footer, reduceMotion,
 }) {
   useScoringBoard();
   const headingRef = useRef(null);
@@ -176,94 +176,118 @@ export default function KitFinish({
   const winner = won ? sideTeam(model, model.winnerSide) : null;
   const loser = won ? sideTeam(model, other(model.winnerSide)) : null;
   const metaLine = [sportName, meta].filter(Boolean).join(' · ');
+  const hasSetChips = model.chips.some((chip) => chip.key.startsWith('set-'));
+  const winnerCaption = winner ? (winner.unit || setCaption(sportId, winner.score, hasSetChips)) : null;
+  const loserCaption = loser ? (loser.unit || setCaption(sportId, loser.score, hasSetChips)) : null;
+  // Only working actions reach the DOM: no handler (or a disabled flag) means no button, never
+  // a dead control.
+  const actions = secondary.filter((action) => action && typeof action.onClick === 'function' && !action.disabled);
+  const chipsLabel = hasSetChips ? 'Set scores'
+    : sportId === 'cricket' ? 'Match summary'
+      : sportId === 'kabaddi' ? 'Points breakdown' : 'Match summary';
 
   return (
-    <section className="kit-screen kit-finish" data-screen="finish" role="region" aria-label="Match result" style={style}>
-      <div className="kit-fin-top">
-        <span className="kit-fin-badge" aria-hidden="true" />
-        <div className="kit-fin-title">
+    <section className="sb kit-screen kit-finish" data-team-board data-screen="finish" role="region" aria-label="Match result" style={style}>
+      <header className="sb-top">
+        <span className="kit-badge kit-fin-badge" aria-hidden="true" />
+        <div className="sb-title">
           <b>{model.outcome === 'none' ? 'No result' : 'Full time'}</b>
           {metaLine && <small>{metaLine}</small>}
         </div>
-        <button type="button" className="se-ctl" onClick={onDone}>{doneLabel}</button>
-      </div>
+      </header>
 
-      {won ? (
-        <div className={`kit-fin-win${reduced ? '' : ' is-animated'}`} data-testid="winner-card">
-          <Trophy />
-          {!reduced && <Confetti />}
-          <span className="kit-fin-medallion" aria-hidden="true">Winner</span>
-          <h1 className="kit-fin-name" tabIndex={-1} ref={headingRef}>
-            <span className="sr-only">Winner: </span>
-            <CircledName>{winner.name}</CircledName>
-          </h1>
-          {model.detail && <p className="kit-fin-detail">{model.detail}</p>}
-          <p className="kit-fin-big">
-            <span className="sr-only">{`${winner.name} `}</span>
-            {winner.unit ? winner.score : `${winner.score}–${loser.score}`}
-            {winner.unit && <small>{winner.unit}</small>}
-          </p>
-        </div>
-      ) : (
-        <div className="kit-fin-level" data-testid="level-card">
-          <h1 className="kit-fin-level-title" tabIndex={-1} ref={headingRef}>{model.headline}</h1>
-          {!model.team1.unit && (
-            <p className="kit-fin-level-big">{`${model.team1.score}–${model.team2.score}`}</p>
-          )}
-        </div>
-      )}
-
-      {won ? (
-        <TeamRow team={loser} prefix="--kit-lose" label="Runner-up: " />
-      ) : (
-        <div className="kit-fin-rows">
-          <TeamRow team={model.team1} prefix="--kit-t1" />
-          <TeamRow team={model.team2} prefix="--kit-t2" />
-        </div>
-      )}
-
-      {model.chips.length > 0 && (
-        <ul className="kit-fin-chips" aria-label="Set scores">
-          {model.chips.map((chip) => (
-            <li
-              key={chip.key}
-              className="kit-fin-chip"
-              style={chip.side ? { '--dot': `var(--kit-${chip.side === 'team1' ? 't1' : 't2'}-core)` } : undefined}
-            >
-              {chip.label} <b>{chip.score}</b>
-              {chip.side && <span className="sr-only">{`, ${sideTeam(model, chip.side).name}`}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p className="sr-only" role="status" aria-live="polite">{model.ariaSummary}</p>
-
-      <div className="kit-fin-actions">
-        {primary && (
-          <button type="button" className="se-go" onClick={primary.onClick}>
-            {primary.label}
-            <GoArrow />
-          </button>
+      <div className="fin-body">
+        {won ? (
+          <div className={`kit-fin-win${reduced ? '' : ' is-animated'}`} data-testid="winner-card">
+            <Trophy />
+            {!reduced && <Confetti />}
+            <span className="kit-fin-medallion" aria-hidden="true">Winner</span>
+            <h1 className="kit-fin-name" tabIndex={-1} ref={headingRef}>
+              <span className="sr-only">Winner:</span>{' '}
+              {winner.name}
+            </h1>
+            {model.detail && <p className="kit-fin-detail">{model.detail}</p>}
+            <p className="kit-fin-big">
+              <span className="sr-only">{`${winner.name} `}</span>
+              {winner.score}
+              {winnerCaption && <small>{winnerCaption}</small>}
+            </p>
+          </div>
+        ) : (
+          <div className="kit-fin-level" data-testid="level-card">
+            <h1 className="kit-fin-level-title" tabIndex={-1} ref={headingRef}>{model.headline}</h1>
+            {!model.team1.unit && (
+              <p className="kit-fin-level-big">{`${model.team1.score}–${model.team2.score}`}</p>
+            )}
+          </div>
         )}
-        <div className="kit-fin-ctls">
-          <ShareScoreCardButton card={{ model, sportName, meta, date, venue, team1Colour, team2Colour }} />
-          {secondary.map((action) => (
-            <button
-              key={action.label}
-              type="button"
-              className="se-ctl"
-              disabled={action.disabled}
-              aria-disabled={action.disabled || undefined}
-              onClick={action.onClick}
-            >
-              {action.label}
+
+        {won ? (
+          <div
+            className="kit-fin-win kit-fin-runner"
+            style={{
+              '--kit-win-hi': 'var(--kit-lose-hi)',
+              '--kit-win-core': 'var(--kit-lose-core)',
+              '--kit-win-lo': 'var(--kit-lose-lo)',
+              '--kit-win-on': 'var(--kit-lose-on)',
+            }}
+          >
+            <span className="runner-name"><span className="sr-only">Runner-up: </span>{loser.name}</span>
+            <span className="runner-score">
+              {loser.score}
+              {loserCaption && <small>{loserCaption}</small>}
+            </span>
+          </div>
+        ) : (
+          <div className="kit-fin-rows">
+            <TeamRow team={model.team1} prefix="--kit-t1" />
+            <TeamRow team={model.team2} prefix="--kit-t2" />
+          </div>
+        )}
+
+        {model.chips.length > 0 && (
+          <ul className="kit-fin-chips" aria-label={chipsLabel}>
+            {model.chips.map((chip) => (
+              <li
+                key={chip.key}
+                className={`kit-fin-chip${chip.side ? '' : ' plain'}${chip.wide ? ' wide' : ''}`}
+                style={chip.side ? { '--dot': `var(--kit-${chip.side === 'team1' ? 't1' : 't2'}-core)` } : undefined}
+              >
+                <span>{chip.label}</span> <b>{chip.score}</b>
+                {chip.side && <span className="sr-only">{`, ${sideTeam(model, chip.side).name}`}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="sr-only" role="status" aria-live="polite">{model.ariaSummary}</p>
+
+        <div className="kit-fin-actions">
+          {primary && (
+            <button type="button" className="se-go" onClick={primary.onClick}>
+              {primary.label}
+              <GoArrow />
             </button>
-          ))}
+          )}
+          <ShareScoreCardButton card={{ model, sportId, sportName, meta, date, venue, team1Colour, team2Colour }} />
+          {actions.length > 0 && (
+            <div className={`fin-nav fin-nav-${Math.min(actions.length, 3)}`}>
+              {actions.map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  className="se-ctl"
+                  onClick={action.onClick}
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {footer}
         </div>
-        {footer}
+        {notices && <div className="kit-fin-notices">{notices}</div>}
       </div>
-      {notices && <div className="kit-fin-notices">{notices}</div>}
     </section>
   );
 }
@@ -278,6 +302,7 @@ KitFinish.propTypes = {
     team2: PropTypes.shape({ name: PropTypes.string, score: PropTypes.string, unit: PropTypes.string }).isRequired,
     chips: PropTypes.arrayOf(PropTypes.shape({
       key: PropTypes.string, label: PropTypes.string, score: PropTypes.string, side: PropTypes.string,
+      wide: PropTypes.bool,
     })).isRequired,
     ariaSummary: PropTypes.string,
   }).isRequired,
@@ -292,8 +317,6 @@ KitFinish.propTypes = {
   secondary: PropTypes.arrayOf(PropTypes.shape({
     label: PropTypes.string.isRequired, onClick: PropTypes.func, disabled: PropTypes.bool,
   })),
-  onDone: PropTypes.func,
-  doneLabel: PropTypes.string,
   notices: PropTypes.node,
   footer: PropTypes.node,
   reduceMotion: PropTypes.bool,

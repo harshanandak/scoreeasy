@@ -56,6 +56,8 @@ import { broadcastServer, endChangeDue, firstServerForSet, freezeSetsFormat, ser
 import { ServerChoice } from './scoring/SetsRulesControls';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import KitFinish from './kit/KitFinish';
+import KitFinishDetails, { finishHasDetails } from './kit/KitFinishDetails';
+import MonoSheet from './components/MonoSheet';
 import { finishFromQuickResult, formatDuration } from './kit/finishModel';
 import { getSetupStartLabel } from '../../utils/startActions';
 import { KitWash, GoArrow } from './kit/KitParts';
@@ -411,6 +413,7 @@ export default function MonoQuickMatch() {
   const [sidesSwapped, setSidesSwapped] = useState(false); // flip left/right teams for referee scoring
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [showInningsBreak, setShowInningsBreak] = useState(false);
   const endMatchTriggerRef = useRef(null);
   const [servingTeam, setServingTeam] = useState(1);
@@ -3092,9 +3095,11 @@ export default function MonoQuickMatch() {
     );
   }
 
-  // === RESULT PHASE: the Kit Finish (plan 2026-10-22 §9 S3) ===
+  // === RESULT PHASE: the Kit Finish (plan 2026-10-22 §9 S3, Kit Craft polish 2026-12-06) ===
   // The saved result becomes one display model (finishModel.js); winner and margins come from the
-  // persisted scores. Rematch keeps the teams and their colours (PR #180); Done goes Home (/app).
+  // persisted scores. Rematch keeps the teams and their colours (PR #180) for a just-finished
+  // match; a reopened result (?result=) has no Rematch. Details open a sheet only when persisted
+  // detail exists — never a dead button.
   const finishModel = finishFromQuickResult(result, {
     kind: isCricket ? 'cricket' : isGoals ? 'goals' : 'sets',
     unit: scoringUnit,
@@ -3106,8 +3111,11 @@ export default function MonoQuickMatch() {
     !isCricket && !isGoals && resultFormat?.type === 'best-of' ? `Best of ${resultFormat.sets || 3}` : null,
     formatDuration(result?.elapsedSeconds),
   ].filter(Boolean).join(' · ');
+  const hasResultDetails = finishHasDetails(finishModel);
+  const detailsLabel = isCricket ? 'Full scorecard' : isGoals ? 'Match details' : 'Scorecard';
 
   return (
+    <>
     <KitFinish
       model={finishModel}
       date={result?.completedAt || result?.date}
@@ -3117,8 +3125,7 @@ export default function MonoQuickMatch() {
       meta={finishMeta || undefined}
       team1Colour={result?.team1Color}
       team2Colour={result?.team2Color}
-      onDone={() => navigate('/app')}
-      primary={{ label: 'Rematch', onClick: () => {
+      primary={resultMatchId ? undefined : { label: 'Rematch', onClick: () => {
         if (isTennis || (isCricket && format.totalInnings === 4)) {
           if (startMatch()) {
             completion.reset();
@@ -3129,8 +3136,9 @@ export default function MonoQuickMatch() {
         }
       } }}
       secondary={[
+        ...(hasResultDetails ? [{ label: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
         { label: 'History', onClick: () => navigate('/history') },
-        { label: 'New Match', onClick: () => resetMatchState('setup', { resetTeams: true }) },
+        { label: 'Home', onClick: () => navigate('/app') },
       ]}
       notices={(
         <>
@@ -3140,6 +3148,17 @@ export default function MonoQuickMatch() {
         </>
       )}
     />
+    {hasResultDetails && (
+      <MonoSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title={detailsLabel}>
+        <KitFinishDetails
+          model={finishModel}
+          metaLine={[sportConfig?.name, finishMeta].filter(Boolean).join(' · ')}
+          date={result?.completedAt || result?.date}
+          venue={result?.venue}
+        />
+      </MonoSheet>
+    )}
+    </>
   );
 }
 

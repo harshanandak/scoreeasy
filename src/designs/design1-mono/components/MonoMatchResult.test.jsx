@@ -52,9 +52,9 @@ const decided = {
   team1Name: 'Alpha',
   team2Name: 'Beta',
   isSignedIn: true,
-  onDone: vi.fn(),
-  onRematch: vi.fn(),
-  onScorecard: vi.fn(),
+  onBackToBracket: vi.fn(),
+  onHistory: vi.fn(),
+  onHome: vi.fn(),
   onSignIn: vi.fn(),
 };
 
@@ -76,59 +76,92 @@ describe('MonoMatchResultView — decided match (Kit Finish)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Alpha won. Took the last set 25–22. Alpha 3, Beta 1.');
   });
 
-  it('shows the sets score winner-first and one chip per set in board order', () => {
+  it('shows each side on its own team-colour card with its own score', () => {
     render(<MonoMatchResultView {...decided} />);
-    expect(screen.getByTestId('winner-card')).toHaveTextContent('3–1');
+    const winnerCard = screen.getByTestId('winner-card');
+    expect(winnerCard).toHaveTextContent('Alpha');
+    expect(winnerCard).toHaveTextContent('3');
+    expect(winnerCard).toHaveTextContent('sets');
+    const { container } = render(<MonoMatchResultView {...decided} />);
+    expect(container.querySelector('.kit-fin-runner')).toHaveTextContent('Beta');
+    expect(container.querySelector('.kit-fin-runner')).toHaveTextContent('1');
+  });
+
+  it('shows the sets score in board order with one chip per set', () => {
+    render(<MonoMatchResultView {...decided} />);
     const chips = within(screen.getByRole('list', { name: 'Set scores' })).getAllByRole('listitem');
     expect(chips.map((c) => c.textContent)).toEqual([
       'Set 1 25–20, Alpha', 'Set 2 20–25, Beta', 'Set 3 25–18, Alpha', 'Set 4 25–22, Alpha',
     ]);
   });
 
-  it('puts the loser on a tinted row and spends the one gold on the Winner tag', () => {
+  it('spends the one gold on the Winner tag and draws the trophy and confetti, never the name loop', () => {
     const { container } = render(<MonoMatchResultView {...decided} />);
     expect(container.querySelectorAll('.kit-fin-medallion')).toHaveLength(1);
-    const loser = container.querySelector('.kit-fin-row');
-    expect(loser).toHaveTextContent('Beta');
-    expect(loser).toHaveTextContent('1');
+    expect(screen.getAllByTestId('finish-trophy')).toHaveLength(1);
+    expect(screen.queryByTestId('finish-circle')).toBeNull();
   });
 
-  it('draws confetti, the trophy and the circle once, and drops the confetti under reduced motion', () => {
+  it('drops the confetti under reduced motion but keeps the trophy', () => {
     const { rerender } = render(<MonoMatchResultView {...decided} reduceMotion={false} />);
     rerender(<MonoMatchResultView {...decided} reduceMotion={false} />);
     expect(screen.getAllByTestId('finish-confetti')).toHaveLength(1);
     expect(screen.getAllByTestId('finish-trophy')).toHaveLength(1);
-    expect(screen.getAllByTestId('finish-circle')).toHaveLength(1);
     rerender(<MonoMatchResultView {...decided} reduceMotion />);
     expect(screen.queryByTestId('finish-confetti')).toBeNull();
     expect(screen.getByTestId('winner-card')).not.toHaveClass('is-animated');
-    // Still drawn, never animated: the trophy and the circle stay as decoration.
-    expect(screen.getByTestId('finish-circle')).toBeInTheDocument();
+    expect(screen.getByTestId('finish-trophy')).toBeInTheDocument();
   });
 });
 
-describe('MonoMatchResultView — actions', () => {
-  it('invokes Done and Rematch; Rematch is the only Go', () => {
+describe('MonoMatchResultView — action grammar', () => {
+  it('has no header Done button: the Go is Back to bracket', () => {
     const { container } = render(<MonoMatchResultView {...decided} />);
-    fireEvent.click(screen.getByRole('button', { name: /done/i }));
-    fireEvent.click(screen.getByRole('button', { name: /rematch/i }));
-    expect(decided.onDone).toHaveBeenCalledTimes(1);
-    expect(decided.onRematch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /^done$/i })).toBeNull();
     expect(container.querySelectorAll('.se-go')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /rematch/i })).toHaveClass('se-go');
+    const go = screen.getByRole('button', { name: /back to bracket/i });
+    expect(go).toHaveClass('se-go');
+    fireEvent.click(go);
+    expect(decided.onBackToBracket).toHaveBeenCalledTimes(1);
   });
 
-  it('enables the share control while Match details is unavailable', () => {
+  it('never offers Rematch on a tournament result', () => {
     render(<MonoMatchResultView {...decided} />);
-    expect(screen.getByRole('button', { name: /match details/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /share/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /share/i })).toHaveClass('se-ctl');
+    expect(screen.queryByRole('button', { name: /rematch/i })).not.toBeInTheDocument();
   });
 
-  it('opens Match details when ready', () => {
-    render(<MonoMatchResultView {...decided} scorecardReady />);
+  it('renders the full-width Share score card trigger', () => {
+    render(<MonoMatchResultView {...decided} />);
+    const share = screen.getByRole('button', { name: /share score card/i });
+    expect(share).toHaveClass('se-ctl');
+  });
+
+  it('puts working Match details, History and Home in the navigation row', () => {
+    render(<MonoMatchResultView {...decided} />);
     fireEvent.click(screen.getByRole('button', { name: /match details/i }));
-    expect(decided.onScorecard).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: /match details/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^history$/i }));
+    expect(decided.onHistory).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /^home$/i }));
+    expect(decided.onHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits the Match details button when no persisted detail exists', () => {
+    render(<MonoMatchResultView
+      {...decided}
+      verdict={{
+        ...decided.verdict, detailLabel: 'goals', scoreLine: '2 – 0', isDecided: true, isDraw: false,
+      }}
+      sets={[]}
+    />);
+    expect(screen.queryByRole('button', { name: /match details/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^history$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^home$/i })).toBeInTheDocument();
+  });
+
+  it('renders no disabled dead buttons', () => {
+    const { container } = render(<MonoMatchResultView {...decided} />);
+    expect([...container.querySelectorAll('button')].filter((b) => b.disabled)).toEqual([]);
   });
 
   it('offers an honest Sign in CTA for guests only (no promise to save THIS match)', () => {
@@ -214,7 +247,7 @@ describe('MonoMatchResult — Sets container wiring', () => {
   it('builds the Finish from a completed Sets match in storage', () => {
     render(<MonoMatchResult />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Winner: Alpha');
-    expect(screen.getByTestId('winner-card')).toHaveTextContent('3–1');
+    expect(screen.getByTestId('winner-card')).toHaveTextContent('3');
     expect(screen.getByText('Volleyball · Best of 5')).toBeInTheDocument();
     expect(screen.getByText(/25–20/)).toBeInTheDocument();
   });
@@ -232,7 +265,7 @@ describe('MonoMatchResult — Sets container wiring', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Beta 100/9');
   });
 
-  it('uses the sport scoring unit for a tournament goal or points margin', () => {
+  it('uses the sport scoring unit for a tournament goal or point margin', () => {
     rt.params.sport = 'basketball';
     rt.tournaments = [{ ...completedTournament, matches: [{
       id: 'm1', team1Id: 1, team2Id: 2, winner: 2, status: 'completed', score1: 59, score2: 65,
@@ -259,26 +292,31 @@ describe('MonoMatchResult — Sets container wiring', () => {
     }];
     render(<MonoMatchResult />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Winner: Alpha');
-    expect(screen.getByTestId('winner-card')).toHaveTextContent('2–1');
+    expect(screen.getByTestId('winner-card')).toHaveTextContent('2');
     expect(screen.getByText('Took the last set 7–6')).toBeInTheDocument();
     expect(screen.getByText('7–6 (7–5)')).toBeInTheDocument();
   });
 
-  it('routes Done to the tournament bracket, REPLACING the Result entry', () => {
+  it('routes Back to bracket to the bracket, REPLACING the Result entry', () => {
     // Result is pushed on top of the pre-scorer route (the unwind fix), so leaving
     // it must replace the Result entry — otherwise Back after Done re-enters a
     // stale Result screen. The stack contract must hold in both directions.
     render(<MonoMatchResult />);
-    fireEvent.click(screen.getByRole('button', { name: /done/i }));
+    fireEvent.click(screen.getByRole('button', { name: /back to bracket/i }));
     expect(rt.navigate).toHaveBeenCalledWith('/volleyball/tournament/1', { replace: true });
   });
 
-  it('hides Rematch on a tournament result, so the screen has no Go', () => {
-    const { container } = render(<MonoMatchResult />);
+  it('puts Match details, History and Home in the navigation row and no Rematch', () => {
+    render(<MonoMatchResult />);
     expect(screen.getByRole('region', { name: 'Match result' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /rematch/i })).not.toBeInTheDocument();
-    expect(container.querySelector('.se-go')).toBeNull();
-    expect(rt.navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /match details/i }));
+    expect(screen.getByRole('dialog', { name: /match details/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^history$/i }));
+    expect(rt.navigate).toHaveBeenCalledWith('/history');
+    fireEvent.click(screen.getByRole('button', { name: /^home$/i }));
+    expect(rt.navigate).toHaveBeenCalledWith('/app');
+    expect(rt.navigate).not.toHaveBeenCalledWith(expect.stringContaining('/score'));
   });
 
   it('falls back to a safe recovery surface when the match is missing', () => {

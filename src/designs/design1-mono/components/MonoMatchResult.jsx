@@ -1,18 +1,26 @@
 import PropTypes from 'prop-types';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getSportById } from '../../../models/sportRegistry';
 import { loadSportTournaments } from '../../../utils/storage';
 import { matchVerdict } from '../../../utils/matchVerdict';
 import { useAuth } from '../../../hooks/useAuth';
 import KitFinish from '../kit/KitFinish';
+import KitFinishDetails, { finishHasDetails } from '../kit/KitFinishDetails';
 import { finishFromVerdict } from '../kit/finishModel';
+import { getFormatLabel } from '../kit/cricketFixture';
 import RouteRecoveryActions from './RouteRecoveryActions';
 import TournamentMatchSyncStatus from './TournamentMatchSyncStatus';
+import MonoSheet from './MonoSheet';
 
 /**
  * Presentational FULL-TIME result for a tournament match: the Kit Finish screen (plan 2026-10-22
- * §9 S3) built from a matchVerdict plus the stored sets. Pure: no storage, router or engine
- * coupling, so every state (win, draw, abandoned) is directly testable.
+ * §9 S3, Kit Craft polish 2026-12-06) built from a matchVerdict plus the stored sets. Pure: no
+ * storage, router or engine coupling, so every state (win, draw, abandoned) is directly testable.
+ *
+ * Action grammar: the one Go is Back to bracket (tournament results never offer Rematch, PR
+ * #179), then the full-width Share score card, then the navigation row. The Match details /
+ * Full scorecard button only renders when persisted detail exists — never a dead control.
  */
 export function MonoMatchResultView({
   verdict,
@@ -28,43 +36,54 @@ export function MonoMatchResultView({
   team2Colour,
   isSignedIn = false,
   cloudAuthAvailable = true,
-  scorecardReady = false,
   date,
   venue,
   reduceMotion,
-  onDone,
-  onRematch,
-  onScorecard,
+  onBackToBracket,
+  onHistory,
+  onHome,
   onSignIn,
   syncStatus,
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const model = finishFromVerdict(verdict, { team1Name, team2Name, sets, match, scoringUnit });
+  const hasDetails = finishHasDetails(model);
+  const detailsLabel = sportId === 'cricket' ? 'Full scorecard' : 'Match details';
+  const metaLine = [sportName, meta].filter(Boolean).join(' · ');
   return (
-    <KitFinish
-      model={model}
-      date={date}
-      venue={venue}
-      sportId={sportId}
-      sportName={sportName}
-      meta={meta}
-      team1Colour={team1Colour}
-      team2Colour={team2Colour}
-      reduceMotion={reduceMotion}
-      onDone={onDone}
-      primary={onRematch ? { label: 'Rematch', onClick: onRematch } : undefined}
-      secondary={[
-        { label: 'Match details', onClick: onScorecard, disabled: !scorecardReady },
-      ]}
-      footer={
-        // This match is already saved locally; signing in does NOT upload this completed guest
-        // match (guest -> cloud sync is a separate M1 issue), so the CTA is an honest account
-        // benefit, not a promise to save THIS match. Hidden in local/offline auth mode, where
-        // there is no cloud to sign into.
-        <>{syncStatus}{!isSignedIn && cloudAuthAvailable ? (
-          <button type="button" className="kit-fin-signin" onClick={onSignIn}>Sign in</button>
-        ) : null}</>
-      }
-    />
+    <>
+      <KitFinish
+        model={model}
+        date={date}
+        venue={venue}
+        sportId={sportId}
+        sportName={sportName}
+        meta={meta}
+        team1Colour={team1Colour}
+        team2Colour={team2Colour}
+        reduceMotion={reduceMotion}
+        primary={onBackToBracket ? { label: 'Back to bracket', onClick: onBackToBracket } : undefined}
+        secondary={[
+          ...(hasDetails ? [{ label: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
+          ...(onHistory ? [{ label: 'History', onClick: onHistory }] : []),
+          ...(onHome ? [{ label: 'Home', onClick: onHome }] : []),
+        ]}
+        footer={
+          // This match is already saved locally; signing in does NOT upload this completed guest
+          // match (guest -> cloud sync is a separate M1 issue), so the CTA is an honest account
+          // benefit, not a promise to save THIS match. Hidden in local/offline auth mode, where
+          // there is no cloud to sign into.
+          <>{syncStatus}{!isSignedIn && cloudAuthAvailable ? (
+            <button type="button" className="kit-fin-signin" onClick={onSignIn}>Sign in</button>
+          ) : null}</>
+        }
+      />
+      {hasDetails && (
+        <MonoSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title={detailsLabel}>
+          <KitFinishDetails model={model} metaLine={metaLine} date={date} venue={venue} />
+        </MonoSheet>
+      )}
+    </>
   );
 }
 
@@ -93,13 +112,12 @@ MonoMatchResultView.propTypes = {
   team2Colour: PropTypes.string,
   isSignedIn: PropTypes.bool,
   cloudAuthAvailable: PropTypes.bool,
-  scorecardReady: PropTypes.bool,
   date: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   venue: PropTypes.string,
   reduceMotion: PropTypes.bool,
-  onDone: PropTypes.func,
-  onRematch: PropTypes.func,
-  onScorecard: PropTypes.func,
+  onBackToBracket: PropTypes.func,
+  onHistory: PropTypes.func,
+  onHome: PropTypes.func,
   onSignIn: PropTypes.func,
   syncStatus: PropTypes.node,
 };
@@ -108,6 +126,7 @@ function formatMeta(format) {
   if (!format) return undefined;
   if (format.type === 'best-of' && format.sets) return `Best of ${format.sets}`;
   if (format.type === 'single') return 'Single set';
+  if (format.preset || format.overs) return getFormatLabel(format);
   return undefined;
 }
 
@@ -177,8 +196,9 @@ export default function MonoMatchResult() {
       isSignedIn={isAuthenticated}
       cloudAuthAvailable={cloudAuthAvailable}
       syncStatus={<TournamentMatchSyncStatus sport={sport} tournament={tournament} match={match} />}
-      onDone={() => navigate(`/${sport}/tournament/${id}`, { replace: true })}
-      onScorecard={() => {}}
+      onBackToBracket={() => navigate(`/${sport}/tournament/${id}`, { replace: true })}
+      onHistory={() => navigate('/history')}
+      onHome={() => navigate('/app')}
       onSignIn={() => navigate('/login')}
     />
   );

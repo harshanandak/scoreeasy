@@ -12,9 +12,14 @@ import ErrorBoundary from '../../components/ErrorBoundary';
 import { useGameHistory } from '../../hooks/useGameHistory';
 import {
   loadCompletedQuickMatches,
+  loadQuickMatch,
   loadSportTournaments,
 } from '../../utils/storage';
 import { getSportById, getSportsList } from '../../models/sportRegistry';
+import { matchVerdict } from '../../utils/matchVerdict';
+import { finishFromQuickResult, finishFromVerdict } from './kit/finishModel';
+import { getFormatLabel } from './kit/cricketFixture';
+import ShareScoreCardButton from './components/ShareScoreCardButton';
 import {
   getCompletedAt,
   getTournamentMatches,
@@ -165,6 +170,99 @@ function getShareStatusText(response) {
   if (!response.shared) return 'Share is not available on this device.';
   if (response.method === 'clipboard') return 'Result copied.';
   return 'Share sheet opened.';
+}
+
+// Reopen a saved result on its FULL-TIME winning screen: tournament matches on the result
+// route, quick matches on the quick ?result= address (both render the Kit Finish).
+function viewResultPath(entry) {
+  if (!entry || entry.cloudOnly || entry.isLegacy || !entry.sport) return null;
+  if (entry.source === 'quick' && entry.rawId != null) {
+    return `/${entry.sport}/quick?result=${encodeURIComponent(entry.rawId)}`;
+  }
+  if (entry.source === 'tournament' && entry.tournamentMatch) {
+    const { tournamentId, matchId } = entry.tournamentMatch;
+    return `/${entry.sport}/tournament/${tournamentId}/match/${matchId}/result`;
+  }
+  return null;
+}
+
+function formatMetaLine(format) {
+  if (!format) return undefined;
+  if (format.type === 'best-of' && format.sets) return `Best of ${format.sets}`;
+  if (format.type === 'single') return 'Single set';
+  if (format.preset || format.overs) return getFormatLabel(format);
+  return undefined;
+}
+
+// The Kit Craft share card for a saved match, built only from persisted data. Anything that
+// cannot be rebuilt locally (account-only or legacy rows) falls back to plain-text sharing.
+function buildEntryCard(entry) {
+  try {
+    if (!entry || entry.cloudOnly || entry.isLegacy) return null;
+    const sportConfig = getSportById(entry.sport);
+    if (!sportConfig) return null;
+    const engine = sportConfig.engine;
+    if (entry.source === 'quick' && entry.rawId != null) {
+      const saved = loadQuickMatch(entry.rawId);
+      if (!saved || saved.sport !== entry.sport) return null;
+      const model = finishFromQuickResult(saved, {
+        kind: engine === 'custom-cricket' ? 'cricket' : engine === 'goals' ? 'goals' : 'sets',
+        unit: sportConfig.config?.scoringUnit || 'point',
+      });
+      return {
+        model,
+        sportId: entry.sport,
+        sportName: sportConfig.name,
+        date: saved.completedAt || saved.date,
+        venue: saved.venue,
+        team1Colour: saved.team1Color,
+        team2Colour: saved.team2Color,
+      };
+    }
+    if (entry.source === 'tournament' && entry.tournamentMatch) {
+      const { storageKey, tournamentId, matchId } = entry.tournamentMatch;
+      const tournaments = loadSportTournaments(storageKey);
+      const tournament = tournaments.find((t) => t.id === tournamentId || t.id === Number(tournamentId));
+      if (!tournament) return null;
+      const isMatchId = (m) => m.id === matchId || m.id === Number(matchId);
+      const knockout = (tournament.knockoutMatches || []).find(isMatchId);
+      const match = (tournament.matches || []).find(isMatchId) || knockout;
+      if (!match || match.status !== 'completed') return null;
+      const teamOf = (teamId) => (tournament.teams || []).find((t) => t.id === teamId);
+      const team1Name = teamOf(match.team1Id)?.name || 'Unknown';
+      const team2Name = teamOf(match.team2Id)?.name || 'Unknown';
+      const nonTeamWinner = String(match.winner || '').toLowerCase();
+      const winnerSide = match.winner === match.team1Id
+        ? 'team1'
+        : match.winner === match.team2Id
+          ? 'team2'
+          : ['draw', 'tie'].includes(nonTeamWinner) ? nonTeamWinner : 'none';
+      const verdict = matchVerdict({
+        ...match,
+        kind: engine === 'custom-cricket' ? 'cricket' : engine,
+        team1: team1Name,
+        team2: team2Name,
+        winnerSide,
+      });
+      const format = knockout && tournament.knockoutConfig?.format ? tournament.knockoutConfig.format : tournament.format;
+      const model = finishFromVerdict(verdict, {
+        team1Name, team2Name, sets: match.sets, match, scoringUnit: sportConfig.config?.scoringUnit,
+      });
+      return {
+        model,
+        sportId: sportConfig.id,
+        sportName: sportConfig.name,
+        meta: formatMetaLine(format),
+        date: match.completedAt || match.date,
+        venue: match.venue || tournament.venue,
+        team1Colour: match.team1Color || teamOf(match.team1Id)?.color,
+        team2Colour: match.team2Color || teamOf(match.team2Id)?.color,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function resolveTeamName(teams, ref, fallback = 'Unknown') {
@@ -744,6 +842,11 @@ export function HistoryContent({ ownerId = null, userId = null, cloudMatches = [
             confirmingDelete={Boolean(pendingDelete && !pendingDelete.deleted && pendingDelete.entry.id === selectedEntry.id)}
             onRematch={!selectedEntry.cloudOnly && selectedEntry.source === 'quick' && getSportById(selectedEntry.sport) ? () => rematchEntry(selectedEntry) : null}
             onShare={() => shareEntry(selectedEntry)}
+            shareCard={buildEntryCard(selectedEntry)}
+            onViewResult={viewResultPath(selectedEntry) ? () => {
+              closeDetails();
+              navigate(viewResultPath(selectedEntry));
+            } : null}
             onDelete={!selectedEntry.cloudOnly && selectedEntry.source === 'quick' ? () => confirmDeleteQuickMatch(selectedEntry) : null}
             onConfirmDelete={completeDeleteQuickMatch}
             onCancelDelete={() => setPendingDelete(null)}
@@ -909,7 +1012,7 @@ ConfirmDelete.propTypes = {
   onCancel: PropTypes.func.isRequired,
 };
 
-function MatchDetails({ entry, confirmingDelete, onRematch, onShare, onDelete, onConfirmDelete, onCancelDelete, onClose }) {
+function MatchDetails({ entry, confirmingDelete, onRematch, onShare, shareCard, onViewResult, onDelete, onConfirmDelete, onCancelDelete, onClose }) {
   const side = winnerSide(entry);
   const colours = entry.colours ? teamColourVars(deriveTeamColours(entry.colours[0], entry.colours[1])) : null;
   const meta = [
@@ -946,8 +1049,11 @@ function MatchDetails({ entry, confirmingDelete, onRematch, onShare, onDelete, o
       </p>
       <div className="kit-btnstack">
         {onRematch && <button type="button" className="se-go" onClick={onRematch}>Rematch <GoArrow /></button>}
+        {onViewResult && <button type="button" className="se-ctl" onClick={onViewResult}>View result</button>}
         <div className="kit-btnrow">
-          <button type="button" className="se-ctl" style={{ flex: 1 }} onClick={onShare}>Share</button>
+          {shareCard ? <ShareScoreCardButton card={shareCard} /> : (
+            <button type="button" className="se-ctl" style={{ flex: 1 }} onClick={onShare}>Share</button>
+          )}
           {onDelete && (
             <button
               type="button"
@@ -970,6 +1076,8 @@ MatchDetails.propTypes = {
   confirmingDelete: PropTypes.bool.isRequired,
   onRematch: PropTypes.func,
   onShare: PropTypes.func.isRequired,
+  shareCard: PropTypes.object,
+  onViewResult: PropTypes.func,
   onDelete: PropTypes.func,
   onConfirmDelete: PropTypes.func.isRequired,
   onCancelDelete: PropTypes.func.isRequired,

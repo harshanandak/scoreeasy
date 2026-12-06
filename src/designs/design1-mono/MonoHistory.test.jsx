@@ -10,6 +10,10 @@ import { shareText } from '../../mobile/share';
 import { findTeamNameInput, teamColourGroup, teamNameInput } from '../../test/teamColour';
 
 vi.mock('../../mobile/share', () => ({ shareText: vi.fn() }));
+vi.mock('../../utils/scoreCardImage', () => ({
+  renderScoreCardImage: vi.fn(async () => new Blob(['score'], { type: 'image/png' })),
+  scoreCardFilename: (model) => `${model.team1.name}-vs-${model.team2.name}-scoreeasy.png`,
+}));
 // MonoQuickMatch (the Rematch target) reads Convex; History itself does not.
 vi.mock('convex/react', () => ({ useConvex: () => ({ query: async () => null }), useMutation: () => vi.fn(), useQuery: () => [] }));
 
@@ -181,21 +185,55 @@ describe('MonoHistory', () => {
     expect(swatch('B', 'Blue')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shares the result from the details sheet and says how it went', async () => {
-    shareText.mockReset();
-    shareText.mockResolvedValueOnce({ shared: true, method: 'clipboard' });
+  it('reopens the winning screen from the details sheet', async () => {
     seedQuickMatch();
 
     renderHistory();
 
     fireEvent.click(await screen.findByRole('button', { name: row('Team A', 'Team B') }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Match details' })).getByRole('button', { name: 'View result' }));
+
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/volleyball/quick?result=match-1');
+    // Viewing changes nothing stored.
+    expect(readQuickMatches()).toHaveLength(1);
+  });
+
+  it('shares the score card from the details sheet with the live preview', async () => {
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:scorecard');
+      static revokeObjectURL = vi.fn(() => {});
+    });
+    Object.defineProperty(navigator, 'share', { value: vi.fn().mockResolvedValue(undefined), configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: vi.fn().mockReturnValue(true), configurable: true });
+    seedQuickMatch();
+
+    renderHistory();
+
+    fireEvent.click(await screen.findByRole('button', { name: row('Team A', 'Team B') }));
+    const sheet = screen.getByRole('dialog', { name: 'Match details' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Share score card' }));
+
+    const shareSheet = await screen.findByRole('dialog', { name: 'Share score card' });
+    expect(within(shareSheet).getByRole('img', { name: /preview/i })).toHaveAttribute('src', 'blob:scorecard');
+    fireEvent.click(within(shareSheet).getByRole('button', { name: 'Share image' }));
+    expect(navigator.share).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(within(shareSheet).getByRole('status')).toHaveTextContent('Score card shared.'));
+    // Sharing changes nothing stored.
+    expect(readQuickMatches()).toHaveLength(1);
+  });
+
+  it('shares a legacy row without a rebuildable card as plain text and says how it went', async () => {
+    shareText.mockReset();
+    shareText.mockResolvedValueOnce({ shared: true, method: 'clipboard' });
+    seedOlderHistoryMatch();
+
+    renderHistory();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Sunday Court/ }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Match details' })).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Result copied.'));
     expect(shareText).toHaveBeenCalledTimes(1);
-    expect(shareText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Team A vs Team B - 25 - 22 - Team A won' }));
-    // Sharing changes nothing stored.
-    expect(readQuickMatches()).toHaveLength(1);
 
     // A failed share says so rather than claiming success.
     shareText.mockRejectedValueOnce(new Error('denied'));

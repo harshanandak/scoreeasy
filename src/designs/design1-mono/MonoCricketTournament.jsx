@@ -212,7 +212,13 @@ export default function MonoCricketTournament() {
 
               let actionLabel = 'Enter Score';
               if (view.live) actionLabel = 'Resume Match';
+              else if (match.status === 'completed') actionLabel = 'View Result';
               else if (view.complete) actionLabel = 'Edit Score';
+
+              // A completed match reopens its FULL-TIME winning screen; anything else scores.
+              const actionTarget = match.status === 'completed'
+                ? `/${sportId}/tournament/${id}/match/${match.id}/result`
+                : `/${sportId}/tournament/${id}/match/${match.id}/score`;
 
               return (
                 <FixtureCard
@@ -252,7 +258,7 @@ export default function MonoCricketTournament() {
 
                   <button
                     type="button"
-                    onClick={() => navigate(`/${sportId}/tournament/${id}/match/${match.id}/score`)}
+                    onClick={() => navigate(actionTarget)}
                     className="se-ctl"
                   >
                     {actionLabel}

@@ -142,7 +142,7 @@ describe('cricket persistence transactions', () => {
     failure.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
     expect(stored('guided')).toMatchObject({ status: 'completed', team2Score: { runs: 4 } });
-    expect(complete).toHaveBeenCalledExactlyOnceWith('/cricket/tournament/100');
+    expect(complete).toHaveBeenCalledExactlyOnceWith('/cricket/tournament/100/match/m1/result');
     second.unmount();
   });
 
@@ -170,7 +170,7 @@ describe('cricket persistence transactions', () => {
     expect(stored(kind)).toMatchObject({ status: 'completed', winner: null, resultType: 'abandoned', completedAt: expect.any(String) });
     expect(stored(kind).innings[3]).toMatchObject({ runs: 1, balls: 1 });
     expect(stored(kind).draftState).toBeUndefined();
-    expect(complete).toHaveBeenCalledExactlyOnceWith(kind === 'test-quick' ? '/cricket/quick?result=300' : '/cricket/tournament/100');
+    expect(complete).toHaveBeenCalledExactlyOnceWith(kind === 'test-quick' ? '/cricket/quick?result=300' : '/cricket/tournament/100/match/m1/result');
     vi.setSystemTime(new Date('2026-10-22T12:00:01Z'));
     fireEvent.keyDown(globalThis, { key: '4' });
     expectVisibleInnings(1, '0.1');

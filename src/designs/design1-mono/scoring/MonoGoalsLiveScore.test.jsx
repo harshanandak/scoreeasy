@@ -158,7 +158,7 @@ describe.each(getGoalsSports())('$id completion back-stack (RA-1)', ({ id: sport
       })],
     }));
     expect(h.finalize).toHaveBeenCalledOnce();
-    expect(h.complete).toHaveBeenCalledExactlyOnceWith(`/${sport}/tournament/100`);
+    expect(h.complete).toHaveBeenCalledExactlyOnceWith(`/${sport}/tournament/100/match/m1/result`);
     expect(h.save.mock.invocationCallOrder.at(-1)).toBeLessThan(h.complete.mock.invocationCallOrder[0]);
     expect(h.navigate).not.toHaveBeenCalled();
   });
@@ -166,7 +166,7 @@ describe.each(getGoalsSports())('$id completion back-stack (RA-1)', ({ id: sport
   it('replaces the scorer when rendered without an app completion provider', () => {
     const view = renderScorer(false);
     finish('manual', view);
-    expect(h.navigate).toHaveBeenCalledExactlyOnceWith(`/${sport}/tournament/100`, { replace: true });
+    expect(h.navigate).toHaveBeenCalledExactlyOnceWith(`/${sport}/tournament/100/match/m1/result`, { replace: true });
   });
 
   it('restores Undo history before Finish and commits the corrected score', () => {

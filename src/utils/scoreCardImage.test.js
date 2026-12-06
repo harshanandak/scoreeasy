@@ -9,72 +9,127 @@ const model = finishFromQuickResult({
   sets: [{ games1: 6, games2: 7, isTiebreak: true, tiebreakPoints1: 5, tiebreakPoints2: 7, completed: true }],
 }, { kind: 'sets' });
 
+// A canvas stand-in that accepts every call the renderer makes (gradients, paths, images)
+// and records fills and text for assertions.
+function makeCtx(record) {
+  const gradient = { addColorStop: vi.fn() };
+  const target = {
+    canvas: { width: 0, height: 0 },
+    fillStyle: null,
+    strokeStyle: null,
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    globalAlpha: 1,
+    filter: 'none',
+    lineWidth: 1,
+    measureText: (text) => {
+      const size = Number(/(\d+)px/.exec(target.font)?.[1]) || 25;
+      return { width: String(text).length * size / 2 };
+    },
+    fillRect: (...args) => record.fills.push({ kind: 'rect', style: target.fillStyle, args }),
+    fillText: (text, x, y) => record.texts.push({ text, x, y, font: target.font, style: target.fillStyle }),
+    createLinearGradient: (...args) => {
+      record.gradients.push(args);
+      return gradient;
+    },
+    createRadialGradient: (...args) => {
+      record.gradients.push(args);
+      return gradient;
+    },
+  };
+  return new Proxy(target, {
+    get(obj, prop) {
+      if (prop in obj) return obj[prop];
+      if (prop === 'filter') return 'none';
+      // Any other canvas method (save, restore, clip, paths, drawImage, ...) is a no-op.
+      return (...args) => {
+        if (prop === 'fill') record.fills.push({ kind: 'path', style: obj.fillStyle, args });
+        return undefined;
+      };
+    },
+    set(obj, prop, value) {
+      obj[prop] = value;
+      return true;
+    },
+  });
+}
+
 describe('score card PNG', () => {
-  let ctx, canvas, encode;
+  let record;
+  let canvas;
   beforeEach(() => {
-    ctx = { fillRect: vi.fn(), fillText: vi.fn(), measureText: text => ({ width: text.length * 25 }) };
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function () { canvas = this; return ctx; });
-    encode = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,iVBORw0KGgo=');
+    record = { fills: [], texts: [], gradients: [] };
+    canvas = null;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function () {
+      canvas = this;
+      return makeCtx(record);
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,iVBORw0KGgo=');
     vi.stubGlobal('fetch', vi.fn(() => { throw new Error('network used'); }));
+    globalThis.document.fonts = { load: vi.fn(async () => []) };
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it('encodes a portrait PNG with the match colours, both scores, tiebreak, outcome and metadata', async () => {
-    const paints = [];
-    ctx.fillRect.mockImplementation(() => paints.push(ctx.fillStyle));
-    const team1Colour = paletteHex.gold, team2Colour = paletteHex.action;
-    const blob = renderScoreCardImage({ model, sportName: 'Tennis', team1Colour, team2Colour,
+  it('encodes a 1080x1350 portrait card from the Finish model with engine colours and real type', async () => {
+    const team1Colour = paletteHex.gold;
+    const team2Colour = paletteHex.action;
+    const blob = await renderScoreCardImage({ model, sportId: 'tennis', sportName: 'Tennis', team1Colour, team2Colour,
       venue: 'Court 2', date: '2026-12-05T12:00:00Z', meta: 'Single set' });
     expect([canvas.width, canvas.height]).toEqual([1080, 1350]);
-    expect(encode).toHaveBeenCalledWith('image/png');
+    expect(HTMLCanvasElement.prototype.toDataURL).toHaveBeenCalledWith('image/png');
     expect(blob.type).toBe('image/png');
     expect(blob.size).toBe(8);
     const colours = deriveTeamColours(team1Colour, team2Colour);
-    expect(paints).toEqual(expect.arrayContaining([colours.A.core, colours.B.core, paletteHex.gold]));
-    const labels = ctx.fillText.mock.calls.map(([value]) => value);
-    expect(labels).toEqual(expect.arrayContaining(['Tennis', 'Single set', 'North', '0', 'South', '1',
-      'WINNER', 'Set 1', '6–7 (5–7)', 'Took the last set 7–6', 'Scored on Score Easy', expect.stringMatching(/2026.*Court 2/)]));
+    expect(record.fills.map((f) => f.style)).toEqual(expect.arrayContaining([
+      colours.A.core, colours.B.core, paletteHex.gold, paletteHex.surface,
+    ]));
+    // The sport badge and both team cards paint engine gradients, never flat fills.
+    expect(record.gradients.length).toBeGreaterThan(0);
+    const labels = record.texts.map(({ text }) => text);
+    expect(labels).toEqual(expect.arrayContaining(['Full time', 'Tennis · Single set', 'North', 'South',
+      'WINNER', 'Set 1', '6–7 (5–7)', 'Score Easy', expect.stringMatching(/2026.*Court 2/)]));
+    expect(labels.some((text) => String(text).includes('Took the last set 7–6'))).toBe(true);
+    // The display, sans and numeral faces all load before the first paint.
+    const specs = globalThis.document.fonts.load.mock.calls.map(([spec]) => spec);
+    expect(specs.join(' ')).toMatch(/Bricolage Grotesque/);
+    expect(specs.join(' ')).toMatch(/Figtree/);
+    expect(specs.join(' ')).toMatch(/Barlow Condensed/);
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('ellipsizes a long winning team name at 24px within the space beside the winner badge', () => {
-    const name = 'Westfield University '.repeat(8).trim();
-    const drawn = [];
-    ctx.measureText = value => ({ width: Array.from(value).length * Number(/(\d+)px/.exec(ctx.font)[1]) / 2 });
-    ctx.fillText.mockImplementation((...args) => drawn.push({ args, font: ctx.font, width: ctx.measureText(args[0]).width }));
-    renderScoreCardImage({ model: { ...model, team2: { ...model.team2, name } } });
-
-    const label = drawn.find(({ args }) => args[0].startsWith('Westfield'));
-    expect(label.font).toContain('24px');
-    expect(label.args).toHaveLength(3);
-    expect(label.args[0]).toMatch(/…$/u);
-    expect(name.startsWith(label.args[0].slice(0, -1))).toBe(true);
-    expect(label.width).toBeLessThanOrEqual(640);
+  it('floors an unbreakable team name at the minimum size instead of clipping it', async () => {
+    const name = `W${'estfield'.repeat(12)}`;
+    await renderScoreCardImage({ model: { ...model, team2: { ...model.team2, name } } });
+    const drawn = record.texts.find(({ text }) => String(text).startsWith('Westfield'));
+    expect(drawn).toBeDefined();
+    expect(drawn.text).toBe(name);
+    expect(drawn.font).toContain('34px');
   });
 
-  it.each(['Match drawn', 'Match tied', 'Match abandoned'])('prints %s without awarding a winner', headline => {
-    renderScoreCardImage({ model: { ...model, outcome: 'none', winnerSide: null, headline } });
-    const labels = ctx.fillText.mock.calls.map(([label]) => label);
+  it.each(['Match drawn', 'Match tied', 'Match abandoned'])('prints %s without awarding a winner', async (headline) => {
+    await renderScoreCardImage({ model: { ...model, outcome: 'none', winnerSide: null, headline } });
+    const labels = record.texts.map(({ text }) => text);
     expect(labels).toContain(headline);
     expect(labels).not.toContain('WINNER');
   });
 
-  it('keeps innings and margin as the engine recorded them', () => {
-    renderScoreCardImage({ model: { ...model,
+  it('keeps innings and margin as the engine recorded them', async () => {
+    await renderScoreCardImage({ model: { ...model,
       team1: { name: 'North', score: '291/7d & 35/1', unit: 'innings' },
       team2: { name: 'South', score: '196/all & 128/all', unit: 'innings' },
       detail: 'Won by 9 wickets', chips: [],
     } });
-    expect(ctx.fillText.mock.calls.map(([value]) => value)).toEqual(expect.arrayContaining([
-      '291/7d & 35/1', '196/all & 128/all', 'innings', 'Won by 9 wickets',
-    ]));
+    const labels = record.texts.map(({ text }) => text);
+    expect(labels).toEqual(expect.arrayContaining(['291/7d & 35/1', '196/all & 128/all', 'innings']));
+    expect(labels.some((text) => String(text).includes('Won by 9 wickets'))).toBe(true);
   });
 
-  it('reports an unavailable canvas or encoder', () => {
-    encode.mockReturnValue('data:,');
-    expect(() => renderScoreCardImage({ model })).toThrow('PNG encoding failed');
+  it('reports an unavailable canvas or encoder', async () => {
+    HTMLCanvasElement.prototype.toDataURL.mockReturnValue('data:,');
+    await expect(renderScoreCardImage({ model })).rejects.toThrow('PNG encoding failed');
     HTMLCanvasElement.prototype.getContext.mockReturnValue(null);
-    expect(() => renderScoreCardImage({ model })).toThrow('Canvas is unavailable');
+    await expect(renderScoreCardImage({ model })).rejects.toThrow('Canvas is unavailable');
   });
 
   it('keeps Unicode team names and removes filename separators', () => {

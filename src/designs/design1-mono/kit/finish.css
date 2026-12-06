@@ -1,33 +1,22 @@
-/* Kit S3 Finish: the winner moment (plan 2026-10-22 §9 S3). Colour only from --se-color-* tokens
+/* Kit S3 Finish: the winner moment (plan 2026-10-22 §9 S3, Kit Craft polish 2026-12-06).
+   Colour only from --se-color-* tokens
    and engine vars (--kit-win-*, --kit-lose-*, --kit-t1-*, --kit-t2-*, --sport-*), so dark mode is
    a token swap and team gradients stay absolute (engine-gated).
 
-   Size: a moment, not a billboard. The prototype card is 320px tall with a 2.9rem name and 6.2rem
-   numerals; S1 found that scale too heavy, so this card is content-sized (~200px at 390) with a
-   2.1rem name and 3.6rem numerals. */
+   Size: a moment, not a billboard. The winner card is content-sized with a 2.1rem name
+   (clamped for narrow phones) and 3.6rem numerals; the compact runner-up card carries the
+   other team's own gradient and score. */
 
 .kit-finish {
   padding-bottom: 40px;
 }
 
-/* ---- header: navigation chrome, always clean ---- */
-.kit-fin-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 72px;
-  padding: 14px 0 8px;
-}
-
+/* ---- header: the shipped board chrome (boardShell .sb-top), badge + title only ---- */
 .kit-fin-badge {
+  /* The shipped .kit-badge paints the sport gradient; the mark rides on ::after. */
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(168deg, var(--sport-hi, var(--se-color-surface-warm)), var(--sport-core, var(--se-color-surface-warm)) 55%, var(--sport-lo, var(--se-color-surface-warm)));
 }
 
 .kit-fin-badge::after {
@@ -39,28 +28,16 @@
   mask: var(--sport-mark) center / contain no-repeat;
 }
 
-.kit-fin-title {
-  flex: 1;
-  min-width: 0;
+/* ---- body: centred column, the concept's phone measure ---- */
+.fin-body {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 0 16px;
 }
 
-.kit-fin-title b {
-  display: block;
-  font: 800 1.3rem/1 var(--se-font-display);
-  letter-spacing: -0.02em;
-}
-
-.kit-fin-title small {
-  display: block;
+.fin-body .kit-fin-win {
   margin-top: 4px;
-  color: var(--se-color-ink-soft);
-  font-size: 0.82rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.kit-fin-top .se-ctl {
-  flex: none;
 }
 
 /* ---- the winner card ---- */
@@ -99,30 +76,10 @@
 
 .kit-fin-name {
   margin: 14px 0 0;
-  font: 800 2.1rem/1.02 var(--se-font-display);
+  font: 800 clamp(1.7rem, 8.4vw, 2.1rem)/1.02 var(--se-font-display);
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   outline: none;
-}
-
-.kit-fin-circled {
-  position: relative;
-  display: inline-block;
-}
-
-.kit-fin-loop {
-  position: absolute;
-  left: -14px;
-  top: -9px;
-  width: calc(100% + 28px);
-  height: calc(100% + 18px);
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
 }
 
 .kit-fin-detail {
@@ -193,28 +150,46 @@
   stroke-linejoin: round;
 }
 
-/* Played once: confetti pops in (520ms spring, 40ms stagger) and the loop draws itself (700ms). */
+/* ---- runner-up: a compact team-colour card, so each side shows its own score ---- */
+.kit-fin-win.kit-fin-runner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 18px;
+  min-height: 68px;
+}
+
+.kit-fin-win.kit-fin-runner > .runner-name {
+  max-width: none;
+  flex: 1;
+  min-width: 0;
+  font: 800 1.15rem/1.1 var(--se-font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.kit-fin-win.kit-fin-runner > .runner-score {
+  max-width: none;
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 800 2.2rem/1 var(--se-font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Played once: confetti pops in (520ms spring, 40ms stagger). */
 .kit-fin-win.is-animated .kit-fin-confetti span {
   animation: kit-fin-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   animation-delay: var(--d);
-}
-
-.kit-fin-win.is-animated .kit-fin-loop path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: kit-fin-draw 700ms cubic-bezier(0.4, 0.1, 0.2, 1) 160ms both;
 }
 
 @keyframes kit-fin-pop {
   from {
     opacity: 0;
     transform: rotate(calc(var(--r) - 60deg)) scale(0.2);
-  }
-}
-
-@keyframes kit-fin-draw {
-  from {
-    stroke-dashoffset: 1;
   }
 }
 
@@ -292,14 +267,42 @@
   font: 650 0.8rem/1 var(--se-font-sans);
 }
 
-/* ---- set chips: board order, the set winner's dot (its name is spoken, never colour alone) ---- */
-.kit-fin-chips {
-  display: flex;
-  flex-wrap: wrap;
+/* ---- chips: two columns, an odd last chip or a .wide chip spans both ---- */
+.fin-body .kit-fin-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
+}
+
+.fin-body .kit-fin-chip {
+  min-width: 0;
+}
+
+.fin-body .kit-fin-chip > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+
+.fin-body .kit-fin-chip.wide,
+.fin-body .kit-fin-chip:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.fin-body .kit-fin-chip b {
+  white-space: nowrap;
+}
+
+/* A level chip (side null) carries no dot. */
+.fin-body .kit-fin-chip.plain::before,
+.kit-fin-chip.plain::before {
+  display: none;
+}
+
+.fin-body .kit-fin-detail {
+  text-wrap: balance;
 }
 
 .kit-fin-chip {
@@ -329,33 +332,142 @@
   font-weight: 850;
 }
 
-/* ---- actions: Rematch is the only Go; the rest are Mono-strength ---- */
-.kit-fin-actions {
+/* ---- actions: Go, Share full width, then the navigation row ---- */
+.fin-body .kit-fin-actions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 22px;
-}
-
-.kit-fin-share-note {
-  order: 1;
-  flex-basis: 100%;
-  max-width: 100%;
-}
-
-.kit-fin-ctls {
-  display: flex;
-  flex-wrap: wrap;
+  margin-top: 18px;
   gap: 10px;
 }
 
-/* Three across at 360 leaves ~92px each: labels stay on one line. */
-.kit-fin-ctls .se-ctl {
-  flex: 1;
+.fin-body .kit-fin-actions .se-go,
+.fin-body .kit-fin-actions .se-ctl.fin-share {
+  width: 100%;
   min-width: 0;
-  padding: 0 6px;
-  font-size: 0.95rem;
   white-space: nowrap;
+}
+
+.fin-nav {
+  display: grid;
+  gap: 10px;
+}
+
+.fin-nav-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fin-nav-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fin-nav .se-ctl {
+  padding: 0 8px;
+}
+
+.fin-share svg,
+.se-go svg {
+  flex: none;
+}
+
+/* Share sheet preview: the live 4:5 image, framed by the neutral level card. */
+.share-frame {
+  margin-top: 0;
+  padding: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.share-frame img {
+  display: block;
+  width: min(276px, 100%);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+}
+
+.sb-sheet .kit-fin-note {
+  margin-top: 12px;
+}
+
+.sb-sheet .se-go {
+  margin-top: 14px;
+}
+
+.sb-sheet .fin-nav {
+  margin-top: 10px;
+}
+
+.sb-sheet-head .se-ctl {
+  min-height: 44px;
+}
+
+/* ---- finish details sheet: the persisted scorecard behind every details button ---- */
+.kit-fin-details-meta {
+  margin: 0 0 12px;
+  color: var(--se-color-ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.kit-fin-details-teams {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.kit-fin-details-teams > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--se-color-surface);
+  box-shadow: inset 0 0 0 1px var(--se-color-line-soft);
+}
+
+.kit-fin-details-teams dt {
+  min-width: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.kit-fin-details-teams dd {
+  margin: 0;
+  flex: none;
+  font: 800 1.4rem/1 var(--se-font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.kit-fin-details-result {
+  margin: 12px 0 0;
+  font-weight: 700;
+}
+
+.kit-fin-details-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-fin-details-chips li {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--se-color-surface);
+  box-shadow: inset 0 0 0 1px var(--se-color-line-soft);
+  font-size: 0.85rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-body .kit-fin-notices {
+  margin-top: 14px;
+  gap: 4px;
+  align-items: center;
 }
 
 .kit-fin-signin {
@@ -390,9 +502,5 @@
 @media (prefers-reduced-motion: reduce) {
   .kit-fin-confetti {
     display: none;
-  }
-
-  .kit-fin-win .kit-fin-loop path {
-    animation: none;
   }
 }
