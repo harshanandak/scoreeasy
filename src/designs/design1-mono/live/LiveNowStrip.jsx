@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import '../kit/live.css';
 import { useQuery } from 'convex/react';
 import { api } from '../../../../convex/_generated/api';
 import { useAuth } from '../../../hooks/useAuth';
-import LiveMatchCard from './LiveMatchCard';
+import KitLiveRow from './KitLiveRow';
 import { getSportById } from '../../../models/sportRegistry';
 
 // Compact "Live now" rail for the app home (scoreeasy-3ws). Surfaces the top few
@@ -12,26 +14,38 @@ import { getSportById } from '../../../models/sportRegistry';
 // never adds empty chrome to the home.
 const STRIP_LIMIT = 6;
 
-export default function LiveNowStrip() {
-  const { cloudAuthAvailable } = useAuth();
-  const matches = useQuery(api.live.listLiveFeed, cloudAuthAvailable ? { limit: STRIP_LIMIT } : 'skip');
-
-  const registeredMatches = Array.isArray(matches) ? matches.filter((match) => getSportById(match?.sport)) : [];
-  if (registeredMatches.length === 0) return null;
-
+export function LiveNowStripView({ matches, now }) {
+  if (matches.length === 0) return null;
   return (
     <section className="live-strip" aria-label="Live now">
-      <div className="live-strip-head">
-        <span className="live-strip-title">
-          <span aria-hidden="true" style={{ color: 'var(--se-color-live)' }}>●</span> Live now
-        </span>
+      <div className="kit-sec live-strip-head">
+        <h2><span aria-hidden="true">●</span> Live now</h2>
         <Link className="kit-live-see-all" to="/live">See all</Link>
       </div>
-      <div className="live-strip-rail">
-        {registeredMatches.map((m) => (
-          <LiveMatchCard key={m.token} item={m} />
+      <div className="live-rail">
+        {matches.map((match) => (
+          <div className="kit-live-list" key={match.token}>
+            <KitLiveRow item={match} now={now} />
+          </div>
         ))}
       </div>
     </section>
   );
+}
+LiveNowStripView.propTypes = {
+  matches: PropTypes.arrayOf(PropTypes.object).isRequired,
+  now: PropTypes.number.isRequired,
+};
+
+export default function LiveNowStrip() {
+  const { cloudAuthAvailable } = useAuth();
+  const matches = useQuery(api.live.listLiveFeed, cloudAuthAvailable ? { limit: STRIP_LIMIT } : 'skip');
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = globalThis.setInterval(() => setNow(Date.now()), 1000);
+    return () => globalThis.clearInterval(timer);
+  }, []);
+
+  const registeredMatches = Array.isArray(matches) ? matches.filter((match) => getSportById(match?.sport)) : [];
+  return <LiveNowStripView matches={registeredMatches} now={now} />;
 }

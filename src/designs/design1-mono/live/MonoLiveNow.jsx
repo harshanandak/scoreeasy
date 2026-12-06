@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useQuery } from 'convex/react';
@@ -6,10 +6,9 @@ import { api } from '../../../../convex/_generated/api';
 import { useAuth } from '../../../hooks/useAuth';
 import ErrorBoundary from '../../../components/ErrorBoundary';
 import { getSportById } from '../../../models/sportRegistry';
-import { deriveTeamColours, teamColourVars } from '../../../lib/teamColour';
 import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import { KitTop, KitWash, SportBadge } from '../kit/KitParts';
-import { liveStatus, updateAge } from './liveStatus';
+import KitLiveRow from './KitLiveRow';
 import '../kit/live.css';
 import './watchMatch.css';
 
@@ -18,10 +17,6 @@ import './watchMatch.css';
 // a slow court connection and short enough that nobody stares at grey bars
 // wondering. Matches MonoWatchMatch's SNAPSHOT_WAIT_MS.
 const SNAPSHOT_WAIT_MS = 10000;
-
-// Badminton counts games, not sets (the scorer says "Game 2 · Games 1–0"); one is singular.
-const SET_UNIT = { badminton: 'game', tabletennis: 'game' };
-const setCount = (sport, n) => `${n} ${SET_UNIT[sport] || 'set'}${n === 1 ? '' : 's'}`;
 
 function EmptyLive() {
   return (
@@ -36,37 +31,33 @@ function EmptyLive() {
   );
 }
 
-function LiveRow({ item, now }) {
-  const colours = useMemo(
-    () => deriveTeamColours(item.teamA?.color, item.teamB?.color),
-    [item.teamA?.color, item.teamB?.color],
-  );
-  const status = liveStatus(item.lastEventAt, now);
-  const sets = item.scorecardKind === 'volleyball' || item.scorecardKind === 'tennis';
+export function LiveNowFeedView({ feed, now, selected = 'all', onSelect = () => {} }) {
+  const sports = [...new Set(feed.map(item => item.sport))];
+  // If the last match for a selected sport disappears, show the remaining feed.
+  const filter = sports.includes(selected) ? selected : 'all';
   return (
-    <Link className="kit-live-row" to={`/live/${item.token}`} style={teamColourVars(colours)}
-      aria-label={`Watch live: ${item.teamA?.name || 'Team A'} versus ${item.teamB?.name || 'Team B'}`}>
-      <SportBadge sportId={item.sport} />
-      <div className="kit-live-teams">
-        {['A', 'B'].map(side => (
-          <div className="kit-live-team" key={side}>
-            <span className="kit-live-team-dot" aria-hidden="true" style={{ backgroundColor: `var(--team-${side.toLowerCase()}-core)` }} />
-            <span className="kit-live-name">{item[`team${side}`]?.name || `Team ${side}`}</span>
-            <span className="kit-live-score">
-              {sets && <span className="kit-live-sets" aria-label={setCount(item.sport, item[`sets${side}`])}>{item[`sets${side}`]}<small>{setCount(item.sport, item[`sets${side}`]).split(' ')[1]}</small></span>}
-              <span>{item[`points${side}`]}</span>
-            </span>
-          </div>
+    <>
+      <p className="kit-sub">{feed.length} {feed.length === 1 ? 'match' : 'matches'} being scored right now</p>
+      <div className="kit-live-filters" role="group" aria-label="Filter by sport">
+        {['all', ...sports].map(sport => (
+          <button key={sport} type="button" aria-pressed={filter === sport} onClick={() => onSelect(sport)} style={sportIdentityVars(sport)}>
+            {sport !== 'all' && <i aria-hidden="true" />}{sport === 'all' ? 'All' : getSportById(sport).name}
+          </button>
         ))}
       </div>
-      <div className="kit-live-meta">
-        <span className={status === 'Live' ? 'kit-live-status' : 'kit-live-paused'}>{status}</span>
-        <span className="kit-live-detail"><span>{getSportById(item.sport)?.name}</span>{item.periodLabel && <> {'\u00b7'} <span>{item.periodLabel}</span></>} {'\u00b7'} <span>{updateAge(item.lastEventAt, now)}</span></span>
+      <div className="kit-live-list">
+        {feed.filter(item => filter === 'all' || item.sport === filter).map(item => <KitLiveRow key={item.token} item={item} now={now} />)}
       </div>
-    </Link>
+      <p className="kit-live-footnote">Showing public matches with a point in the last 30 minutes.</p>
+    </>
   );
 }
-LiveRow.propTypes = { item: PropTypes.object.isRequired, now: PropTypes.number.isRequired };
+LiveNowFeedView.propTypes = {
+  feed: PropTypes.arrayOf(PropTypes.object).isRequired,
+  now: PropTypes.number.isRequired,
+  selected: PropTypes.string,
+  onSelect: PropTypes.func,
+};
 
 function LiveFeed({ onRetry }) {
   const matches = useQuery(api.live.listLiveFeed, {});
@@ -104,25 +95,7 @@ function LiveFeed({ onRetry }) {
   }
   const feed = Array.isArray(matches) ? matches.filter(item => getSportById(item.sport)) : [];
   if (!feed.length) return <EmptyLive />;
-  const sports = [...new Set(feed.map(item => item.sport))];
-  // If the last match for a selected sport disappears, show the remaining feed.
-  const filter = sports.includes(selected) ? selected : 'all';
-  return (
-    <>
-      <p className="kit-sub">{feed.length} {feed.length === 1 ? 'match' : 'matches'} being scored right now</p>
-      <div className="kit-live-filters" role="group" aria-label="Filter by sport">
-        {['all', ...sports].map(sport => (
-          <button key={sport} type="button" aria-pressed={filter === sport} onClick={() => setSelected(sport)} style={sportIdentityVars(sport)}>
-            {sport !== 'all' && <i aria-hidden="true" />}{sport === 'all' ? 'All' : getSportById(sport).name}
-          </button>
-        ))}
-      </div>
-      <div className="kit-live-list">
-        {feed.filter(item => filter === 'all' || item.sport === filter).map(item => <LiveRow key={item.token} item={item} now={now} />)}
-      </div>
-      <p className="kit-live-footnote">Showing public matches with a point in the last 30 minutes.</p>
-    </>
-  );
+  return <LiveNowFeedView feed={feed} now={now} selected={selected} onSelect={setSelected} />;
 }
 
 LiveFeed.propTypes = { onRetry: PropTypes.func.isRequired };
