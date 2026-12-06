@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import '../kit/kit.css';
+import '../kit/setup.css';
 
 // C6b opening-lineup / innings-break setup step. A FULL-SCREEN step (not a bottom
-// sheet) that reuses the guided scorer's mono tokens so it reads as the same
-// surface. Picks the opening striker, non-striker, and bowler for the upcoming
-// innings. Squads are [{id,name}] (may be empty -> free-text entry like the
+// sheet) in the Kit Craft setup language (kit/setup.css + kit/kit.css): the labelled
+// fields, segmented squad picks and Go confirm read as the same surface as the
+// Cricket rules step. Picks the opening striker, non-striker, and bowler for the
+// upcoming innings. Squads are [{id,name}] (may be empty -> free-text entry like the
 // PlayerPickerSheet). Confirm is disabled until striker != non-striker and a
 // bowler is chosen.
 
@@ -16,15 +19,20 @@ function normOption(p) {
   return { id: p, name: p };
 }
 
-// One role field: squad options as selectable pills + a free-text fallback.
+// One role field: squad options as a Kit segmented control + a free-text fallback.
 // `excludeId` disables the option already taken by the sibling batter.
 function RoleField({ label, options, value, onChange, excludeId = null, testid }) {
   const inSquad = value && options.some((o) => o.id === value.id);
   return (
-    <div className="mono-setup-field" data-testid={testid}>
-      <span className="mono-setup-lbl">{label}</span>
+    <div className="kit-setup-field" data-testid={testid}>
+      <span className="kit-setup-label">{label}</span>
       {options.length ? (
-        <div className="mono-setup-opts">
+        <div
+          className="kit-seg"
+          role="group"
+          aria-label={label}
+          style={{ '--kit-seg-cols': Math.min(3, Math.max(1, options.length)) }}
+        >
           {options.map((o) => {
             const disabled = excludeId != null && o.id === excludeId;
             const on = value?.id === o.id;
@@ -32,8 +40,7 @@ function RoleField({ label, options, value, onChange, excludeId = null, testid }
               <button
                 key={o.id}
                 type="button"
-                className={`mono-setup-pill${on ? ' on' : ''}`}
-                aria-pressed={on}
+                aria-pressed={on ? 'true' : 'false'}
                 disabled={disabled}
                 onClick={() => onChange({ id: o.id, name: o.name })}
               >
@@ -45,7 +52,7 @@ function RoleField({ label, options, value, onChange, excludeId = null, testid }
       ) : null}
       <input
         type="text"
-        className="mono-setup-input"
+        className="kit-setup-input kit-lineup-input"
         placeholder={options.length ? 'Or add a name' : 'Enter name'}
         aria-label={label}
         value={value && !inSquad ? value.name : ''}
@@ -80,48 +87,47 @@ export default function MonoCricketInningsSetup({
   };
 
   return (
-    <div className="mono-setup-screen" data-testid="innings-setup">
+    <div className="kit-innings-setup" data-testid="innings-setup">
       <style>{STYLES}</style>
-      <div className="mono-setup-shell">
-        <header className="mono-setup-head">
-          <div className="mono-setup-eyebrow">Line-up</div>
-          <h1 className="mono-setup-title">{title}</h1>
-          {subtitle ? <p className="mono-setup-sub">{subtitle}</p> : null}
-        </header>
+      <div className="kit-setup-title">
+        <h1>{title}</h1>
+        {subtitle ? <p>{subtitle}</p> : null}
+      </div>
 
-        <RoleField
-          label="Striker"
-          testid="setup-striker"
-          options={batOptions}
-          value={striker}
-          onChange={setStriker}
-          excludeId={nonStriker?.id ?? null}
-        />
-        <RoleField
-          label="Non-striker"
-          testid="setup-nonstriker"
-          options={batOptions}
-          value={nonStriker}
-          onChange={setNonStriker}
-          excludeId={striker?.id ?? null}
-        />
-        <RoleField
-          label="Opening bowler"
-          testid="setup-bowler"
-          options={bowlOptions}
-          value={bowler}
-          onChange={setBowler}
-        />
+      <RoleField
+        label="Striker"
+        testid="setup-striker"
+        options={batOptions}
+        value={striker}
+        onChange={setStriker}
+        excludeId={nonStriker?.id ?? null}
+      />
+      <RoleField
+        label="Non-striker"
+        testid="setup-nonstriker"
+        options={batOptions}
+        value={nonStriker}
+        onChange={setNonStriker}
+        excludeId={striker?.id ?? null}
+      />
+      <RoleField
+        label="Opening bowler"
+        testid="setup-bowler"
+        options={bowlOptions}
+        value={bowler}
+        onChange={setBowler}
+      />
 
-        {striker && nonStriker && striker.id === nonStriker.id ? (
-          <p className="mono-setup-warn" role="alert">
-            Striker and non-striker must be different players.
-          </p>
-        ) : null}
+      {striker && nonStriker && striker.id === nonStriker.id ? (
+        <p className="kit-lineup-warn" role="alert">
+          Striker and non-striker must be different players.
+        </p>
+      ) : null}
 
+      <div className="kit-setup-field">
         <button
           type="button"
-          className="mono-setup-confirm"
+          className="se-go"
           data-testid="setup-confirm"
           disabled={!valid}
           onClick={confirm}
@@ -133,30 +139,14 @@ export default function MonoCricketInningsSetup({
   );
 }
 
-// Mono tokens only (--se-*/--primary) — mirrors the guided scorer surface.
+// Only what Kit doesn't ship: the step shell, the segmented fallback when a squad
+// is empty, the danger-hint and the disabled Go. Everything else is kit/setup.css,
+// kit/kit.css and index.css (.se-go) — Kit tokens only, no raw colours.
 const STYLES = `
-.mono-setup-screen { min-height: calc(100dvh - var(--se-safe-top)); padding: 16px 14px calc(16px + var(--se-safe-bottom)); }
-.mono-setup-shell { max-width: 390px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-.mono-setup-head { display: flex; flex-direction: column; gap: 4px; }
-.mono-setup-eyebrow { font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--se-color-ink-faint); }
-.mono-setup-title { font-size: 1.375rem; font-weight: 800; line-height: 1.1; color: var(--se-color-ink); margin: 0; }
-.mono-setup-sub { font-family: var(--se-font-mono); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; color: var(--se-color-ink-muted); margin: 0; }
-
-.mono-setup-field { display: flex; flex-direction: column; gap: 7px; border: 1px solid var(--se-color-line); border-radius: 14px; background: var(--se-color-surface); padding: 12px 13px; }
-.mono-setup-lbl { font-family: var(--se-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--se-color-ink-faint); }
-.mono-setup-opts { display: flex; flex-wrap: wrap; gap: 7px; }
-.mono-setup-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border: 1px solid color-mix(in oklch, var(--se-color-line) 40%, transparent); background: var(--se-color-surface); color: var(--se-color-ink); border-radius: 999px; padding: 8px 15px; font-family: var(--se-font-sans); font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-.mono-setup-pill:active { background: var(--accent); }
-.mono-setup-pill.on { background: var(--se-color-action); border-color: var(--se-color-action); color: var(--se-color-inverse); }
-.mono-setup-pill:disabled { opacity: 0.4; cursor: not-allowed; }
-.mono-setup-input { min-height: 42px; padding: 9px 12px; border: 1px solid var(--se-color-line); border-radius: 10px; background: var(--se-color-surface); color: var(--se-color-ink); font-family: var(--se-font-sans); font-size: 0.8125rem; }
-
-.mono-setup-warn { font-family: var(--se-font-mono); font-size: 0.6875rem; font-weight: 700; color: var(--se-color-danger); margin: 0; }
-
-.mono-setup-confirm { margin-top: 4px; min-height: 50px; border-radius: 12px; border: 1px solid var(--se-color-action); background: var(--se-color-action); color: var(--se-color-inverse); font-family: var(--se-font-sans); font-size: 0.9375rem; font-weight: 800; letter-spacing: 0.02em; cursor: pointer; }
-.mono-setup-confirm:disabled { opacity: 0.45; cursor: not-allowed; border-color: var(--se-color-line); background: color-mix(in oklch, var(--se-color-line) 30%, var(--se-color-surface)); color: var(--se-color-ink-muted); }
-
-@media (prefers-reduced-motion: reduce) {
-  .mono-setup-pill:active { transform: none; }
-}
+.kit-innings-setup { max-width: 390px; margin: 0 auto; display: flex; flex-direction: column; padding: 16px 14px calc(16px + var(--se-safe-bottom)); }
+.kit-innings-setup .kit-setup-title { margin-bottom: 2px; }
+.kit-innings-setup .kit-lineup-input { margin-top: 8px; }
+.kit-innings-setup .kit-seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+.kit-lineup-warn { margin: 2px 2px 0; color: var(--se-color-danger); font-size: 0.82rem; font-weight: 700; }
+.kit-innings-setup .se-go:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: inset 0 0 0 1px var(--se-color-line-soft); }
 `;

@@ -236,7 +236,7 @@
   content: '+';
   position: absolute;
   color: var(--se-color-action);
-  font: 700 10px/1 var(--se-font-mono);
+  font: 700 10px/1 var(--se-font-sans);
   pointer-events: none;
 }
 
@@ -1559,7 +1559,7 @@ button.mono-stat-card {
   border: none;
   background: transparent;
   color: var(--destructive);
-  font-family: var(--se-font-mono);
+  font-family: var(--se-font-display);
   font-size: 0.9375rem;
   font-weight: 800;
   letter-spacing: 0.08em;
