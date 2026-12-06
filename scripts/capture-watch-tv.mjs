@@ -118,6 +118,14 @@ async function main() {
     await c.open;
     await c.send('Page.enable', {});
     await c.send('Runtime.enable', {});
+    if (process.env.CRICKET_TV_ONLY) {
+      await load(c, base, 'cricket', 'live', true, false);
+      await shot(c, 1280, 720, false, 'tv-cricket-1280.png');
+      await shot(c, 1920, 1080, false, 'tv-cricket-1920.png');
+      await compareVerticalSafe('tv-cricket-1280.png', 'tv-cricket-1280.png', 'compare-tv-cricket-1280.png');
+      c.close();
+      return;
+    }
     if (process.env.EXTRA_ONLY) {
       await load(c, base, 'volleyball', 'live', false, false);
       await evalJs(c, `document.documentElement.classList.add('dark')`);

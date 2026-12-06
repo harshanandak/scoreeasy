@@ -67,22 +67,20 @@
 .tv-board .broadcast-mat .broadcast-team h2 { font-size: clamp(1.4rem, 3.2vw, 5rem); }
 .tv-cricket { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(8px, 1vw, 22px); height: 100%; min-height: 0; }
 .tv-cricket .cricket-board { display: grid; grid-template-columns: 1fr; gap: clamp(8px, 1vw, 22px); height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-.tv-cricket .cricket-hero { align-content: center; gap: clamp(6px, 1.4vh, 16px); padding: clamp(14px, 2.2vw, 44px); }
-.tv-cricket .cricket-who p { font-size: clamp(.8rem, 1.5vw, 2.4rem); }
-.tv-cricket .ck-hero-score { font-size: clamp(5rem, min(14vw, 26vh), 22rem); }
-.tv-cricket .ck-hero-ov { font-size: clamp(1.1rem, 2.2vw, 3.6rem); }
-.tv-cricket .ck-hero-crr { font-size: clamp(.9rem, 1.6vw, 2.6rem); }
-.tv-cricket .ck-hero-chase { font-size: clamp(1rem, 1.9vw, 3rem); padding-top: clamp(8px, 1.4vh, 18px); gap: 8px clamp(10px, 1.6vw, 28px); }
-.tv-cricket .ck-hero-chase .ck-target { padding: .2em .5em; }
-.tv-board .tv-cricket .cricket-board .cricket-facts { display: grid; align-content: stretch; grid-template-rows: auto 1fr auto; overflow: hidden; }
-.tv-board .tv-cricket .cricket-board .cricket-opposition { min-height: 0; padding: clamp(10px, 1.6vh, 22px) clamp(12px, 1.4vw, 28px); font-size: clamp(1rem, 1.9vw, 3rem); }
+.tv-board .tv-cricket .cricket-hero { align-content: center; gap: clamp(6px, 1.4vh, 16px); padding: clamp(14px, 2.2vw, 44px); }
+.tv-board .tv-cricket .cricket-who p { font-size: clamp(.8rem, 1.5vw, 2.4rem); }
+.tv-board .tv-cricket .ck-hero-score { font-size: clamp(5rem, min(14vw, 26vh), 22rem); }
+.tv-board .tv-cricket .ck-hero-ov { font-size: clamp(1.1rem, 2.2vw, 3.6rem); }
+.tv-board .tv-cricket .ck-hero-crr { font-size: clamp(.9rem, 1.6vw, 2.6rem); }
+.tv-board .tv-cricket .ck-hero-chase { font-size: clamp(1rem, 1.9vw, 3rem); padding-top: clamp(8px, 1.4vh, 18px); gap: 8px clamp(10px, 1.6vw, 28px); }
+.tv-board .tv-cricket .ck-hero-chase .ck-target { padding: .2em .5em; }
+.tv-board .tv-cricket .cricket-board .cricket-facts { display: flex; flex-direction: column; overflow: hidden; background: color-mix(in srgb, var(--se-color-inverse) 7%, var(--se-color-on-gold)); color: var(--se-color-inverse); border-color: color-mix(in srgb, var(--se-color-inverse) 16%, transparent); }
+.tv-board .tv-cricket .cricket-board .cricket-opposition { min-height: 0; padding: clamp(10px, 1.6vh, 22px) clamp(12px, 1.4vw, 28px); background: transparent; color: var(--se-color-inverse); font-size: clamp(1rem, 1.9vw, 3rem); }
 .tv-board .tv-cricket .cricket-board .cricket-opposition strong { font-size: clamp(1.6rem, 3.4vw, 5.2rem); }
 .tv-board .tv-cricket .cricket-board .cricket-opposition small { font-size: clamp(.8rem, 1.3vw, 2rem); }
-.tv-board .tv-cricket .cricket-board .cricket-chasebar { padding: clamp(8px, 1.4vh, 18px) clamp(12px, 1.4vw, 28px) clamp(10px, 1.6vh, 20px); display: grid; gap: 6px; }
+.tv-board .tv-cricket .cricket-board .cricket-chasebar { padding: clamp(8px, 1.4vh, 18px) clamp(12px, 1.4vw, 28px) clamp(10px, 1.6vh, 20px); display: grid; gap: 6px; border-color: color-mix(in srgb, var(--se-color-inverse) 16%, transparent); }
 .tv-board .tv-cricket .cricket-board .cricket-chasebar .kw-rate-top { font-size: clamp(.9rem, 1.5vw, 2.4rem); }
-.tv-board .tv-cricket .cricket-board .cricket-chasebar .kw-rate-track { height: clamp(10px, 1.4vh, 22px); margin: 0; }
+.tv-board .tv-cricket .cricket-board .cricket-chasebar .kw-rate-track { height: clamp(10px, 1.4vh, 22px); margin: 0; background: color-mix(in srgb, var(--se-color-inverse) 13%, transparent); }
 .tv-board .tv-cricket .cricket-board .cricket-chasebar .kw-rate-top b { font-size: clamp(1.2rem, 2.2vw, 3.4rem); }
 
-/* Keep the light facts card readable on the projector dark scrim. */
-.tv-board .cricket-facts { color: var(--se-color-ink); }
 .tv-board .cricket-chasebar { margin-top: auto; }
