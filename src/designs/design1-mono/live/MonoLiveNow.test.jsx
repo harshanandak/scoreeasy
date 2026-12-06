@@ -103,3 +103,40 @@ describe('Live now', () => {
     expect(within(row).getByLabelText('0 sets')).toBeInTheDocument();
   });
 });
+
+describe('Live now slow-load guard', () => {
+  beforeEach(() => {
+    mock.feed = undefined;
+    mock.cloud = true;
+    mock.error = false;
+    vi.useFakeTimers();
+    vi.setSystemTime(112000);
+  });
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('offers a retry after 10s without a result instead of an endless skeleton', () => {
+    mount();
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Loading live matches');
+    expect(screen.queryByText("Can't load live matches")).not.toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(10000); });
+    expect(screen.getByText("Can't load live matches")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('retry restarts the load budget with a fresh skeleton', () => {
+    mount();
+    act(() => { vi.advanceTimersByTime(10000); });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Loading live matches');
+    expect(screen.queryByText("Can't load live matches")).not.toBeInTheDocument();
+  });
+
+  it('recovers to the feed when the result lands before the budget runs out', () => {
+    mock.feed = undefined;
+    const view = mount();
+    act(() => { vi.advanceTimersByTime(5000); });
+    mock.feed = [];
+    view.rerender(<MemoryRouter><MonoLiveNow /></MemoryRouter>);
+    expect(screen.getByText('Nothing live right now')).toBeInTheDocument();
+  });
+});

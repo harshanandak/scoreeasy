@@ -1783,7 +1783,10 @@ export default function Design1Mono() {
                 <Route path="game/:id" element={<GameResumeRecoveryRoute />} />
 
                 {/* Public spectator page — MUST sit above the :sport/* routes so
-                    "live" is never captured as a sport slug. Renders no app dock. */}
+                    "live" is never captured as a sport slug. In the app shell
+                    App.jsx intercepts /live* first via SpectatorRoutes (public
+                    Convex client, no account auth); these routes cover direct
+                    Design mounts. Renders no app dock. */}
                 <Route path="live" element={<MonoLiveNow />} />
                 <Route path="live/:token" element={<MonoWatchMatch />} />
 

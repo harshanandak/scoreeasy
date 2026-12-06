@@ -10,14 +10,14 @@ describe('PWA update lifecycle', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps the current version and its precache until the old clients close', async () => {
+  it('takes over on next navigation so installed PWAs never sit on a stale deploy', async () => {
     await import('./vite.config.js');
     expect(VitePWA).toHaveBeenCalledTimes(1);
     const options = vi.mocked(VitePWA).mock.calls[0][0];
     expect(options.injectRegister).toBe(false);
-    expect(options.registerType).toBe('prompt');
-    expect(options.workbox.skipWaiting).toBe(false);
-    expect(options.workbox.clientsClaim).toBe(false);
+    expect(options.registerType).toBe('autoUpdate');
+    expect(options.workbox.skipWaiting).toBe(true);
+    expect(options.workbox.clientsClaim).toBe(true);
     expect(options.workbox.cleanupOutdatedCaches).toBe(true);
     expect(options.workbox.navigateFallback).toBe('/index.html');
   });

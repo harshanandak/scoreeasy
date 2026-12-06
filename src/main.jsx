@@ -6,6 +6,7 @@ import { ConvexProvider, ConvexReactClient } from 'convex/react';
 import App from './App.jsx';
 import PublicHome from './designs/design1-mono/landing/PublicHome';
 import AppLoading from './components/AppLoading';
+import { hasSignedInHint } from './auth/localAccount';
 import { LocalAuthProvider } from './auth/AuthContext';
 import {
   getAuthBootstrapMode,
@@ -234,11 +235,13 @@ function RootApp() {
 
   if (shouldRenderCloudAuthRoot) {
     return (
-      <Suspense fallback={pathname === '/' ? (
+      <Suspense fallback={pathname === '/' && !hasSignedInHint() ? (
         <LocalAuthProvider cloudAuthAvailable>
           <BrowserRouter><PublicHome /></BrowserRouter>
         </LocalAuthProvider>
-      ) : null}>
+      ) : (
+        <AppLoading compact message="Loading Score Easy" />
+      )}>
         <CloudAuthRoot convexUrl={CONVEX_URL} publishableKey={PUBLISHABLE_KEY}>
           <BrowserRouter>
             <App />

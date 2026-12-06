@@ -7,6 +7,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { useAuth } from "../../hooks/useAuth";
 import { getSportsByCategory } from "../../models/sportRegistry";
 import { getAuthReturnToFromSearch } from "../../utils/authRedirect";
+import AppLoading from "../../components/AppLoading";
 import { setConsent } from "../../lib/live/liveSession";
 import BackArrow from "./components/BackArrow";
 import SportIcon from "./SportIcon";
@@ -941,16 +942,7 @@ export default function MonoOnboarding() {
 
   // --- Loading / auth guard ---
   if (isLoading) {
-    return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{ background: "#fafafa" }}
-      >
-        <p className="text-sm font-swiss" style={{ color: "#888" }}>
-          Loading...
-        </p>
-      </div>
-    );
+    return <AppLoading compact message="Checking sign in" />;
   }
 
   if (!isAuthenticated) return null;

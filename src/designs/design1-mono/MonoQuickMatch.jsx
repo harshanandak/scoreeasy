@@ -41,6 +41,7 @@ import { useTeamColours } from './scoring/useTeamColours';
 import TeamSetsBoard from './scoring/TeamSetsBoard';
 import TeamGoalsBoard from './scoring/TeamGoalsBoard';
 import { useTimer } from '../../hooks/useTimer';
+import AppLoading from '../../components/AppLoading';
 import { getSportDefaults, applyStandardDefaults } from '../../utils/sportDefaults';
 import { useAuth } from '../../hooks/useAuth';
 import { useMatchSync, buildQuickMatchClientId } from '../../hooks/useMatchSync';
@@ -371,7 +372,13 @@ export default function MonoQuickMatch() {
   const timer = useTimer();
   const startedAtRef = useRef(null);
 
-  const [phase, setPhase] = useState('setup'); // setup | scoring | result
+  const [phase, setPhase] = useState(() => (
+    // A restore/result address must never paint the setup screen before the
+    // restore effect runs: refreshing a live match or a result would flash
+    // "What are you playing?" first. Start restoring and show loading until
+    // the effect settles into scoring, result, or (no draft) setup.
+    (resumeMatchId || resultMatchId) && !startNewMatch ? 'restoring' : 'setup'
+  )); // setup | restoring | scoring | result
   const [restoredScoringStarted, setRestoredScoringStarted] = useState(false);
   const visible = true; // always visible; no fade-in needed for quick match
   // Setup is one screen; the rules editor (cricket Gully/Custom, sets points) opens over it.
@@ -645,7 +652,9 @@ export default function MonoQuickMatch() {
       navigate('/history', { replace: true });
     })) return;
     if (!draft || draft.sport !== sport || draft.phase !== 'scoring') {
-      if (previousSport && phase !== 'setup') {
+      // Also resolves an initial 'restoring' phase (refresh with no draft on
+      // this device): the restore address falls back to a fresh setup form.
+      if (previousSport || phase !== 'setup') {
         setPhase('setup');
         setResult(null);
         timer.pause();
@@ -698,6 +707,7 @@ export default function MonoQuickMatch() {
         setFormat({ ...draft.format, kabaddiRules: match.state.rules });
       } catch {
         setSaveWarning('This saved kabaddi match could not be read. Its original data is retained.');
+        setPhase('setup');
         return;
       }
     }
@@ -2024,6 +2034,10 @@ export default function MonoQuickMatch() {
       {aside}
     </div>
   );
+
+  if (phase === 'restoring') {
+    return <AppLoading message="Loading match" />;
+  }
 
   if (phase === 'setup' && rulesOpen && hasRulesEditor) {
     const players = format.players || 6;
