@@ -1,4 +1,4 @@
-import { render, screen, cleanup } from '@testing-library/react';
+import { act, render, screen, cleanup, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import ErrorBoundary from '../../../components/ErrorBoundary';
@@ -16,6 +16,7 @@ vi.mock('../../../../convex/_generated/api', () => ({ api: { live: { listLiveFee
 vi.mock('../../../hooks/useAuth', () => ({ useAuth: () => ({ cloudAuthAvailable: mocks.cloud }) }));
 
 import LiveNowStrip from './LiveNowStrip';
+import MonoLiveNow from './MonoLiveNow';
 
 const item = (token, a, b) => ({
   token,
@@ -26,6 +27,7 @@ const item = (token, a, b) => ({
   setsA: 1,
   setsB: 0,
   periodLabel: '40-30',
+  lastEventAt: 100000,
   teamA: { name: a },
   teamB: { name: b },
 });
@@ -35,8 +37,13 @@ beforeEach(() => {
   mocks.cloud = true;
   mocks.throwErr = false;
   mocks.useQuery.mockClear();
+  vi.useFakeTimers();
+  vi.setSystemTime(112000);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('LiveNowStrip', () => {
   it('skips a removed-sport feed item and keeps a registered one', () => {
@@ -67,13 +74,51 @@ describe('LiveNowStrip', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders the rail of live cards linking to each watch page', () => {
+  it('renders the rail of kit live rows linking to each watch page', () => {
     mocks.feed = [item('T1', 'Reds', 'Blues')];
-    render(<MemoryRouter><LiveNowStrip /></MemoryRouter>);
+    const { container } = render(<MemoryRouter><LiveNowStrip /></MemoryRouter>);
     expect(mocks.useQuery).toHaveBeenCalledWith('live:listLiveFeed', { limit: 6 }); // compact peek
     expect(screen.getByText(/Live now/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/live');
-    expect(screen.getByRole('link', { name: /Reds versus Blues/i })).toHaveAttribute('href', '/live/T1');
+    const row = screen.getByRole('link', { name: /Reds versus Blues/i });
+    expect(row).toHaveAttribute('href', '/live/T1');
+    expect(row).toHaveClass('kit-live-row');
+    expect(container.querySelector('.live-rail')).toBeInTheDocument();
+    expect(container.querySelector('.live-card')).toBeNull();
+  });
+
+
+  it('ticks the strip and changes Live to Paused after the shared 90 second boundary', () => {
+    mocks.feed = [item('T1', 'Reds', 'Blues')];
+    render(<MemoryRouter><LiveNowStrip /></MemoryRouter>);
+    expect(screen.getByText('Live')).toHaveClass('kit-live-status');
+    // The strip re-reads the clock once a second; the first tick past the 90s rule is at 91s.
+    act(() => { vi.advanceTimersByTime(78000); });
+    expect(screen.getByText('Live')).toHaveClass('kit-live-status');
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByText('Paused')).toHaveClass('kit-live-paused');
+  });
+
+  it('the strip and the Live now list read the same feed and show the same matches', () => {
+    mocks.feed = [item('T1', 'Reds', 'Blues'), { ...item('T2', 'Alpha', 'Beta'), sport: 'volleyball', scorecardKind: 'volleyball' }];
+    const { container } = render(<MemoryRouter><MonoLiveNow /><LiveNowStrip /></MemoryRouter>);
+    expect(mocks.useQuery.mock.calls.length).toBeGreaterThan(0);
+    expect(mocks.useQuery.mock.calls.every(([ref]) => ref === 'live:listLiveFeed')).toBe(true);
+    const page = container.querySelector('.kit-live-screen');
+    const strip = container.querySelector('.live-strip');
+    const hrefs = (root) => [...root.querySelectorAll('a.kit-live-row')].map((row) => row.getAttribute('href'));
+    expect(hrefs(strip)).toEqual(hrefs(page));
+    expect(hrefs(strip)).toEqual(['/live/T1', '/live/T2']);
+  });
+
+  it('keeps the unit word in the accessible name while the rail hides it visually', () => {
+    mocks.feed = [item('T1', 'Reds', 'Blues')];
+    render(<MemoryRouter><LiveNowStrip /></MemoryRouter>);
+    const row = screen.getByRole('link', { name: /Reds versus Blues/i });
+    const unit = within(row).getByLabelText('1 set');
+    expect(unit.closest('.live-rail')).not.toBeNull();
+    expect(unit.querySelector('small')).toHaveTextContent('set');
+    expect(unit).toHaveTextContent('1set');
   });
 
   it('a query failure (e.g. listLiveFeed not deployed) is contained — host stays up', () => {
