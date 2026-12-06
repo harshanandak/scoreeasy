@@ -322,7 +322,7 @@
 
 .kit-fx-ov {
   color: var(--se-color-ink-soft);
-  font: 550 0.8rem/1 var(--se-font-num);
+  font: 700 0.8rem/1 var(--se-font-num);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -363,7 +363,7 @@
   border-radius: 999px;
   background: var(--se-color-surface-warm);
   color: var(--se-color-ink);
-  font: 500 1.05rem var(--se-font-num);
+  font: 800 1.05rem var(--se-font-num);
   font-variant-numeric: tabular-nums;
 }
 

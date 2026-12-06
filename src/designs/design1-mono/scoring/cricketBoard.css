@@ -68,11 +68,6 @@
   white-space: nowrap;
 }
 
-/* Quick Match still renders the legacy hero markup. Keep its inline copy legible on the team plate. */
-.cricket-board .cricket-aggregate-hero :is(p, span):not(.mono-over-pip) { color: inherit !important; }
-.cricket-board .cricket-aggregate-hero .mono-cricket-chip-warn { color: var(--se-color-warning) !important; }
-.cricket-board .cricket-aggregate-hero .mono-scorer-score-value { justify-content: flex-start !important; }
-
 .cricket-board .cricket-facts {
   border: 1px solid var(--se-color-line-soft);
   border-radius: 18px;
@@ -152,6 +147,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 7px 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--se-color-line-soft);
+}
+.cricket-board .ck-cues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 8px 12px;
   border-top: 1px solid var(--se-color-line-soft);
 }
@@ -311,8 +313,30 @@
 .menu-panel-body .menu-row { margin-bottom: 12px; }
 .menu-panel-body .cricket-scorecard { margin-top: 16px; overflow-x: auto; }
 .menu-panel-body .cricket-scorecard span { color: var(--se-color-ink) !important; }
-.mono-setup-shell :is(input,button) { min-height: 48px; }
-.mono-setup-shell .mono-setup-pill.on { background: var(--se-color-ink); color: var(--se-color-canvas); border-color: var(--se-color-ink); }
+.kit-innings-setup :is(input, button) { min-height: 48px; }
+
+/* Quick Match Cricket fills a phone viewport (390x844, 360x780) with balanced
+   medium proportions: a roomier hero and facts card, medium run keys, and a keypad
+   that absorbs leftover slack with even spacing instead of one big void. Kept last
+   so these win the same-specificity ties with the shared key rules above. */
+.cricket-board:has(.cricket-aggregate-hero) .cricket-hero {
+  padding: clamp(16px, 2.6svh, 26px) clamp(16px, 4.5vw, 20px);
+}
+.cricket-board:has(.cricket-aggregate-hero) .cricket-opposition { min-height: 48px; padding: 8px 12px; }
+.cricket-board:has(.cricket-aggregate-hero) .ck-over-row { padding: 10px 12px; }
+.cricket-board:has(.cricket-aggregate-hero) .cricket-aggregate-pad {
+  margin-top: 0;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.cricket-board:has(.cricket-aggregate-hero) :is(.mono-cricket-keys, .mono-cricket-out-line-row) { margin-bottom: 0; }
+.cricket-board:has(.cricket-aggregate-hero) .mono-cricket-keys:not(.mono-cricket-keys-sec) .mono-cricket-key {
+  min-height: clamp(72px, 11svh, 104px);
+}
+.cricket-board:has(.cricket-aggregate-hero) .mono-cricket-key-sec { min-height: clamp(52px, 7svh, 68px); }
+.cricket-board:has(.cricket-aggregate-hero) .mono-cricket-out-line { min-height: clamp(56px, 7.5svh, 72px); }
 
 @media (prefers-reduced-motion: no-preference) {
   .cricket-board :is(.big5-key, .se-ctl, .mono-scorer-run-button, .mono-cricket-key, .mono-cricket-out-line) { transition: transform 120ms ease; }

@@ -39,7 +39,7 @@
 .watch-table :is(th, td) { padding: 8px 3px; overflow-wrap: anywhere; }
 .watch-table th { font: 700 .9rem/1.25 var(--se-font-sans); }
 .watch-table tr > :first-child { text-align: start; }
-.watch-table td, .watch-stats dd { font: 750 1.55rem/1.12 var(--se-font-num); font-variant-numeric: tabular-nums; }
+.watch-table td, .watch-stats dd { font: 800 1.55rem/1.12 var(--se-font-num); font-variant-numeric: tabular-nums; }
 .watch-table td[data-winner] { color: var(--se-color-live); text-decoration: underline; }
 .watch-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .watch-stats dt { color: var(--se-color-ink-soft); font-size: .85rem; }

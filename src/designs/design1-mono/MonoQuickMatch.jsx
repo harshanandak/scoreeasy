@@ -2475,7 +2475,6 @@ export default function MonoQuickMatch() {
       // CrickHeroes-style derived context (no new storage)
       const overPips = cricketOverPips(cricketHistory, innings, battingTeam);
       const crr = currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls) : 0;
-      const projectedScore = (showOvers && format.overs && currentScore.balls > 0) ? Math.round(crr * format.overs) : null;
 
       // Powerplay
       const currentOver = Math.floor(currentScore.balls / 6) + 1;
@@ -2493,6 +2492,26 @@ export default function MonoQuickMatch() {
         ? `${ballsToOvers(otherScore.balls)} ov`
         : `${otherScore.balls} balls`;
 
+      // Kit Craft hero + facts card (matches MonoCricketGuidedScorer): runs off the
+      // bat in this over for the caption, and the chase numbers when innings 2 sets
+      // a target. Scoring writes runs/balls/wickets only — these stay derived.
+      const overRuns = overPips.reduce(
+        (sum, p) => sum + (/^\d+$/.test(p.label) ? Number(p.label) : (p.kind === 'extra' ? 1 : 0)),
+        0,
+      );
+      const runsNeeded = target !== null ? Math.max(0, target + 1 - currentScore.runs) : null;
+      const ballsLeft = target !== null && totalBalls !== Infinity
+        ? Math.max(0, totalBalls - currentScore.balls)
+        : null;
+      const lastEntry = cricketHistory.length > 0 ? cricketHistory[cricketHistory.length - 1] : null;
+      const lastBallLabel = !lastEntry
+        ? null
+        : lastEntry.type === 'wicket'
+          ? 'W'
+          : lastEntry.type === 'extra'
+            ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[lastEntry.extraType] || 'Ex')
+            : String(lastEntry.value);
+
       return (
         <div className="mono-scorer-screen cricket-board" data-cricket-board="" style={teamColourStyle} data-batting={battingTeam === 2 ? 'b' : 'a'}>
           <div className="mono-scorer-shell sb crb">
@@ -2500,7 +2519,7 @@ export default function MonoQuickMatch() {
             {endMatchDialog}
             {discardDialog}
             <ScoringStatusStrip lastAction={lastAction} />
-            <BoardHeader title={presetLabel || 'Cricket'} sportColour={sportIdentity('cricket')?.core}
+            <BoardHeader title={[presetLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket"
               subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
               isLive={live.isLive} onFinish={requestEndMatch} />
             <ScoringNotice message={saveWarning} />
@@ -2541,51 +2560,66 @@ export default function MonoQuickMatch() {
               </div>
             )}
 
-            {/* Batting team — hero */}
-            <div className="mono-scorer-main-score cricket-hero cricket-aggregate-hero">
-              <span className="cricket-mark" aria-hidden="true" />
-              <p className="text-xs uppercase font-mono" style={{ color: 'var(--se-color-ink-muted)', fontWeight: 700, letterSpacing: '0.08em', marginBottom: 6 }}>
-                {currentName} batting
-              </p>
-              <p className="mono-scorer-score-value font-bold font-mono mono-score" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0.06em', color: 'var(--se-color-ink)', margin: 0, lineHeight: 0.95, fontSize: 'clamp(3.5rem, 17vw, 6rem)', fontVariantNumeric: 'tabular-nums' }}>
-                <span>{currentScore.runs}</span>
-                <span style={{ color: 'var(--se-color-ink-faint)', fontSize: '0.42em', fontWeight: 700 }}>/{currentScore.wickets}</span>
-                <span style={{ color: 'var(--se-color-ink-muted)', fontSize: '0.2em', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>({oversDisplay})</span>
-              </p>
-              <p className="text-sm font-mono" style={{ color: 'var(--se-color-ink-muted)', marginTop: 6 }}>
-                CRR {crr.toFixed(2)}
-                {projectedScore !== null ? ` · Proj ${projectedScore}` : ''}
-                {target !== null ? ` · Need ${Math.max(0, target + 1 - currentScore.runs)}${totalBalls !== Infinity ? ` (${totalBalls - currentScore.balls} b)` : ''}` : ''}
-              </p>
+            {/* Batting team — Kit Craft hero (matches final-cricket.png) */}
+            <section className="cricket-hero cricket-aggregate-hero mono-scorer-main-score" aria-label="Batting innings">
+              <div className="cricket-who">
+                <p><span>{currentName} batting</span><span> · Innings {innings}</span></p>
+                {powerplay && <span className="cricket-moment">{powerplay.label}</span>}
+              </div>
+              <div className="ck-hero-top">
+                <div className="ck-hero-figure">
+                  <span className="ck-hero-score mono-scorer-score-value mono-score" data-testid="hero-score">
+                    <span>{currentScore.runs}</span><span className="wk">/{currentScore.wickets}</span>
+                    <span className="ck-hero-ov">({oversDisplay})</span>
+                  </span>
+                </div>
+                <span className="ck-hero-crr">CRR {crr.toFixed(2)}</span>
+              </div>
+              {target !== null && (
+                <div className="ck-hero-chase" data-testid="chase-need">
+                  <span>
+                    NEED <b className="need">{runsNeeded}</b> OFF <b>{ballsLeft === null ? '–' : ballsLeft}</b>
+                  </span>
+                  {ballsLeft !== null && ballsLeft > 0 && (
+                    <span>RRR <b>{calculateRunRate(runsNeeded, ballsLeft).toFixed(2)}</b></span>
+                  )}
+                  <span className="ck-target">Target {target + 1}</span>
+                </div>
+              )}
+            </section>
 
-              {target !== null && <p className="text-sm" style={{ marginTop: 4 }}>Target {target + 1} {totalBalls !== Infinity && totalBalls > currentScore.balls ? `\u00b7 RRR ${calculateRunRate(Math.max(0, target + 1 - currentScore.runs), totalBalls - currentScore.balls).toFixed(2)}` : ''}</p>}
-
-              {/* This over */}
-              {overPips.length > 0 && (
-                <div className="mono-over-strip" aria-label="This over">
-                  <span className="mono-over-label">Over</span>
+            {/* Opposition + this over — the facts card under the hero */}
+            <section className="cricket-facts" aria-label="Innings facts">
+              <div className="cricket-opposition">
+                <span>{otherName}</span>
+                <span>
+                  <strong>{otherScore.balls > 0 || innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : 'Yet to bat'}</strong>
+                  {(otherScore.balls > 0 || innings === 2) && <small>({otherOversDisplay})</small>}
+                </span>
+              </div>
+              <div className="ck-over-row">
+                <div className="ck-over-caption"><strong>Over {currentOver}</strong><small>{overRuns} {overRuns === 1 ? 'run' : 'runs'}</small></div>
+                <div className="mono-over-strip" role="group" aria-label="Over deliveries">
                   {overPips.map((p, i) => (
-                    <span key={`${i}-${p.label}`} className={`mono-over-pip mono-over-pip-${p.kind}`}>{p.label}</span>
+                    <span
+                      key={`${i}-${p.label}`}
+                      className={`mono-over-pip${p.kind === 'four' ? ' mono-over-pip-four' : p.kind === 'six' ? ' mono-over-pip-six' : p.kind === 'wicket' ? ' mono-over-pip-wicket' : ''}`}
+                    >
+                      {p.label}
+                    </span>
+                  ))}
+                  {Array.from({ length: Math.max(0, 6 - overPips.length) }).map((_, i) => (
+                    <span key={`e${i}`} className="mono-over-pip mono-over-pip-empty" aria-hidden="true" />
                   ))}
                 </div>
-              )}
-
-              {/* Status chips (compact, not stacked banners) */}
-              {(powerplay || isLastMan || freeHit) && (
-                <div className="mono-cricket-chips">
-                  {powerplay && <span className="mono-cricket-chip mono-cricket-chip-accent">{powerplay.label}</span>}
-                  {isLastMan && <span className="mono-cricket-chip mono-cricket-chip-warn">Last man</span>}
-                  {freeHit && <span className="mono-cricket-chip mono-cricket-chip-warn">Free hit · run out only</span>}
+              </div>
+              {(freeHit || isLastMan) && (
+                <div className="ck-cues">
+                  {freeHit && <span className="ck-freehit">FREE HIT · run out only</span>}
+                  {isLastMan && <span className="ck-lastman">Last man</span>}
                 </div>
               )}
-            </div>
-
-            {/* Other team */}
-            <div className="mono-quick-other-score" style={{ textAlign: 'center', padding: '6px 12px' }}>
-              <p className="text-xs font-mono" style={{ color: 'var(--se-color-ink-muted)', margin: 0 }}>
-                {otherName} {otherScore.runs}/{otherScore.wickets} ({otherOversDisplay})
-              </p>
-            </div>
+            </section>
 
             {/* Existing run and extra actions, in the cricket board dialect. */}
             <div className="mono-cricket-keypad cricket-aggregate-pad">
@@ -2629,6 +2663,7 @@ export default function MonoQuickMatch() {
             </div>
             <BoardBar canUndo={cricketHistory.length > 0 && !scoringLocked}
               undoHint={(() => { const last = cricketHistory.at(-1); if (!last || !scores[last.key] || typeof last.innings !== 'number') return 'Previous delivery'; const balls = scores[last.key].balls; const legal = last.type !== 'extra' || last.extraType === 'bye' || last.extraType === 'legBye'; const overs = ballsToOvers(Math.max(0, balls - (legal ? 1 : 0))); return `Back to ${overs.includes('.') ? overs : `${overs}.0`} · Innings ${last.innings}`; })()}
+              progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><span className="sb-progress-value">{lastBallLabel === null ? (presetLabel || 'Cricket') : `Last ball ${lastBallLabel}`}</span></>}
               onUndo={undoCricketAction} sheetId="cricket-quick-options" sheetOpen={cricketOptionsOpen} onMore={() => setCricketOptionsOpen(true)} />
           </div>
         </div>

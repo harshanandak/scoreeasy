@@ -52,7 +52,7 @@
 .broadcast-facts section { padding: 0 14px; min-width: 0; }
 .broadcast-facts section + section { border-inline-start: 1px solid var(--se-color-line-soft); }
 .broadcast-facts h2 { font-size: .95rem; }
-.broadcast-facts strong { font: 750 1.6rem var(--se-font-num); }
+.broadcast-facts strong { font: 800 1.6rem var(--se-font-num); }
 .broadcast-mat { gap: 0; position: relative; border-radius: 22px; overflow: hidden; box-shadow: var(--se-lift); }
 .broadcast-mat .broadcast-team { border-radius: 0; box-shadow: none; padding: 18px 26px 18px 12px; }
 .broadcast-mat .broadcast-team[data-side="B"] { padding: 18px 12px 18px 26px; text-align: right; justify-items: end; }
@@ -64,7 +64,7 @@
 .broadcast-raid circle { fill: none; stroke: var(--se-color-line-soft); stroke-width: 3; }
 .broadcast-raid circle[data-side="A"] { stroke: var(--team-a-core); }
 .broadcast-raid circle[data-side="B"] { stroke: var(--team-b-core); }
-.broadcast-raid b { font: 750 1.45rem/1 var(--se-font-num); font-variant-numeric: tabular-nums; }
+.broadcast-raid b { font: 800 1.45rem/1 var(--se-font-num); font-variant-numeric: tabular-nums; }
 .broadcast-squad, .broadcast-squad > span { display: flex; align-items: center; gap: 2px; }
 .broadcast-squad { gap: 5px; }
 .broadcast-squad i { width: clamp(3px, 1vw, 6px); aspect-ratio: 1; border-radius: 50%; border: 1px solid currentColor; }
