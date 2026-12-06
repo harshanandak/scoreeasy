@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CloudAuthProvider, { AUTH_LOADING_TIMEOUT_MS } from './CloudAuthProvider';
-import { lastSignedInAccount } from './localAccount';
+import { useAuth } from './AuthContext';
+import MatchStorageBoundary from './MatchStorageBoundary';
+import { lastSignedInAccount, rememberSignedInAccount } from './localAccount';
 
 const mocks = vi.hoisted(() => ({
   storeUser: vi.fn(),
@@ -173,6 +175,46 @@ describe('CloudAuthProvider auth loading watchdog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue offline' }));
     expect(screen.getByText('child')).toBeInTheDocument();
     expect(screen.queryByText('Sign in is taking longer than expected')).not.toBeInTheDocument();
+  });
+
+  it('continue offline pins local storage scope and suppresses late-resolving clerkUser', () => {
+    rememberSignedInAccount('user_prev');
+    const mounts = vi.fn();
+    function Probe() {
+      const auth = useAuth();
+      mounts(auth.clerkUser?.id ?? null);
+      return (
+        <div data-testid="probe">
+          {auth.authMode}|{auth.localAccountId}|{auth.clerkUser ? auth.clerkUser.id : 'none'}
+        </div>
+      );
+    }
+
+    const { rerender } = render(
+      <CloudAuthProvider>
+        <MatchStorageBoundary>
+          <Probe />
+        </MatchStorageBoundary>
+      </CloudAuthProvider>,
+    );
+    act(() => {
+      vi.advanceTimersByTime(AUTH_LOADING_TIMEOUT_MS);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue offline' }));
+    expect(screen.getByTestId('probe')).toHaveTextContent('local|user_prev|none');
+
+    // Clerk finishes loading later in the background — must NOT switch owner or unmount.
+    mocks.clerkLoaded = true;
+    mocks.signedIn = true;
+    rerender(
+      <CloudAuthProvider>
+        <MatchStorageBoundary>
+          <Probe />
+        </MatchStorageBoundary>
+      </CloudAuthProvider>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('local|user_prev|none');
+    expect(mounts).not.toHaveBeenCalledWith('user_123');
   });
 
   it('retry reloads the page for a fresh auth attempt', () => {

@@ -707,6 +707,7 @@ export default function MonoQuickMatch() {
         setFormat({ ...draft.format, kabaddiRules: match.state.rules });
       } catch {
         setSaveWarning('This saved kabaddi match could not be read. Its original data is retained.');
+        setPhase('setup');
         return;
       }
     }

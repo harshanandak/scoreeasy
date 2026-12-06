@@ -4,7 +4,7 @@ import { useUser } from '@clerk/clerk-react';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { AuthContext } from './AuthContext';
-import { clearSignedInHint, rememberSignedInAccount, setSignedInHint } from './localAccount';
+import { clearSignedInHint, lastSignedInAccount, rememberSignedInAccount, setSignedInHint } from './localAccount';
 
 function getClerkSyncFingerprint(isAuthenticated, isClerkLoaded, clerkUser) {
   if (!isAuthenticated || !isClerkLoaded || !clerkUser) {
@@ -25,7 +25,6 @@ export function AuthTimeoutFallback({ onContinueOffline, onRetry }) {
   return (
     <div className="kit-screen" data-screen="auth-timeout">
       <section className="kit-card kit-empty" aria-labelledby="auth-timeout-title">
-        <p className="watch-note">Sign in</p>
         <h1 id="auth-timeout-title">Sign in is taking longer than expected</h1>
         <p>Check your connection, then try again — or keep scoring offline and sign in later.</p>
         <div className="kit-btnstack">
@@ -64,6 +63,7 @@ export default function CloudAuthProvider({ children }) {
   }, [isAuthenticated, isConvexAuthLoading, isClerkLoaded]);
   const [authTimedOut, setAuthTimedOut] = useState(false);
   const [offlineOverride, setOfflineOverride] = useState(false);
+  const [offlineAccountId, setOfflineAccountId] = useState(null);
   const storeUser = useMutation(api.users.store);
   const [isBootstrappingUser, setIsBootstrappingUser] = useState(false);
   const [storeRetryTick, setStoreRetryTick] = useState(0);
@@ -189,15 +189,16 @@ export default function CloudAuthProvider({ children }) {
   const effectiveAuthenticated = offlineOverride ? false : isAuthenticated;
   const value = useMemo(
     () => ({
-      authMode: 'cloud',
+      authMode: offlineOverride ? 'local' : 'cloud',
       authModeReason: offlineOverride ? 'auth-timeout-offline' : 'available',
       cloudAuthAvailable: !offlineOverride,
       isAuthenticated: effectiveAuthenticated,
       isLoading,
-      isUserReady,
+      isUserReady: offlineOverride ? true : isUserReady,
       authTimedOut,
-      user: convexUser ?? null,
-      clerkUser,
+      localAccountId: offlineOverride ? offlineAccountId : null,
+      user: offlineOverride ? null : (convexUser ?? null),
+      clerkUser: offlineOverride ? null : clerkUser,
       needsUsername: Boolean(
         effectiveAuthenticated && convexUser && !convexUser.username,
       ),
@@ -205,7 +206,7 @@ export default function CloudAuthProvider({ children }) {
         effectiveAuthenticated && convexUser && !convexUser.onboardedAt,
       ),
     }),
-    [authTimedOut, clerkUser, convexUser, effectiveAuthenticated, isLoading, isUserReady, offlineOverride],
+    [authTimedOut, clerkUser, convexUser, effectiveAuthenticated, isLoading, isUserReady, offlineAccountId, offlineOverride],
   );
 
   if (authTimedOut && authStillLoading && !offlineOverride) {
@@ -213,7 +214,10 @@ export default function CloudAuthProvider({ children }) {
       <AuthContext.Provider value={value}>
         <AuthTimeoutFallback
           onRetry={() => globalThis.location?.reload?.()}
-          onContinueOffline={() => setOfflineOverride(true)}
+          onContinueOffline={() => {
+            setOfflineAccountId(lastSignedInAccount());
+            setOfflineOverride(true);
+          }}
         />
       </AuthContext.Provider>
     );
