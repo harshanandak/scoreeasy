@@ -55,7 +55,7 @@ describe('cricket knockout card display', () => {
     expect(screen.getByText('243/all')).toBeInTheDocument();
     expect(screen.getByText('187/6d')).toBeInTheDocument();
     expect(screen.getByText('Won by 56 runs')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Score' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View Result' })).toBeInTheDocument();
   });
 
   it('counts a knockout innings in balls when the knockout format tracks balls and the group format tracks overs', () => {

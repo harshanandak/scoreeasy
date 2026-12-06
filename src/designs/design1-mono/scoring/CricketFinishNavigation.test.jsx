@@ -15,8 +15,11 @@ vi.mock('../../../hooks/useAuth', () => ({ useAuth: () => ({ isAuthenticated: fa
 vi.mock('../utils/confetti', () => ({ triggerConfetti: vi.fn() }));
 
 const tournamentPath = '/cricket/tournament/100';
+const tournamentResultPath = '/cricket/tournament/100/match/m1/result';
 const quickCompletionPath = '/cricket/quick?result=300';
 const cases = ['limited', 'test-tournament', 'test-quick', 'guided'];
+
+const expectedCompletion = (kind) => (kind === 'test-quick' ? quickCompletionPath : tournamentResultPath);
 
 function CompletionDestination() {
   const navigate = useNavigate();
@@ -39,6 +42,7 @@ function renderScorer(kind, complete) {
           <Route path="/:sport/tournament/:id/match/:matchId/score" element={scorer} />
           <Route path="/:sport/quick/test-match/:matchId" element={scorer} />
           <Route path={tournamentPath} element={<CompletionDestination />} />
+          <Route path="/cricket/tournament/100/match/m1/result" element={<CompletionDestination />} />
           <Route path="/cricket/quick" element={<CompletionDestination />} />
           <Route path="/app" element={<h1>Prior page</h1>} />
         </Routes>
@@ -83,7 +87,7 @@ describe('cricket finish navigation', () => {
     fireEvent.keyDown(globalThis, { key: '4' });
     expect(JSON.parse(localStorage.getItem(matchStorageKey(key)))).toEqual(finished);
     fireEvent.click(screen.getByRole('button', { name: 'Save & Return' }));
-    expect(complete).toHaveBeenCalledExactlyOnceWith(kind === 'test-quick' ? quickCompletionPath : tournamentPath);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(expectedCompletion(kind));
     expect(JSON.parse(localStorage.getItem(matchStorageKey(key)))).toEqual(finished);
   });
 
@@ -92,7 +96,7 @@ describe('cricket finish navigation', () => {
     const complete = vi.fn();
     renderScorer(kind, complete);
     await finish(kind);
-    await waitFor(() => expect(complete).toHaveBeenCalledWith(kind === 'test-quick' ? quickCompletionPath : tournamentPath));
+    await waitFor(() => expect(complete).toHaveBeenCalledWith(expectedCompletion(kind)));
     expect(complete).toHaveBeenCalledTimes(1);
     const data = JSON.parse(localStorage.getItem(matchStorageKey(kind === 'test-quick' ? 'se_quickmatches' : 'se_cricket')));
     const match = kind === 'test-quick' ? data[0] : data[0].matches[0];
@@ -126,7 +130,7 @@ describe('cricket finish navigation', () => {
     renderScorer(kind, complete);
     fireEvent.click(await screen.findByRole('button', { name: 'Match options' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Finish & save' })); confirmEarlyFinish();
-    expect(complete).toHaveBeenCalledExactlyOnceWith(kind === 'test-quick' ? quickCompletionPath : tournamentPath);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(expectedCompletion(kind));
     const data = JSON.parse(localStorage.getItem(matchStorageKey(kind === 'test-quick' ? 'se_quickmatches' : 'se_cricket')));
     const saved = kind === 'test-quick' ? data[0] : data[0].matches[0];
     expect(saved).toMatchObject({ status: 'completed', winner: null, resultType: 'abandoned', completedAt: expect.any(String) });

@@ -26,7 +26,7 @@ function Location() {
 
 const cases = [
   { name: 'goals', sport: 'football', Component: MonoGoalsLiveScore },
-  { name: 'sets', sport: 'volleyball', Component: MonoSetsLiveScore, result: true },
+  { name: 'sets', sport: 'volleyball', Component: MonoSetsLiveScore },
   { name: 'tennis tournament', sport: 'tennis', Component: MonoTennisLiveScore },
   { name: 'limited cricket', sport: 'cricket', Component: MonoCricketLiveScore },
   { name: 'guided cricket', sport: 'cricket', Component: MonoCricketGuidedScorerRoute },
@@ -40,7 +40,7 @@ const cases = [
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
 afterEach(() => vi.restoreAllMocks());
 
-describe.each(cases)('persisted completion: $name', ({ sport, Component, result, quick, withoutDraft }) => {
+describe.each(cases)('persisted completion: $name', ({ sport, Component, quick, withoutDraft }) => {
   it('keeps the persisted completed result authoritative during hydration', async () => {
     const match = {
       id: 300, sport, team1Id: 'A', team2Id: 'B', team1: 'Alpha', team2: 'Beta',
@@ -73,7 +73,7 @@ describe.each(cases)('persisted completion: $name', ({ sport, Component, result,
     const persisted = JSON.parse(localStorage.getItem(matchStorageKey(key)));
     const start = quick ? (sport === 'tennis' ? '/tennis/quick/live/300' : `/${sport}/quick`) : `/${sport}/tournament/100/match/m1/score`;
     const destination = quick ? (sport === 'tennis' ? '/tennis/quick?result=300' : '/history')
-      : `/${sport}/tournament/100${result ? '/match/m1/result' : ''}`;
+      : `/${sport}/tournament/100/match/m1/result`;
     render(
       <MemoryRouter initialEntries={[start]}>
         <Location />

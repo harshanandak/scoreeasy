@@ -235,7 +235,13 @@ export default function GenericGoalsTournament() {
 
               let actionLabel = 'Enter Score';
               if (match.status === 'in-progress') actionLabel = 'Resume Match';
+              else if (match.status === 'completed') actionLabel = 'View Result';
               else if (hasScore) actionLabel = 'Edit Score';
+
+              // A completed match reopens its FULL-TIME winning screen; anything else scores.
+              const actionTarget = match.status === 'completed'
+                ? `/${sport}/tournament/${id}/match/${match.id}/result`
+                : `/${sport}/tournament/${id}/match/${match.id}/score`;
 
               return (
                 <FixtureCard
@@ -269,7 +275,7 @@ export default function GenericGoalsTournament() {
 
                   <button
                     type="button"
-                    onClick={() => navigate(`/${sport}/tournament/${id}/match/${match.id}/score`)}
+                    onClick={() => navigate(actionTarget)}
                     className="se-ctl"
                   >
                     {actionLabel}

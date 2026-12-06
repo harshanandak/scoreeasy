@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishFromQuickResult, finishFromVerdict, formatDuration, setChips } from './finishModel';
+import { finishFromQuickResult, finishFromVerdict, formatDuration, quickCricketMaxWickets, setChips } from './finishModel';
 import { matchVerdict } from '../../../utils/matchVerdict';
 
 // Every sport's Finish must say what the board said (AGENTS.md: the board stays truthful).
@@ -87,6 +87,17 @@ describe('finishFromQuickResult: limited-overs cricket (team 1 bats first in a q
     const m = finishFromQuickResult({ team1: 'A', team2: 'B', team1Score: { runs: 30, wickets: 6, balls: 30 }, team2Score: { runs: 31, wickets: 2, balls: 20 } },
       { kind: 'cricket', maxWickets: 6 });
     expect(m.detail).toBe('Won by 4 wickets');
+  });
+
+  it('derives the all-out count from the saved format, the same rule the scorer uses', () => {
+    expect(quickCricketMaxWickets({ players: 6 })).toBe(5);
+    expect(quickCricketMaxWickets({ players: 6, lastManStands: true })).toBe(6);
+    expect(quickCricketMaxWickets({ players: 11 })).toBe(10);
+    expect(quickCricketMaxWickets(undefined)).toBe(5);
+    // A 6-a-side chase two down is a three-wicket win, not eight.
+    const m = finishFromQuickResult({ team1: 'A', team2: 'B', team1Score: { runs: 40, wickets: 5, balls: 36 }, team2Score: { runs: 41, wickets: 2, balls: 30 } },
+      { kind: 'cricket', maxWickets: quickCricketMaxWickets({ players: 6 }) });
+    expect(m.detail).toBe('Won by 3 wickets');
   });
 
   it('level scores are a tie', () => {

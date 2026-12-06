@@ -579,9 +579,12 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   };
 
   const finishScoring = () => {
+    // A completed tournament match lands on the FULL-TIME result screen (Kit Craft finish
+    // 2026-12-06); quick Test keeps its own ?result= address. Cancelling or exiting an
+    // incomplete match still returns to the bracket (navigateBack).
     const destination = isQuickMatch
       ? `/${sport || 'cricket'}/quick?result=${encodeURIComponent(matchId)}`
-      : `/${sport || 'cricket'}/tournament/${id}`;
+      : `/${sport || 'cricket'}/tournament/${id}/match/${matchId}/result`;
     if (completeProtectedScoring) {
       completeProtectedScoring(destination);
     } else {

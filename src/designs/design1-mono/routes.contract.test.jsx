@@ -306,7 +306,7 @@ describe('route contracts: already correct (pinned)', () => {
     } else {
       fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     }
-    await waitFor(() => expect(currentRoute()).toBe(quick ? '/cricket/quick?result=300' : '/cricket/tournament/100'));
+    await waitFor(() => expect(currentRoute()).toBe(quick ? '/cricket/quick?result=300' : '/cricket/tournament/100/match/m1/result'));
     if (quick) {
       expect(await screen.findByRole('region', { name: 'Match result' })).toHaveAttribute('data-screen', 'finish');
       expectBoardDock(true);
@@ -384,19 +384,23 @@ describe('route contracts: goals completion (RA-1/RA-2)', () => {
     await settleRoute();
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
-    await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100'));
+    await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100/match/m1/result'));
     const finished = JSON.parse(localStorage.getItem(matchStorageKey('se_football')));
+    // Back to the bracket, then browser Forward re-enters the result (never the
+    // frozen completed scorer, whose draft is gone).
+    await pressProbeBack();
+    await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100'));
     await act(async () => {
       const popped = new Promise(resolve => globalThis.addEventListener('popstate', resolve, { once: true }));
       globalThis.history.forward();
       await popped;
     });
     await settleRoute();
+    await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100/match/m1/result'));
     const score = screen.queryByRole('button', { name: 'Add 1 point to Red' });
     if (score) fireEvent.click(score);
     fireEvent.keyDown(globalThis, { key: 'q' });
     expect(JSON.parse(localStorage.getItem(matchStorageKey('se_football')))).toEqual(finished);
-    await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100'));
     expect(screen.queryByRole('button', { name: 'Add 1 point to Red' })).not.toBeInTheDocument();
   });
 
@@ -411,6 +415,10 @@ describe('route contracts: goals completion (RA-1/RA-2)', () => {
     await settleRoute();
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
+    await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100/match/m1/result'));
+    await pressProbeBack();
+    // Back from the result lands on the reused bracket entry (never the frozen scorer);
+    // a second Back leaves the tournament for where the journey started.
     await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100'));
     await pressProbeBack();
     await waitFor(() => expect(currentRoute()).toBe('/history'));
@@ -431,7 +439,7 @@ describe('route contracts: goals completion (RA-1/RA-2)', () => {
     await settleRoute();
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Finish' })); confirmEarlyFinish();
-    await waitFor(() => expect(currentRoute()).toBe(tournamentPath));
+    await waitFor(() => expect(currentRoute()).toBe(`${tournamentPath}/match/m1/result`));
 
     await pressProbeBack();
 
@@ -478,7 +486,7 @@ describe('route contracts: audit findings (open findings retain it.fails)', () =
     renderApp(['/tennis/tournament/100', '/tennis/tournament/100/match/m1/score']);
     await settleRoute();
     fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
-    await waitFor(() => expect(currentRoute()).toBe('/tennis/tournament/100'));
+    await waitFor(() => expect(currentRoute()).toBe('/tennis/tournament/100/match/m1/result'));
 
     await pressProbeBack();
 
@@ -560,7 +568,7 @@ describe('route contracts: audit findings (open findings retain it.fails)', () =
     expect(screen.getByRole('button', { name: /^Ana: 30/ })).toBeEnabled();
   });
 
-  it.each(['tennis', 'cricket'])('%s quick Finish refreshes safely and Rematch starts its own engine with the saved setup', async sport => {
+  it.each(['tennis', 'cricket'])('%s quick refreshes a reopened result safely with no Rematch', async sport => {
     const format = sport === 'tennis' ? { sets: 3 } : { preset: 'test', players: 11, totalInnings: 4, overs: null };
     const finished = {
       id: 300, sport, status: 'completed', team1: 'Alpha', team2: 'Beta', team1Name: 'Alpha', team2Name: 'Beta',
@@ -570,20 +578,74 @@ describe('route contracts: audit findings (open findings retain it.fails)', () =
       innings: [{ teamId: 'A', runs: 2, wickets: 10, balls: 6 }, { teamId: 'B', runs: 1, wickets: 10, balls: 6 }],
     };
     seed('se_quickmatches', [finished]);
-    const first = renderApp([`/${sport}/quick?result=300`]);
+    // History reopens results with an explicit flag; Rematch is hidden only on that flag.
+    const reopenedEntry = { pathname: `/${sport}/quick`, search: '?result=300', state: { reopened: true } };
+    const first = renderApp([reopenedEntry]);
     expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
     first.unmount();
-    renderApp([`/${sport}/quick?result=300`]);
+    renderApp([reopenedEntry]);
     expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches')))).toEqual([finished]);
     expect(localStorage.getItem(matchStorageKey(`se_quickmatch_draft_${sport}`))).toBeNull();
+    // A reopened result never offers Rematch; the navigation row carries History and
+    // Home instead.
+    const reopened = screen.getByRole('region', { name: 'Match result' });
+    expect(within(reopened).queryByRole('button', { name: 'Rematch' })).not.toBeInTheDocument();
+    expect(within(reopened).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(within(reopened).getByRole('button', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('a just-finished T20 quick match offers Rematch, which starts its own engine with the saved setup', async () => {
+    // One run short of the chase: scoring it completes the match in place (no ?result=
+    // address), so the fresh result keeps Rematch.
+    seed('se_quickmatch_draft_cricket', {
+      sport: 'cricket', phase: 'scoring', team1Name: 'Alpha', team2Name: 'Beta',
+      team1Color: '#123456', team2Color: '#654321',
+      format: { preset: 'custom', overs: 1, totalInnings: 2, players: 11, trackOvers: true },
+      innings: 2, battingTeam: 2,
+      scores: {
+        team1: { runs: 1, balls: 6, wickets: 10, allOut: true },
+        team2: { runs: 1, balls: 1, wickets: 0, allOut: false },
+      },
+      cricketHistory: [{ type: 'runs', key: 'team2', value: 1, innings: 2, battingTeam: 2 }],
+      updatedAt: NOW_ISO,
+    });
+    renderApp(['/app', '/cricket/quick']);
+    await settleRoute();
+    fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
+    expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
-    await waitFor(() => expect(currentRoute()).toMatch(sport === 'tennis' ? /^\/tennis\/quick\/live\// : /^\/cricket\/quick\/test-match\//));
-    const nextId = currentRoute().split('/').pop();
-    const fresh = sport === 'tennis' ? JSON.parse(localStorage.getItem(matchStorageKey(`se_tennis_quick_draft_${nextId}`)))
-      : JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches'))).find(m => String(m.id) === nextId);
-    expect(fresh).toMatchObject({ team1Name: 'Alpha', team2Name: 'Beta', team1Color: '#123456', team2Color: '#654321', format, status: 'in-progress' });
-    expect(JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches'))).find(m => m.id === 300)).toEqual(finished);
+    await waitFor(() => expect(currentRoute()).toMatch(/^\/cricket\/quick\?resume=/));
+    expect(screen.getByRole('heading', { name: 'Cricket quick match' })).toBeInTheDocument();
+  });
+
+  it('a just-finished tennis quick match offers Rematch', async () => {
+    seed(`se_tennis_quick_draft_${TENNIS_ID}`, {
+      id: TENNIS_ID, sport: 'tennis', team1Name: 'Ana', team2Name: 'Bea',
+      format: { sets: 3 }, status: 'in-progress', sets: null, updatedAt: NOW_ISO, createdAt: NOW_ISO,
+      draftState: { currentSet: 2, sets: [wonTennisSet, wonTennisSet, blankTennisSet], history: [], savedAt: NOW_ISO },
+    });
+    renderApp(['/app', `/tennis/quick/live/${TENNIS_ID}`]);
+    await settleRoute();
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    await waitFor(() => expect(currentRoute()).toBe(`/tennis/quick?result=${TENNIS_ID}`));
+    expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
+    // The scorer finished here (no reopen flag), so Rematch stays.
+    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    await waitFor(() => expect(currentRoute()).toMatch(/^\/tennis\/quick\/live\//));
+  });
+
+  it('a just-finished Test quick match offers Rematch', async () => {
+    const entries = cricketFinishSeed('test-quick');
+    Object.entries(entries).forEach(([key, value]) => seed(key, value));
+    renderApp(['/app', '/cricket/quick/test-match/300']);
+    await settleRoute();
+    fireEvent.click(await screen.findByRole('button', { name: 'Four runs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save & Return' }));
+    await waitFor(() => expect(currentRoute()).toBe('/cricket/quick?result=300'));
+    expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    await waitFor(() => expect(currentRoute()).toMatch(/^\/cricket\/quick\/test-match\//));
   });
 
   it.each(['tennis', 'cricket'])('a completed %s quick scorer deep link opens Finish without rewriting its saved result', async sport => {
@@ -618,40 +680,50 @@ describe('route contracts: audit findings (open findings retain it.fails)', () =
     expect(JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatch_draft_tennis_100')))).toEqual(draft);
   });
 
-  it('New Match after Test Finish keeps the displayed format consistent with the scorer it starts', async () => {
+  it('Home after Test Finish returns to the dashboard with the saved result intact', async () => {
     const match = { ...cricketFinishSeed('test-quick').se_quickmatches[0], status: 'completed', winner: 'Draw',
-      completedAt: NOW_ISO, draftState: undefined };
+      completedAt: NOW_ISO, draftState: undefined,
+      innings: [
+        { teamId: 'A', runs: 200, balls: 360, wickets: 10, allOut: true },
+        { teamId: 'B', runs: 180, balls: 300, wickets: 8 },
+        { teamId: 'A', runs: 100, balls: 240, wickets: 10, allOut: true },
+        { teamId: 'B', runs: 120, balls: 220, wickets: 5 },
+      ] };
     seed('se_quickmatches', [match]);
     renderApp(['/cricket/quick?result=300']);
-    fireEvent.click(await screen.findByRole('button', { name: 'New Match' }));
-    expect(currentRoute()).toBe('/cricket/quick');
-    expect(screen.getByRole('radio', { name: 'Test' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Start cricket' }));
-    await waitFor(() => expect(currentRoute()).toMatch(/^\/cricket\/quick\/test-match\//));
+    expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
+    // A reopened result offers the scorecard sheet and the History/Home row (no Rematch).
+    fireEvent.click(screen.getByRole('button', { name: 'Full scorecard' }));
+    expect(screen.getByRole('dialog', { name: 'Full scorecard' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Match result' })).getByRole('button', { name: 'Home' }));
+    await waitFor(() => expect(currentRoute()).toBe('/app'));
+    expect(JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches')))).toEqual([match]);
   });
 
-  it.each(['tennis', 'cricket'])('a failed %s Rematch preserves the completed result and permits retry', async sport => {
-    const match = { ...cricketFinishSeed('test-quick').se_quickmatches[0], sport, status: 'completed', winner: 'Alpha',
-      completedAt: NOW_ISO, draftState: undefined, score1: 2, score2: 0,
-      sets: [{ score1: 6, score2: 4, completed: true }, { score1: 6, score2: 2, completed: true }] };
-    seed('se_quickmatches', [match]);
-    renderApp([`/${sport}/quick?result=300`]);
-    expect(await screen.findByRole('heading', { name: /winner: alpha/i })).toBeInTheDocument();
+  it.each(['tennis', 'cricket'])('a failed %s quick Start preserves setup and permits retry', async sport => {
+    const format = sport === 'tennis' ? { sets: 3 } : { preset: 'test', players: 11, totalInnings: 4, overs: null };
+    renderApp([`/${sport}/quick`]);
+    await settleRoute();
+    if (sport === 'cricket') {
+      fireEvent.click(screen.getByRole('radio', { name: 'Test' }));
+    }
     const write = Storage.prototype.setItem;
     const failure = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
-      if (sport === 'tennis' ? key.startsWith(matchStorageKey('se_tennis_quick_draft_')) : key === matchStorageKey('se_quickmatches')) {
+      if (key.startsWith(matchStorageKey('se_tennis_quick_draft_')) || key === matchStorageKey('se_quickmatches')) {
         throw new DOMException('Storage full', 'QuotaExceededError');
       }
       return write.call(this, key, value);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
-    expect(screen.getByRole('heading', { name: /winner: alpha/i })).toBeInTheDocument();
-    expect(screen.getByText(/save failed/i)).toBeInTheDocument();
-    expect(currentRoute()).toBe(`/${sport}/quick?result=300`);
-    expect(JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches')))).toEqual([JSON.parse(JSON.stringify(match))]);
-    failure.mockRestore();
-    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
-    await waitFor(() => expect(currentRoute()).toMatch(sport === 'tennis' ? /^\/tennis\/quick\/live\// : /^\/cricket\/quick\/test-match\//));
+    try {
+      fireEvent.click(screen.getByRole('button', { name: sport === 'tennis' ? 'Start tennis' : 'Start cricket' }));
+      expect(screen.getByText(/save failed/i)).toBeInTheDocument();
+      expect(currentRoute()).toBe(`/${sport}/quick`);
+      failure.mockRestore();
+      fireEvent.click(screen.getByRole('button', { name: sport === 'tennis' ? 'Start tennis' : 'Start cricket' }));
+      await waitFor(() => expect(currentRoute()).toMatch(sport === 'tennis' ? /^\/tennis\/quick\/live\// : /^\/cricket\/quick\/test-match\//));
+    } finally {
+      failure.mockRestore();
+    }
   });
 
   // RA-3 fixed: Home exposes the same resumable catalog as cold entry.
@@ -981,18 +1053,17 @@ describe('navigation decisions (2026-10-21)', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent('Leave this page?');
   });
 
-  it.each(['Rematch', 'New Match'])('Round 2: %s clears the latch and stays unguarded after remount', async action => {
+  it('Round 2: Rematch clears the latch and stays unguarded after remount', async () => {
     seed('se_quickmatch_draft_football', { sport: 'football', phase: 'scoring', team1Name: 'Red', team2Name: 'Blue', gScore1: 1, format: { mode: 'free' }, updatedAt: NOW_ISO });
     const view = renderApp(['/football/quick']);
     await settleRoute();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'End match' }));
-    fireEvent.click(await screen.findByRole('button', { name: action, exact: true }));
-    // Rematch opens a scorer and New Match opens setup; neither is a top-level tab screen.
+    fireEvent.click(await screen.findByRole('button', { name: 'Rematch', exact: true }));
+    // Rematch opens a scorer, which is not a top-level tab screen.
     expectBoardDock(true);
     const draft = loadInProgressMatches().find(match => match.sport === 'football') || null;
-    if (action === 'Rematch') expect(draft.scoringStarted).toBe(false);
-    else expect(draft).toBeNull();
+    expect(draft.scoringStarted).toBe(false);
     const nextPath = currentRoute();
     view.unmount();
     renderApp([nextPath]);
@@ -1061,7 +1132,7 @@ describe('navigation decisions (2026-10-21)', () => {
     expectBoardDock(true);
   });
 
-  it('tournament results hide Rematch and return to their tournament', async () => {
+  it('tournament results hide Rematch and offer Back to bracket', async () => {
     const tournament = footballTournament();
     tournament.matches[0] = { ...tournament.matches[0], status: 'completed', winner: 't1', sets: [{ score1: 25, score2: 12, completed: true }] };
     seed('se_volleyball', [tournament]);
@@ -1070,7 +1141,7 @@ describe('navigation decisions (2026-10-21)', () => {
     expect(screen.getByRole('region', { name: 'Match result' })).toBeInTheDocument();
     expectBoardDock(true);
     expect(screen.queryByRole('button', { name: 'Rematch' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to bracket' }));
     await waitFor(() => expect(currentRoute()).toBe('/volleyball/tournament/100'));
     expectBoardDock(false);
   });

@@ -56,7 +56,9 @@ import { broadcastServer, endChangeDue, firstServerForSet, freezeSetsFormat, ser
 import { ServerChoice } from './scoring/SetsRulesControls';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import KitFinish from './kit/KitFinish';
-import { finishFromQuickResult, formatDuration } from './kit/finishModel';
+import KitFinishDetails, { finishHasDetails } from './kit/KitFinishDetails';
+import MonoSheet from './components/MonoSheet';
+import { finishFromQuickResult, formatDuration, quickCricketMaxWickets } from './kit/finishModel';
 import { getSetupStartLabel } from '../../utils/startActions';
 import { KitWash, GoArrow } from './kit/KitParts';
 import { KitSegmented, KitStepper } from './kit/KitSetupParts';
@@ -385,6 +387,10 @@ export default function MonoQuickMatch() {
   const [searchParams] = useSearchParams();
   const preselectedFormat = searchParams.get('format');
   const resultMatchId = searchParams.get('result');
+  // Reopened (from History or a shared link) vs just finished: an explicit flag, not the
+  // address. Tennis and Test quick matches finish by navigating to ?result=, so the address
+  // alone cannot tell a fresh result from a reopened one.
+  const reopenedResult = location.state?.reopened === true;
   const resumeMatchId = searchParams.get('resume');
   const startNewMatch = location.state?.newMatch === true || Array.isArray(location.state?.teams);
   const sportConfig = getSportById(sport);
@@ -411,6 +417,7 @@ export default function MonoQuickMatch() {
   const [sidesSwapped, setSidesSwapped] = useState(false); // flip left/right teams for referee scoring
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [showInningsBreak, setShowInningsBreak] = useState(false);
   const endMatchTriggerRef = useRef(null);
   const [servingTeam, setServingTeam] = useState(1);
@@ -1148,9 +1155,7 @@ export default function MonoQuickMatch() {
       ? (format.overs ? format.overs * 6 : Infinity)
       : (format.maxBalls || Infinity))
     : Infinity;
-  const maxWickets = isCricket
-    ? (format.lastManStands ? (format.players || 6) : (format.players || 6) - 1)
-    : 10;
+  const maxWickets = isCricket ? quickCricketMaxWickets(format) : 10;
 
   const startMatch = () => {
     if (!team1Name.trim() || !team2Name.trim()) return;
@@ -1896,7 +1901,7 @@ export default function MonoQuickMatch() {
     }
   };
 
-  const resetMatchState = (nextPhase = 'setup', options = {}) => {
+  const resetMatchState = (nextPhase = 'setup') => {
     setLiveEnabled(false);
     live.reset();
     resetScoringStarted();
@@ -1910,14 +1915,6 @@ export default function MonoQuickMatch() {
     restoredDraftRef.current = false;
     setSaveWarning('');
     setPhase(nextPhase);
-    if (options.resetTeams) {
-      setTeam1Name('Team A');
-      setTeam2Name('Team B');
-      setTeam1Color(DEFAULT_TEAM_COLOURS.a);
-      setTeam2Color(DEFAULT_TEAM_COLOURS.b);
-      setTeam1Players([]);
-      setTeam2Players([]);
-    }
     setScores({ team1: { runs: 0, balls: 0, wickets: 0, allOut: false }, team2: { runs: 0, balls: 0, wickets: 0, allOut: false } });
     setVScore1(0);
     setVScore2(0);
@@ -3092,9 +3089,11 @@ export default function MonoQuickMatch() {
     );
   }
 
-  // === RESULT PHASE: the Kit Finish (plan 2026-10-22 §9 S3) ===
+  // === RESULT PHASE: the Kit Finish (plan 2026-10-22 §9 S3, Kit Craft polish 2026-12-06) ===
   // The saved result becomes one display model (finishModel.js); winner and margins come from the
-  // persisted scores. Rematch keeps the teams and their colours (PR #180); Done goes Home (/app).
+  // persisted scores. Rematch keeps the teams and their colours (PR #180) for a just-finished
+  // match; a reopened result (History passes state.reopened) has no Rematch. Details open a sheet only when persisted
+  // detail exists — never a dead button.
   const finishModel = finishFromQuickResult(result, {
     kind: isCricket ? 'cricket' : isGoals ? 'goals' : 'sets',
     unit: scoringUnit,
@@ -3106,8 +3105,13 @@ export default function MonoQuickMatch() {
     !isCricket && !isGoals && resultFormat?.type === 'best-of' ? `Best of ${resultFormat.sets || 3}` : null,
     formatDuration(result?.elapsedSeconds),
   ].filter(Boolean).join(' · ');
+  const hasResultDetails = finishHasDetails(finishModel);
+  const detailsLabel = isCricket ? 'Full scorecard' : isGoals ? 'Match details' : 'Scorecard';
+  // The nav row stays one line at 360: short visible label, full wording spoken.
+  const detailsShortLabel = isGoals && !isCricket ? 'Details' : 'Scorecard';
 
   return (
+    <>
     <KitFinish
       model={finishModel}
       date={result?.completedAt || result?.date}
@@ -3117,8 +3121,7 @@ export default function MonoQuickMatch() {
       meta={finishMeta || undefined}
       team1Colour={result?.team1Color}
       team2Colour={result?.team2Color}
-      onDone={() => navigate('/app')}
-      primary={{ label: 'Rematch', onClick: () => {
+      primary={reopenedResult ? undefined : { label: 'Rematch', onClick: () => {
         if (isTennis || (isCricket && format.totalInnings === 4)) {
           if (startMatch()) {
             completion.reset();
@@ -3129,8 +3132,9 @@ export default function MonoQuickMatch() {
         }
       } }}
       secondary={[
+        ...(hasResultDetails ? [{ label: detailsShortLabel, ariaLabel: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
         { label: 'History', onClick: () => navigate('/history') },
-        { label: 'New Match', onClick: () => resetMatchState('setup', { resetTeams: true }) },
+        { label: 'Home', onClick: () => navigate('/app') },
       ]}
       notices={(
         <>
@@ -3140,6 +3144,17 @@ export default function MonoQuickMatch() {
         </>
       )}
     />
+    {hasResultDetails && (
+      <MonoSheet open={detailsOpen} onClose={() => setDetailsOpen(false)} title={detailsLabel}>
+        <KitFinishDetails
+          model={finishModel}
+          metaLine={[sportConfig?.name, finishMeta].filter(Boolean).join(' · ')}
+          date={result?.completedAt || result?.date}
+          venue={result?.venue}
+        />
+      </MonoSheet>
+    )}
+    </>
   );
 }
 

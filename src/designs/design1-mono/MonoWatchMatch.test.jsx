@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import MonoWatchMatch from './MonoWatchMatch';
+import MonoWatchMatch, { finalShareModel } from './MonoWatchMatch';
 import { api } from '../../../convex/_generated/api';
 import { createKabaddiMatch } from '../../utils/kabaddiQuickMatch';
 import { resolveKabaddiRules } from '../../utils/kabaddiRules';
@@ -696,4 +696,73 @@ it('shows the frozen terminal played time rather than projecting from the last s
   renderAt();
   expect(screen.getByRole('banner', { name: 'Match scorebug' })).toHaveTextContent('0:30 played');
   expect(screen.getByRole('banner', { name: 'Match scorebug' })).toHaveTextContent(/abandoned/i);
+});
+
+vi.mock('../../utils/scoreCardImage', () => ({
+  renderScoreCardImage: vi.fn(async () => new Blob(['score'], { type: 'image/png' })),
+  scoreCardFilename: () => 'a-vs-b-scoreeasy.png',
+}));
+
+describe('end-game share on the spectator page', () => {
+  beforeEach(() => {
+    Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:scorecard'), configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+  });
+
+  it.each([
+    ['limited-overs win by runs', 150, 100],
+    ['limited-overs win by wickets', 150, 151],
+    ['tie on equal runs', 150, 150],
+    ['Test with no verdict in the snapshot', 210, 190],
+  ])('cricket final (%s) shares a neutral score-only card, never a margin or a winner', (_label, pointsA, pointsB) => {
+    const { model } = finalShareModel(
+      { sport: 'cricket', status: 'final', pointsA, pointsB, setsA: 0, setsB: 0, setScores: [] },
+      'India', 'Australia',
+    );
+    expect(model).toMatchObject({
+      outcome: 'draw',
+      winnerSide: null,
+      team1: { name: 'India', score: String(pointsA) },
+      team2: { name: 'Australia', score: String(pointsB) },
+      chips: [],
+    });
+    expect(model.headline).not.toMatch(/won|tied|drawn/i);
+    expect(model.detail || '').not.toMatch(/won by/i);
+    expect(model.ariaSummary).not.toMatch(/won/i);
+  });
+
+  it('a final scorecard offers the Kit Craft share sheet; a live one does not', async () => {
+    mocks.snapshot = { ...GOALS_SNAPSHOT, status: 'final' };
+    mocks.meta = { ...META, sport: 'football' };
+    mocks.paginated = { results: [], status: 'Exhausted', loadMore: vi.fn(), isLoading: false };
+    renderAt('ABC123', '?kiosk=1');
+
+    const card = screen.getByRole('region', { name: 'Line score' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Share score card' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Share score card' });
+    expect(within(sheet).getByRole('img', { name: /preview/i })).toHaveAttribute('src', 'blob:scorecard');
+  });
+
+  it('a live scorecard has no share control mid-match', () => {
+    mocks.snapshot = GOALS_SNAPSHOT; // status 'live'
+    mocks.meta = { ...META, sport: 'football' };
+    mocks.paginated = { results: [], status: 'Exhausted', loadMore: vi.fn(), isLoading: false };
+    renderAt('ABC123', '?kiosk=1');
+    expect(screen.queryByRole('button', { name: 'Share score card' })).toBeNull();
+  });
+
+  it('a finished kabaddi watch offers the share sheet with the breakdown card', async () => {
+    const { applyRaid, createKabaddiState, finish: finishKabaddi, startHalf } = await import('../../utils/kabaddiEngine');
+    const { default: KabaddiWatch } = await import('./live/KabaddiWatch');
+    const rules = { ...resolveKabaddiRules('quick'), end: { kind: 'target', points: 1 } };
+    const started = startHalf(createKabaddiState({ presetId: 'custom', rules, names: ['Reds', 'Blues'] }));
+    const reviewed = applyRaid(started, { id: 'r-0', type: 'touch', count: 1 });
+    expect(reviewed.phase).toBe('finishReview');
+    const match = { state: finishKabaddi(reviewed), rosters: [[], []] };
+
+    render(<KabaddiWatch match={match} now={Date.now()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Share score card' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Share score card' });
+    expect(within(sheet).getByRole('img', { name: /preview/i })).toHaveAttribute('src', 'blob:scorecard');
+  });
 });

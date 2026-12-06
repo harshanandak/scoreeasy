@@ -231,7 +231,15 @@ describe('MonoQuickMatch setup clarity', () => {
   });
 
   it('clears team names when starting a distinct new match from the result screen', async () => {
-    renderQuickMatch();
+    const first = render(
+      <MemoryRouter initialEntries={['/volleyball/quick']}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/app" element={<p>Dashboard</p>} />
+          <Route path="/:sport/quick" element={<MonoQuickMatch />} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
     fireEvent.change(await findTeamNameInput('A'), { target: { value: 'Eagles' } });
     fireEvent.change(teamNameInput('B'), { target: { value: 'Hawks' } });
@@ -239,8 +247,19 @@ describe('MonoQuickMatch setup clarity', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Finish( match)?$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'End match' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'New Match' }));
+    // The result screen has no New Match: Home returns to the dashboard, and a fresh
+    // setup never carries the previous names (only colours and format are remembered).
+    fireEvent.click(await screen.findByRole('button', { name: 'Home' }));
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/app');
+    first.unmount();
 
+    render(
+      <MemoryRouter initialEntries={['/volleyball/quick']}>
+        <Routes>
+          <Route path="/:sport/quick" element={<MonoQuickMatch />} />
+        </Routes>
+      </MemoryRouter>,
+    );
     expect(await findTeamNameInput('A')).toHaveValue('Team A');
     expect(teamNameInput('B')).toHaveValue('Team B');
   });

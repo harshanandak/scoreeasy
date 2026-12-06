@@ -4,9 +4,11 @@ import PropTypes from 'prop-types';
 import { teamColourVars, deriveTeamColours } from '../../../lib/teamColour';
 import { sportIdentityVars } from '../../../lib/sportIdentity';
 import {
-  clockText, halfStory, liveNow, playerLabel, raidStory,
+  clockText, halfStory, liveNow, playerLabel, plural, raidStory,
 } from '../../../utils/kabaddiLiveModel';
 import { HandUnderline, SportBadge } from '../kit/KitParts';
+import ShareScoreCardButton from '../components/ShareScoreCardButton';
+import { kabaddiBreakdownChips } from '../kit/finishModel';
 import { KabaddiTeams } from './BroadcastTeams';
 import KabaddiCourt, { useCourtStage } from './KabaddiCourt';
 import KabaddiProgress from './KabaddiProgress';
@@ -143,6 +145,20 @@ LastRaid.propTypes = {
 function Result({ result, live, match, story, names, roster, halfMs }) {
   const halves = halfStory(match);
   const turns = turningPoints(story);
+  const winnerSide = result.winner === 0 ? 'team1' : result.winner === 1 ? 'team2' : null;
+  const isDraw = result.winner === null && result.line === 'Draw';
+  const [score1, score2] = live.totals;
+  const model = {
+    outcome: winnerSide ? 'win' : 'draw',
+    winnerSide,
+    headline: winnerSide ? names[winnerSide === 'team1' ? 0 : 1] : result.line,
+    detail: winnerSide ? `Won by ${plural(result.margin, 'point')}` : null,
+    team1: { name: names[0], score: String(score1), unit: null },
+    team2: { name: names[1], score: String(score2), unit: null },
+    chips: kabaddiBreakdownChips({ state: match.state }, score1, score2),
+    ariaSummary: `${names[0]} ${score1}, ${names[1]} ${score2}. ${result.line}.`,
+  };
+  const colours = match.state.teams.map((team) => team.colours);
   return (
     <>
       <section className="kw-card kw-result" aria-label="Result">
@@ -156,6 +172,12 @@ function Result({ result, live, match, story, names, roster, halfMs }) {
             <span key={h.half}><small>{halfName(h.half)}</small><b>{h.points[0]}–{h.points[1]}</b></span>
           ))}
         </div>
+        {(winnerSide || isDraw) && (
+          <ShareScoreCardButton card={{
+            model, sportId: 'kabaddi', sportName: 'Kabaddi',
+            team1Colour: colours[0]?.core, team2Colour: colours[1]?.core,
+          }} />
+        )}
       </section>
       {turns.length > 0 && (
         <section aria-label="Turning points">

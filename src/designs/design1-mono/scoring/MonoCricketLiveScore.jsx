@@ -39,6 +39,13 @@ export default function MonoCricketLiveScore() {
   const sportConfig = getSportById(sport || 'cricket');
   const saveTournamentToConvex = useTournamentMatchSync({ sport: sport || 'cricket', matchId });
   const navigateToTournament = () => navigate(`/${sport || 'cricket'}/tournament/${id}`);
+  // A completed match lands on the FULL-TIME result screen (Kit Craft finish 2026-12-06).
+  // Cancelling or exiting an incomplete match still returns to the bracket.
+  const resultPath = `/${sport || 'cricket'}/tournament/${id}/match/${matchId}/result`;
+  const completeToResult = () => {
+    if (completeProtectedScoring) completeProtectedScoring(resultPath);
+    else navigate(resultPath, { replace: true });
+  };
 
   // Core state
   const [tournament, setTournament] = useState(null);
@@ -127,9 +134,7 @@ export default function MonoCricketLiveScore() {
     if (!foundMatch) return;
 
     if (completion.hydrate(foundMatch, `${sport}:${id}:${matchId}`, () => {
-      const destination = `/${sport || 'cricket'}/tournament/${id}`;
-      if (completeProtectedScoring) completeProtectedScoring(destination);
-      else navigate(destination, { replace: true });
+      completeToResult();
     })) return;
     setTournament(found);
     setMatch(foundMatch);
@@ -606,12 +611,7 @@ export default function MonoCricketLiveScore() {
       live.finalize({ resultType: completedMatch.resultType, snapshot: liveSnapshot });
       return true;
     }, () => {
-      const destination = `/${sport || 'cricket'}/tournament/${id}`;
-      if (completeProtectedScoring) {
-        completeProtectedScoring(destination);
-      } else {
-        navigate(destination, { replace: true });
-      }
+      completeToResult();
     }, 300);
   };
 

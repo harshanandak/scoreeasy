@@ -38,6 +38,7 @@ import './kit/live.css';
 import './live/watchMatch.css';
 import TvScoreboard from './live/TvScoreboard';
 import { useTvControls } from './live/useTvControls';
+import ShareScoreCardButton from './components/ShareScoreCardButton';
 
 const STALE_MS = 90000;
 
@@ -184,9 +185,83 @@ FeedPanel.propTypes = {
   canLoadMore: PropTypes.bool.isRequired,
 };
 
+/**
+ * The share-card model for a final spectator snapshot, drawn only from what the public
+ * snapshot shows. Sets and goals sports name their winner from decided totals; cricket
+ * snapshots carry runs only (no wickets, balls, overs or verdict), so a margin or even a
+ * winner would be invented — cricket always shares a neutral score-only card.
+ */
+export function finalShareModel(snapshot, nameA, nameB) {
+  const sportConfig = getSportById(snapshot.sport);
+  const engine = sportConfig?.engine;
+  const setSport = engine === 'sets';
+  const cricket = !setSport && engine === 'custom-cricket';
+  if (cricket) {
+    return {
+      model: {
+        outcome: 'draw',
+        winnerSide: null,
+        headline: 'Match complete',
+        detail: snapshot.periodLabel || null,
+        team1: { name: nameA, score: String(snapshot.pointsA), unit: null },
+        team2: { name: nameB, score: String(snapshot.pointsB), unit: null },
+        chips: [],
+        ariaSummary: `${nameA} ${snapshot.pointsA}, ${nameB} ${snapshot.pointsB}. Match complete.`,
+      },
+      sportId: snapshot.sport,
+      sportName: sportConfig?.name,
+      meta: snapshot.periodLabel,
+    };
+  }
+  const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'Game' : 'Set';
+  const a = setSport ? snapshot.setsA : snapshot.pointsA;
+  const b = setSport ? snapshot.setsB : snapshot.pointsB;
+  const decided = a !== b;
+  const winnerSide = a > b ? 'team1' : b > a ? 'team2' : null;
+  const scoringUnit = sportConfig?.config?.scoringUnit || 'point';
+  const chips = setSport
+    ? (snapshot.setScores || []).map(({ a: sa, b: sb }, i) => ({
+      key: `set-${i + 1}`,
+      label: `${unit} ${i + 1}`,
+      score: `${sa}–${sb}`,
+      side: sa === sb ? null : sa > sb ? 'team1' : 'team2',
+    }))
+    : [];
+  return {
+    model: {
+      outcome: decided ? 'win' : 'draw',
+      winnerSide,
+      headline: winnerSide ? (winnerSide === 'team1' ? nameA : nameB) : 'Match drawn',
+      detail: decided && !setSport ? `Won by ${Math.abs(a - b)} ${scoringUnit}${Math.abs(a - b) === 1 ? '' : 's'}` : null,
+      team1: { name: nameA, score: String(a), unit: null },
+      team2: { name: nameB, score: String(b), unit: null },
+      chips,
+      ariaSummary: `${nameA} ${a}, ${nameB} ${b}. ${winnerSide ? `${winnerSide === 'team1' ? nameA : nameB} won` : 'Match drawn'}.`,
+    },
+    sportId: snapshot.sport,
+    sportName: sportConfig?.name,
+    meta: snapshot.periodLabel,
+  };
+}
+
+/**
+ * The end-game share control for spectators: when the snapshot is final, the same live totals
+ * become a Kit Craft score card through the shared sheet. Drawn only from the public snapshot,
+ * so it never leaks anything the watch does not already show.
+ */
+export function FinalShare({ snapshot, nameA, nameB }) {
+  const card = finalShareModel(snapshot, nameA, nameB);
+  return (
+    <div style={{ marginTop: 12 }}>
+      <ShareScoreCardButton card={card} />
+    </div>
+  );
+}
+
+FinalShare.propTypes = { snapshot: PropTypes.object.isRequired, nameA: PropTypes.string.isRequired, nameB: PropTypes.string.isRequired };
+
 /** All rows come from the same public snapshot, including after an undo. */
-function ScorecardPanel({ snapshot, nameA, nameB }) {
-  const { sport, setScores = [], pointsA, pointsB, periodLabel, periodClock } = snapshot;
+function ScorecardPanel({ snapshot, nameA, nameB }) {  const { sport, setScores = [], pointsA, pointsB, periodLabel, periodClock } = snapshot;
   const setSport = getSportById(sport)?.engine === 'sets';
   const tennis = sport === 'tennis';
   const cricket = sport === 'cricket';
@@ -221,6 +296,7 @@ function ScorecardPanel({ snapshot, nameA, nameB }) {
     </table>
     {cricket && periodLabel && <p className="watch-note">{periodLabel}</p>}
     {setSport && !snapshot.servingTeam && !final && <p className="watch-note">Server unknown</p>}
+    {final && <FinalShare snapshot={snapshot} nameA={nameA} nameB={nameB} />}
   </section>;
 }
 ScorecardPanel.propTypes = { snapshot: PropTypes.object.isRequired, nameA: PropTypes.string.isRequired, nameB: PropTypes.string.isRequired };
