@@ -58,7 +58,7 @@ import { useWakeLock } from '../../hooks/useWakeLock';
 import KitFinish from './kit/KitFinish';
 import KitFinishDetails, { finishHasDetails } from './kit/KitFinishDetails';
 import MonoSheet from './components/MonoSheet';
-import { finishFromQuickResult, formatDuration } from './kit/finishModel';
+import { finishFromQuickResult, formatDuration, quickCricketMaxWickets } from './kit/finishModel';
 import { getSetupStartLabel } from '../../utils/startActions';
 import { KitWash, GoArrow } from './kit/KitParts';
 import { KitSegmented, KitStepper } from './kit/KitSetupParts';
@@ -1155,9 +1155,7 @@ export default function MonoQuickMatch() {
       ? (format.overs ? format.overs * 6 : Infinity)
       : (format.maxBalls || Infinity))
     : Infinity;
-  const maxWickets = isCricket
-    ? (format.lastManStands ? (format.players || 6) : (format.players || 6) - 1)
-    : 10;
+  const maxWickets = isCricket ? quickCricketMaxWickets(format) : 10;
 
   const startMatch = () => {
     if (!team1Name.trim() || !team2Name.trim()) return;

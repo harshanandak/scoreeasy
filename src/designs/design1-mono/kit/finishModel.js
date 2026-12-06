@@ -273,6 +273,17 @@ function drawHeadline(winner) {
 }
 
 /**
+ * Wickets that bowl a quick-match side out, from its saved format (players per side,
+ * last man stands). The scorer and every rebuilt result must use this one rule.
+ * @param {{players?: number, lastManStands?: boolean} | null | undefined} format
+ * @returns {number}
+ */
+export function quickCricketMaxWickets(format) {
+  const players = format?.players || 6;
+  return format?.lastManStands ? players : players - 1;
+}
+
+/**
  * A quick match's saved result (MonoQuickMatch `finalizeMatch` entry).
  * @param {object} result  team1/team2 names, score1/score2 (sets won, points or goals), sets[],
  *   team1Score/team2Score for cricket, winner (a name, 'Draw' or 'Tie')

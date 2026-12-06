@@ -17,7 +17,7 @@ import {
 } from '../../utils/storage';
 import { getSportById, getSportsList } from '../../models/sportRegistry';
 import { matchVerdict } from '../../utils/matchVerdict';
-import { finishFromQuickResult, finishFromVerdict } from './kit/finishModel';
+import { finishFromQuickResult, finishFromVerdict, quickCricketMaxWickets } from './kit/finishModel';
 import { getFormatLabel } from './kit/cricketFixture';
 import ShareScoreCardButton from './components/ShareScoreCardButton';
 import {
@@ -208,6 +208,7 @@ function buildEntryCard(entry) {
       const model = finishFromQuickResult(saved, {
         kind: engine === 'custom-cricket' ? 'cricket' : engine === 'goals' ? 'goals' : 'sets',
         unit: sportConfig.config?.scoringUnit || 'point',
+        ...(engine === 'custom-cricket' ? { maxWickets: quickCricketMaxWickets(saved.format) } : {}),
       });
       return {
         model,
