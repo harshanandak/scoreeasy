@@ -257,7 +257,6 @@ const EXCLUDED_FILES = new Set([
   'designs/design1-mono/landing-designs/BrutalistColorShowcase.jsx',
   'designs/design1-mono/landing-designs/LandingDesignA.jsx',
   'designs/design1-mono/landing/DashboardShowcase.jsx',
-  'designs/design1-mono/live/LiveNowEvidence.jsx',
   // Unused legacy screens
   'designs/design1-mono/landing-designs/BrutalistBlueVariants.jsx',
   'designs/design1-mono/MonoSportHome_TABBED.jsx',

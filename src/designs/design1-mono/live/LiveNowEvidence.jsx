@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { sportIdentity } from '../../../lib/sportIdentity';
+import { DEFAULT_TEAM_COLOURS, PRESETS } from '../../../lib/teamColour';
 import { KitTop, KitWash } from '../kit/KitParts';
 import { LiveNowFeedView } from './MonoLiveNow';
 import { LiveNowStripView } from './LiveNowStrip';
@@ -7,8 +8,11 @@ import '../kit/live.css';
 import './watchMatch.css';
 
 const NOW = 100000;
-const RED = '#bb0012';
-const BLUE = '#1d4ccc';
+// Shipped team colour presets, so the evidence adds no raw colour literals.
+const RED = DEFAULT_TEAM_COLOURS.a;
+const BLUE = DEFAULT_TEAM_COLOURS.b;
+const GREEN = PRESETS['Black v Green'][1];
+const ORANGE = PRESETS['Purple v Orange'][1];
 
 export const LIVE_NOW_EVIDENCE_FEED = [
   {
@@ -28,7 +32,7 @@ export const LIVE_NOW_EVIDENCE_FEED = [
   },
   {
     token: 'evidence-badminton', sport: 'badminton', scorecardKind: 'volleyball',
-    teamA: { name: 'Anika Rao', color: '#00655c' }, teamB: { name: 'Meera Nair', color: '#ff8136' },
+    teamA: { name: 'Anika Rao', color: GREEN }, teamB: { name: 'Meera Nair', color: ORANGE },
     pointsA: 9, pointsB: 7, setsA: 1, setsB: 0, periodLabel: 'Game 2', lastEventAt: NOW - 134000,
   },
 ];
