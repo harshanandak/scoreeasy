@@ -3,7 +3,8 @@
 // can hide them instead of inventing them.
 
 function oversToBalls(text) {
-  const match = /^(\d+)(?:\.(\d))?(?:\s*\/\s*(\d+))?\s*ov$/.exec(text.trim());
+  // Test cricket publishes "12.3 ov"; quick cricket publishes bare "12.3" (ballsToOvers).
+  const match = /^(\d+)(?:\.(\d))?(?:\s*\/\s*(\d+))?(?:\s*ov)?$/.exec(text.trim());
   if (!match) return { balls: null, totalOvers: null };
   const overs = Number(match[1]);
   const extraBalls = match[2] ? Number(match[2]) : 0;
@@ -76,7 +77,7 @@ export function cricketBroadcastModel(snapshot, meta) {
     runs,
     wickets,
     balls,
-    oversText: oversText.trim(),
+    oversText: balls !== null && !/ov$/.test(oversText.trim()) ? `${oversText.trim()} ov` : oversText.trim(),
     totalOvers,
     crr: balls ? (runs * 6) / balls : null,
     target,

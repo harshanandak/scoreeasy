@@ -1,4 +1,4 @@
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -69,14 +69,13 @@ async function load(c, base, sport, state, tv, blockFonts, extra = '') {
   if (tv) await evalJs(c, `document.querySelector('.global-nav')?.remove()`);
 }
 
+// The approved concept shots (design commit b6dc71f) are committed under
+// docs/evidence/kit-craft-watch-tv/concepts, so a fresh checkout can compare without that object.
 function extractConcepts() {
   const conceptDir = join(outDir, 'concepts');
-  mkdirSync(conceptDir, { recursive: true });
   const files = ['watch-volleyball-390.png', 'watch-volleyball-390-dark.png', 'watch-volleyball-states-390.png', 'watch-cricket-390.png', 'watch-kabaddi-390.png', 'tv-volleyball-1280.png', 'tv-cricket-1280.png', 'tv-kabaddi-1280.png'];
-  for (const file of files) {
-    const bytes = execFileSync('git', ['show', `b6dc71f:docs/plans/2026-12-05-live-polish/shots/${file}`], { cwd: root, maxBuffer: 20 * 1024 * 1024 });
-    writeFile(join(conceptDir, file), bytes);
-  }
+  const missing = files.filter((file) => !existsSync(join(conceptDir, file)));
+  if (missing.length) throw new Error(`missing concept shots in ${conceptDir}: ${missing.join(', ')}`);
 }
 
 async function compareVerticalSafe(conceptFile, evidenceFile, outFile) {

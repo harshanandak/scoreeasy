@@ -75,6 +75,13 @@ describe('cricketBroadcastModel', () => {
     expect(model.chasePercent).toBeCloseTo(84.02, 1);
   });
 
+  it('reads quick-cricket overs, which carry no "ov" suffix', () => {
+    const model = cricketBroadcastModel({ ...snapshot, periodLabel: 'Mumbai Mavericks 142/3 (16.4) · Target 169' }, META);
+    expect(model.balls).toBe(100);
+    expect(model.oversText).toBe('16.4 ov');
+    expect(model.crr).toBeCloseTo(8.52);
+  });
+
   it('leaves unavailable player, partnership, over, total-over and required-rate values absent', () => {
     const model = cricketBroadcastModel(snapshot, META);
     expect(model.players).toBeNull();
