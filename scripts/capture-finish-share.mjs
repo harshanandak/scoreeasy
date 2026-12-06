@@ -109,11 +109,16 @@ const tournaments = {
 
 const storageKey = { volleyball: 'se_volleyball', cricket: 'se_cricket', kabaddi: 'se_kabaddi' };
 
-async function seedAndLoad(c, base, sport, { dark = false, blockFonts = false } = {}) {
+async function seedAndLoad(c, base, sport, { dark = false, blockFonts = false, longNames = false } = {}) {
   const key = `se_local:guest:${storageKey[sport]}`;
+  const tournament = structuredClone(tournaments[sport]);
+  if (longNames) {
+    tournament.teams[0].name = 'Chennai Challengers';
+    tournament.teams[1].name = 'Ramarajanramanuj';
+  }
   await c.send('Page.navigate', { url: `${base}/` });
   await sleep(1200);
-  await evalJs(c, `localStorage.clear(); localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify([tournaments[sport]]))})`);
+  await evalJs(c, `localStorage.clear(); localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify([tournament]))})`);
   if (blockFonts) {
     await c.send('Network.enable', {});
     await c.send('Network.setBlockedURLs', { urls: ['*.woff2'] });
@@ -170,7 +175,7 @@ async function main() {
     await c.send('Runtime.enable', {});
     await c.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
 
-    for (const sport of ['volleyball', 'cricket', 'kabaddi']) {
+    for (const sport of ['volleyball', 'cricket', 'kabaddi'].filter((s) => !process.env.ONLY || process.env.ONLY === s)) {
       await seedAndLoad(c, base, sport, {});
       await shot(c, 390, 844, 2, `finish-${sport}-390.png`);
       await seedAndLoad(c, base, sport, { dark: true });
@@ -181,6 +186,13 @@ async function main() {
       await shot(c, 360, 780, 2, `finish-${sport}-360-dark.png`);
       await seedAndLoad(c, base, sport, { blockFonts: true });
       await shot(c, 390, 844, 2, `finish-${sport}-390-fontsblocked.png`);
+    }
+
+    // Long-name check: a multi-word name breaks only at spaces, a 16-character
+    // single word shrinks instead of splitting mid-word.
+    for (const w of [390, 360]) {
+      await seedAndLoad(c, base, 'volleyball', { longNames: true });
+      await shot(c, w, w === 390 ? 844 : 780, 2, `finish-volleyball-long-${w}.png`);
     }
 
     // Share sheet open (volleyball result), light + dark.

@@ -15,6 +15,9 @@ function limitedT20(over = {}) {
 }
 
 describe('cricket summary chips (limited overs)', () => {
+  // The middot separator rides on a non-breaking space so a wrap never strands it at
+  // the start of a line.
+  const NBSP = String.fromCharCode(160);
   it('ships Format and Target chips from the persisted format and first innings', () => {
     const m = finishFromQuickResult(limitedT20(), { kind: 'cricket', maxWickets: 10 });
     expect(m.chips.slice(0, 2)).toEqual([
@@ -25,7 +28,7 @@ describe('cricket summary chips (limited overs)', () => {
 
   it('carries the chase time in the detail and a Balls-left chip only when balls persisted', () => {
     const m = finishFromQuickResult(limitedT20(), { kind: 'cricket', maxWickets: 10 });
-    expect(m.detail).toBe('Won by 7 wickets · 9 balls left');
+    expect(m.detail).toBe(`Won by 7 wickets${NBSP}· 9 balls left`);
     expect(m.chips.find((c) => c.key === 'balls-left')).toEqual(
       { key: 'balls-left', label: 'Balls left', score: '9', side: null },
     );

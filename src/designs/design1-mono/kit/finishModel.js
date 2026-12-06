@@ -188,7 +188,13 @@ function cricketSummaryChips({ t1, t2, format, battingOrder, team1Id, team2Id, n
 }
 
 function withCricketDetail(detail, { ballsLeft, winnerIsChase }) {
-  if (detail && ballsLeft != null && ballsLeft > 0 && winnerIsChase) return `${detail} · ${ballsLeft} balls left`;
+  // A non-breaking space (built from its char code so it stays visible in every editor)
+  // before the middot keeps the separator attached to the margin, so a wrap never strands
+  // the balls-left clause at the start of a line.
+  const NBSP = String.fromCharCode(160);
+  if (detail && ballsLeft != null && ballsLeft > 0 && winnerIsChase) {
+    return detail + NBSP + '· ' + ballsLeft + ' balls left';
+  }
   return detail;
 }
 

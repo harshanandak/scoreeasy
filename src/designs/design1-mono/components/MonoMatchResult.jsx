@@ -49,6 +49,8 @@ export function MonoMatchResultView({
   const model = finishFromVerdict(verdict, { team1Name, team2Name, sets, match, scoringUnit });
   const hasDetails = finishHasDetails(model);
   const detailsLabel = sportId === 'cricket' ? 'Full scorecard' : 'Match details';
+  // The nav row stays one line at 360: short visible label, full wording spoken.
+  const detailsShortLabel = sportId === 'cricket' ? 'Scorecard' : 'Details';
   const metaLine = [sportName, meta].filter(Boolean).join(' · ');
   return (
     <>
@@ -64,7 +66,7 @@ export function MonoMatchResultView({
         reduceMotion={reduceMotion}
         primary={onBackToBracket ? { label: 'Back to bracket', onClick: onBackToBracket } : undefined}
         secondary={[
-          ...(hasDetails ? [{ label: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
+          ...(hasDetails ? [{ label: detailsShortLabel, ariaLabel: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
           ...(onHistory ? [{ label: 'History', onClick: onHistory }] : []),
           ...(onHome ? [{ label: 'Home', onClick: onHome }] : []),
         ]}

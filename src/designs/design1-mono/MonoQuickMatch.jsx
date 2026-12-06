@@ -3113,6 +3113,8 @@ export default function MonoQuickMatch() {
   ].filter(Boolean).join(' · ');
   const hasResultDetails = finishHasDetails(finishModel);
   const detailsLabel = isCricket ? 'Full scorecard' : isGoals ? 'Match details' : 'Scorecard';
+  // The nav row stays one line at 360: short visible label, full wording spoken.
+  const detailsShortLabel = isGoals && !isCricket ? 'Details' : 'Scorecard';
 
   return (
     <>
@@ -3136,7 +3138,7 @@ export default function MonoQuickMatch() {
         }
       } }}
       secondary={[
-        ...(hasResultDetails ? [{ label: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
+        ...(hasResultDetails ? [{ label: detailsShortLabel, ariaLabel: detailsLabel, onClick: () => setDetailsOpen(true) }] : []),
         { label: 'History', onClick: () => navigate('/history') },
         { label: 'Home', onClick: () => navigate('/app') },
       ]}

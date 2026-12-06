@@ -276,13 +276,14 @@ function drawIcon(ctx, sportId, x, y, size, colour) {
   ctx.restore();
 }
 
-// The Score Easy stroke ball mark.
+// The Score Easy stroke ball mark: the exact geometry of scripts/app-icon/a-mark.svg
+// (the same six seams the app's BrandMark renders), so the footer mark IS the app logo.
 function drawBrand(ctx, x, y, size, colour) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 32, size / 32);
   ctx.strokeStyle = colour;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -290,7 +291,8 @@ function drawBrand(ctx, x, y, size, colour) {
   ctx.stroke();
   if (typeof Path2D === 'undefined') { ctx.restore(); return; }
   ['M16 2.5c0 0-1.2 6.8 3.5 12.5s11.2 5.8 11.2 5.8', 'M4.2 8.5c0 0 6.2 2.2 12.8 0s9-7.2 9-7.2',
-    'M4 22c0 0 5.5-4.5 4.8-12S3.5 3 3.5 3', 'M16 29.5c0 0 1-7-3.8-12.5S1.5 11.5 1.5 11.5']
+    'M4 22c0 0 5.5-4.5 4.8-12S3.5 3 3.5 3', 'M16 29.5c0 0 1-7-3.8-12.5S1.5 11.5 1.5 11.5',
+    'M28 22.5c0 0-6 2-12.5-.5s-8.8-7.5-8.8-7.5', 'M28.5 9c0 0-5.8 4.2-5 12s5 8.5 5 8.5']
     .forEach((d) => ctx.stroke(new Path2D(d)));
   ctx.restore();
 }
@@ -305,13 +307,10 @@ function teamCard(ctx, x, y, w, h, team, col, opts) {
   ctx.save();
   rr(ctx, x, y, w, h, 46);
   ctx.clip();
+  // One smooth 168deg team gradient, exactly like the on-screen team cards: no sheen band,
+  // no overlay, so no seam can print across the card.
   ctx.fillStyle = cssLinear(ctx, x, y, w, h, 168, [[0, col.hi], [0.52, col.core], [1, col.lo]]);
   ctx.fillRect(x, y, w, h);
-  ctx.save();
-  ctx.globalAlpha = 0.07;
-  ctx.fillStyle = kit.surface;
-  ctx.fillRect(x, y, w, h * 0.4);
-  ctx.restore();
   ctx.restore();
 
   ctx.textBaseline = 'alphabetic';

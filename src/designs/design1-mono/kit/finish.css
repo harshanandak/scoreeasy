@@ -78,8 +78,20 @@
   margin: 14px 0 0;
   font: 800 clamp(1.7rem, 8.4vw, 2.1rem)/1.02 var(--se-font-display);
   letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   outline: none;
+}
+
+/* A name with one long word shrinks instead of splitting mid-word (the screen adds
+   is-long/is-xlong by word length). */
+.kit-fin-name.is-long {
+  font-size: clamp(1.4rem, 7vw, 1.75rem);
+}
+
+.kit-fin-name.is-xlong {
+  font-size: clamp(1.15rem, 6vw, 1.45rem);
 }
 
 .kit-fin-detail {
@@ -167,7 +179,17 @@
   min-width: 0;
   font: 800 1.15rem/1.1 var(--se-font-display);
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+.kit-fin-win.kit-fin-runner > .runner-name.is-long {
+  font-size: 1rem;
+}
+
+.kit-fin-win.kit-fin-runner > .runner-name.is-xlong {
+  font-size: 0.9rem;
 }
 
 .kit-fin-win.kit-fin-runner > .runner-score {
@@ -251,7 +273,11 @@
 .kit-fin-row-name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 .kit-fin-row-score {

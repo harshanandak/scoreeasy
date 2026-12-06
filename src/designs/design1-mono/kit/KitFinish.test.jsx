@@ -107,4 +107,34 @@ describe('KitFinish — Kit Craft finish (2026-12-06)', () => {
     expect(container.querySelector('.se-go')).toBeNull();
     expect(screen.getByRole('button', { name: /^history$/i })).toBeInTheDocument();
   });
+
+  it('never splits a winner name mid-word: long single words shrink a step', () => {
+    const { container } = render(<KitFinish {...card({
+      model: finishFromQuickResult({
+        team1: 'Chennai Challengers', team2: 'Ramarajanramanuj',
+        score1: 3, score2: 1, winner: 'Chennai Challengers',
+        sets: [
+          { score1: 25, score2: 21, completed: true }, { score1: 22, score2: 25, completed: true },
+          { score1: 25, score2: 19, completed: true }, { score1: 25, score2: 23, completed: true },
+        ],
+      }, { kind: 'sets' }),
+    })} reduceMotion />);
+    const name = screen.getByRole('heading', { level: 1 });
+    expect(name).toHaveTextContent('Chennai Challengers');
+    expect(name.className).toMatch('is-long');
+    expect(container.querySelector('.kit-fin-runner .runner-name').className).toMatch('is-long');
+  });
+
+  it('keeps the nav row one line: short labels with the full wording spoken', () => {
+    render(<KitFinish {...card({
+      secondary: [
+        { label: 'Details', ariaLabel: 'Match details', onClick: vi.fn() },
+        { label: 'History', onClick: vi.fn() },
+        { label: 'Home', onClick: vi.fn() },
+      ],
+    })} reduceMotion />);
+    const details = screen.getByRole('button', { name: 'Match details' });
+    expect(details).toHaveTextContent('Details');
+    expect(details).not.toHaveTextContent('Match details');
+  });
 });

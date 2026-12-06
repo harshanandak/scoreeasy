@@ -112,6 +112,14 @@ function setCaption(sportId, score, hasSetChips) {
 const sideTeam = (model, side) => (side === 'team1' ? model.team1 : model.team2);
 const other = (side) => (side === 'team1' ? 'team2' : 'team1');
 
+// A name never splits inside a word: single long words shrink a step instead.
+function nameSizeClass(name) {
+  const longest = String(name || '').split(/\s+/).reduce((n, word) => Math.max(n, word.length), 0);
+  if (longest > 16) return 'is-xlong';
+  if (longest > 12) return 'is-long';
+  return '';
+}
+
 function TeamRow({ team, prefix, label }) {
   return (
     <div className="kit-fin-row" style={{ '--row-tint': `var(${prefix}-tint)`, '--row-dot': `var(${prefix}-core)` }}>
@@ -139,7 +147,9 @@ TeamRow.propTypes = {
  * @param {string} [props.team1Colour] team 1's picked colour (any hex; the engine gates it)
  * @param {string} [props.team2Colour]
  * @param {{label: string, onClick: Function}} [props.primary] the one Go (Rematch / Back to bracket); omit to hide it
- * @param {Array<{label: string, onClick?: Function, disabled?: boolean}>} props.secondary working navigation actions only — no handler, no button (never a disabled dead control)
+ * @param {Array<{label: string, ariaLabel?: string, onClick?: Function, disabled?: boolean}>} props.secondary working navigation actions only — no handler, no button (never a disabled dead control).
+ *   A short one-line `label` may carry the full wording in `ariaLabel` so uneven
+ *   two-line buttons never break the row's symmetry.
  * @param {import('react').ReactNode} [props.notices] save/sync status, under the actions
  * @param {import('react').ReactNode} [props.footer] e.g. a quiet Sign in
  * @param {boolean} [props.reduceMotion] override for prefers-reduced-motion
@@ -202,7 +212,7 @@ export default function KitFinish({
             <Trophy />
             {!reduced && <Confetti />}
             <span className="kit-fin-medallion" aria-hidden="true">Winner</span>
-            <h1 className="kit-fin-name" tabIndex={-1} ref={headingRef}>
+            <h1 className={`kit-fin-name ${nameSizeClass(winner.name)}`.trim()} tabIndex={-1} ref={headingRef}>
               <span className="sr-only">Winner:</span>{' '}
               {winner.name}
             </h1>
@@ -232,7 +242,7 @@ export default function KitFinish({
               '--kit-win-on': 'var(--kit-lose-on)',
             }}
           >
-            <span className="runner-name"><span className="sr-only">Runner-up: </span>{loser.name}</span>
+            <span className={`runner-name ${nameSizeClass(loser.name)}`.trim()}><span className="sr-only">Runner-up: </span>{loser.name}</span>
             <span className="runner-score">
               {loser.score}
               {loserCaption && <small>{loserCaption}</small>}
@@ -278,6 +288,7 @@ export default function KitFinish({
                   type="button"
                   className="se-ctl"
                   onClick={action.onClick}
+                  aria-label={action.ariaLabel || undefined}
                 >
                   {action.label}
                 </button>
@@ -315,7 +326,7 @@ KitFinish.propTypes = {
   team2Colour: PropTypes.string,
   primary: PropTypes.shape({ label: PropTypes.string.isRequired, onClick: PropTypes.func }),
   secondary: PropTypes.arrayOf(PropTypes.shape({
-    label: PropTypes.string.isRequired, onClick: PropTypes.func, disabled: PropTypes.bool,
+    label: PropTypes.string.isRequired, ariaLabel: PropTypes.string, onClick: PropTypes.func, disabled: PropTypes.bool,
   })),
   notices: PropTypes.node,
   footer: PropTypes.node,
