@@ -233,8 +233,9 @@ describe('TV / Projector', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector view' })));
     expect(request).toHaveBeenCalledWith('screen');
     expect(screen.getByText(/Raid 3/)).toBeInTheDocument();
+    // Blues' two touch points revive the two Blues put out by the first raid.
     expect(screen.getByRole('region', { name: 'Reds, 5 of 7 on the mat' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Blues, 5 of 7 on the mat' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Blues, 7 of 7 on the mat' })).toBeInTheDocument();
     selectOption('Exit TV view');
     expect(release).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
