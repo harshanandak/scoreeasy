@@ -70,6 +70,14 @@ describe('KitLiveRow', () => {
     expect(unit).toHaveTextContent(`${count}${label.split(' ')[1]}`);
   });
 
+  it.each([['football', 'goals'], ['cricket', 'cricket']])('%s rows show no set or game tally', (sport, scorecardKind) => {
+    renderRow({ ...base, sport, scorecardKind, setsA: 1, setsB: 2, pointsA: 3, pointsB: 2, periodLabel: '2nd half' });
+    const row = screen.getByRole('link', { name: /Reds versus Blues/ });
+    expect(within(row).queryByLabelText(/set|game/)).not.toBeInTheDocument();
+    expect(row).not.toHaveTextContent(/\bsets?\b|\bgames?\b/i);
+    expect(within(row).getByText('3')).toBeInTheDocument();
+  });
+
   it('hides missing feed values instead of inventing defaults', () => {
     renderRow({
       ...base,

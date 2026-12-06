@@ -66,7 +66,7 @@ export default function KitLiveRow({ item, now }) {
           {detail.length > 0 && (
             <span className="kit-live-detail">
               {detail.map((part, index) => (
-                <Fragment key={part}>
+                <Fragment key={`${index}-${part}`}>
                   {index > 0 && <> · </>}
                   <span>{part}</span>
                 </Fragment>
