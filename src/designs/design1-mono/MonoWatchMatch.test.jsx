@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import MonoWatchMatch from './MonoWatchMatch';
+import MonoWatchMatch, { finalShareModel } from './MonoWatchMatch';
 import { api } from '../../../convex/_generated/api';
 import { createKabaddiMatch } from '../../utils/kabaddiQuickMatch';
 import { resolveKabaddiRules } from '../../utils/kabaddiRules';
@@ -707,6 +707,28 @@ describe('end-game share on the spectator page', () => {
   beforeEach(() => {
     Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:scorecard'), configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+  });
+
+  it.each([
+    ['limited-overs win by runs', 150, 100],
+    ['limited-overs win by wickets', 150, 151],
+    ['tie on equal runs', 150, 150],
+    ['Test with no verdict in the snapshot', 210, 190],
+  ])('cricket final (%s) shares a neutral score-only card, never a margin or a winner', (_label, pointsA, pointsB) => {
+    const { model } = finalShareModel(
+      { sport: 'cricket', status: 'final', pointsA, pointsB, setsA: 0, setsB: 0, setScores: [] },
+      'India', 'Australia',
+    );
+    expect(model).toMatchObject({
+      outcome: 'draw',
+      winnerSide: null,
+      team1: { name: 'India', score: String(pointsA) },
+      team2: { name: 'Australia', score: String(pointsB) },
+      chips: [],
+    });
+    expect(model.headline).not.toMatch(/won|tied|drawn/i);
+    expect(model.detail || '').not.toMatch(/won by/i);
+    expect(model.ariaSummary).not.toMatch(/won/i);
   });
 
   it('a final scorecard offers the Kit Craft share sheet; a live one does not', async () => {

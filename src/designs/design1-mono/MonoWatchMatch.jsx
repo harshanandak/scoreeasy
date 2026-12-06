@@ -186,14 +186,33 @@ FeedPanel.propTypes = {
 };
 
 /**
- * The end-game share control for spectators: when the snapshot is final, the same live totals
- * become a Kit Craft score card through the shared sheet. Drawn only from the public snapshot,
- * so it never leaks anything the watch does not already show.
+ * The share-card model for a final spectator snapshot, drawn only from what the public
+ * snapshot shows. Sets and goals sports name their winner from decided totals; cricket
+ * snapshots carry runs only (no wickets, balls, overs or verdict), so a margin or even a
+ * winner would be invented — cricket always shares a neutral score-only card.
  */
-function FinalShare({ snapshot, nameA, nameB }) {
+export function finalShareModel(snapshot, nameA, nameB) {
   const sportConfig = getSportById(snapshot.sport);
   const engine = sportConfig?.engine;
   const setSport = engine === 'sets';
+  const cricket = !setSport && engine === 'custom-cricket';
+  if (cricket) {
+    return {
+      model: {
+        outcome: 'draw',
+        winnerSide: null,
+        headline: 'Match complete',
+        detail: snapshot.periodLabel || null,
+        team1: { name: nameA, score: String(snapshot.pointsA), unit: null },
+        team2: { name: nameB, score: String(snapshot.pointsB), unit: null },
+        chips: [],
+        ariaSummary: `${nameA} ${snapshot.pointsA}, ${nameB} ${snapshot.pointsB}. Match complete.`,
+      },
+      sportId: snapshot.sport,
+      sportName: sportConfig?.name,
+      meta: snapshot.periodLabel,
+    };
+  }
   const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'Game' : 'Set';
   const a = setSport ? snapshot.setsA : snapshot.pointsA;
   const b = setSport ? snapshot.setsB : snapshot.pointsB;
@@ -208,21 +227,33 @@ function FinalShare({ snapshot, nameA, nameB }) {
       side: sa === sb ? null : sa > sb ? 'team1' : 'team2',
     }))
     : [];
-  const model = {
-    outcome: decided ? 'win' : 'draw',
-    winnerSide,
-    headline: winnerSide ? (winnerSide === 'team1' ? nameA : nameB) : 'Match drawn',
-    detail: decided && !setSport ? `Won by ${Math.abs(a - b)} ${scoringUnit}${Math.abs(a - b) === 1 ? '' : 's'}` : null,
-    team1: { name: nameA, score: String(a), unit: null },
-    team2: { name: nameB, score: String(b), unit: null },
-    chips,
-    ariaSummary: `${nameA} ${a}, ${nameB} ${b}. ${winnerSide ? `${winnerSide === 'team1' ? nameA : nameB} won` : 'Match drawn'}.`,
+  return {
+    model: {
+      outcome: decided ? 'win' : 'draw',
+      winnerSide,
+      headline: winnerSide ? (winnerSide === 'team1' ? nameA : nameB) : 'Match drawn',
+      detail: decided && !setSport ? `Won by ${Math.abs(a - b)} ${scoringUnit}${Math.abs(a - b) === 1 ? '' : 's'}` : null,
+      team1: { name: nameA, score: String(a), unit: null },
+      team2: { name: nameB, score: String(b), unit: null },
+      chips,
+      ariaSummary: `${nameA} ${a}, ${nameB} ${b}. ${winnerSide ? `${winnerSide === 'team1' ? nameA : nameB} won` : 'Match drawn'}.`,
+    },
+    sportId: snapshot.sport,
+    sportName: sportConfig?.name,
+    meta: snapshot.periodLabel,
   };
+}
+
+/**
+ * The end-game share control for spectators: when the snapshot is final, the same live totals
+ * become a Kit Craft score card through the shared sheet. Drawn only from the public snapshot,
+ * so it never leaks anything the watch does not already show.
+ */
+export function FinalShare({ snapshot, nameA, nameB }) {
+  const card = finalShareModel(snapshot, nameA, nameB);
   return (
     <div style={{ marginTop: 12 }}>
-      <ShareScoreCardButton card={{
-        model, sportId: snapshot.sport, sportName: sportConfig?.name, meta: snapshot.periodLabel,
-      }} />
+      <ShareScoreCardButton card={card} />
     </div>
   );
 }

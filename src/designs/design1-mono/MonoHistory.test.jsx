@@ -98,6 +98,18 @@ function renderHistory() {
   );
 }
 
+function renderHistoryWithQuickResult() {
+  return render(
+    <MemoryRouter initialEntries={['/history']}>
+      <LocationProbe />
+      <Routes>
+        <Route path="/history" element={<MonoHistory />} />
+        <Route path="/:sport/quick" element={<MonoQuickMatch />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe('MonoHistory', () => {
   beforeEach(() => {
     globalThis.localStorage.clear();
@@ -196,6 +208,21 @@ describe('MonoHistory', () => {
     expect(screen.getByTestId('current-route')).toHaveTextContent('/volleyball/quick?result=match-1');
     // Viewing changes nothing stored.
     expect(readQuickMatches()).toHaveLength(1);
+  });
+
+  it('a reopen from History shows no Rematch', async () => {
+    seedQuickMatch();
+
+    renderHistoryWithQuickResult();
+
+    fireEvent.click(await screen.findByRole('button', { name: row('Team A', 'Team B') }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Match details' })).getByRole('button', { name: 'View result' }));
+
+    const result = await screen.findByRole('region', { name: 'Match result' });
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/volleyball/quick?result=match-1');
+    expect(within(result).queryByRole('button', { name: 'Rematch' })).not.toBeInTheDocument();
+    expect(within(result).getByRole('button', { name: /^history$/i })).toBeInTheDocument();
+    expect(within(result).getByRole('button', { name: /^home$/i })).toBeInTheDocument();
   });
 
   it('shares the score card from the details sheet with the live preview', async () => {

@@ -845,7 +845,8 @@ export function HistoryContent({ ownerId = null, userId = null, cloudMatches = [
             shareCard={buildEntryCard(selectedEntry)}
             onViewResult={viewResultPath(selectedEntry) ? () => {
               closeDetails();
-              navigate(viewResultPath(selectedEntry));
+              // Explicit reopen flag: the result screen hides Rematch only for these entries.
+              navigate(viewResultPath(selectedEntry), { state: { reopened: true } });
             } : null}
             onDelete={!selectedEntry.cloudOnly && selectedEntry.source === 'quick' ? () => confirmDeleteQuickMatch(selectedEntry) : null}
             onConfirmDelete={completeDeleteQuickMatch}

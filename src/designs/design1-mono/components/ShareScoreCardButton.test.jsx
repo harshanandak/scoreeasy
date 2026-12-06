@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { isNativeMobile } from '../../../mobile/platform';
 import { saveNativeScoreCard } from '../../../mobile/saveScoreCard';
 import { renderScoreCardImage } from '../../../utils/scoreCardImage';
+import MonoSheet from './MonoSheet';
 import ShareScoreCardButton from './ShareScoreCardButton';
 
 vi.mock('../../../mobile/platform', () => ({ isNativeMobile: vi.fn() }));
@@ -111,4 +112,48 @@ it('reports a render failure and succeeds on reopen', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save PNG' })).toBeEnabled());
   expect(renderScoreCardImage).toHaveBeenCalledTimes(2);
   expect(screen.getByRole('status')).toHaveTextContent('1080');
+});
+
+it('joins the modal stack: Escape closes only the share above History details', async () => {
+  cleanup();
+  render(
+    <MonoSheet open onClose={vi.fn()} title="Match details">
+      <button type="button">View result</button>
+      <ShareScoreCardButton card={card} />
+    </MonoSheet>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Share score card' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const share = await screen.findByRole('dialog', { name: 'Share score card' });
+  expect(screen.getByRole('dialog', { name: 'Match details' })).toBeInTheDocument();
+  // The share mounted last, so it is the topmost modal surface.
+  const surfaces = [...document.querySelectorAll('.mono-sheet')];
+  expect(surfaces[surfaces.length - 1]).toBe(share);
+
+  fireEvent.keyDown(globalThis, { key: 'Escape' });
+  // Only the topmost sheet closes; the details sheet underneath stays open.
+  expect(screen.queryByRole('dialog', { name: 'Share score card' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Match details' })).toBeInTheDocument();
+  // Focus returns to the trigger that opened the share.
+  expect(document.activeElement).toBe(trigger);
+});
+
+it('traps Tab inside the share sheet', async () => {
+  cleanup();
+  render(<ShareScoreCardButton card={card} />);
+  const trigger = screen.getByRole('button', { name: 'Share score card' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save PNG' })).toBeEnabled());
+  const share = screen.getByRole('dialog', { name: 'Share score card' });
+  const controls = within(share).getAllByRole('button').filter((button) => !button.disabled);
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  last.focus();
+  fireEvent.keyDown(last, { key: 'Tab' });
+  expect(document.activeElement).toBe(first);
+  first.focus();
+  fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+  expect(document.activeElement).toBe(last);
 });

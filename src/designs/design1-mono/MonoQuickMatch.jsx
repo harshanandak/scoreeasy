@@ -387,6 +387,10 @@ export default function MonoQuickMatch() {
   const [searchParams] = useSearchParams();
   const preselectedFormat = searchParams.get('format');
   const resultMatchId = searchParams.get('result');
+  // Reopened (from History or a shared link) vs just finished: an explicit flag, not the
+  // address. Tennis and Test quick matches finish by navigating to ?result=, so the address
+  // alone cannot tell a fresh result from a reopened one.
+  const reopenedResult = location.state?.reopened === true;
   const resumeMatchId = searchParams.get('resume');
   const startNewMatch = location.state?.newMatch === true || Array.isArray(location.state?.teams);
   const sportConfig = getSportById(sport);
@@ -1899,7 +1903,7 @@ export default function MonoQuickMatch() {
     }
   };
 
-  const resetMatchState = (nextPhase = 'setup', options = {}) => {
+  const resetMatchState = (nextPhase = 'setup') => {
     setLiveEnabled(false);
     live.reset();
     resetScoringStarted();
@@ -1913,14 +1917,6 @@ export default function MonoQuickMatch() {
     restoredDraftRef.current = false;
     setSaveWarning('');
     setPhase(nextPhase);
-    if (options.resetTeams) {
-      setTeam1Name('Team A');
-      setTeam2Name('Team B');
-      setTeam1Color(DEFAULT_TEAM_COLOURS.a);
-      setTeam2Color(DEFAULT_TEAM_COLOURS.b);
-      setTeam1Players([]);
-      setTeam2Players([]);
-    }
     setScores({ team1: { runs: 0, balls: 0, wickets: 0, allOut: false }, team2: { runs: 0, balls: 0, wickets: 0, allOut: false } });
     setVScore1(0);
     setVScore2(0);
@@ -3098,7 +3094,7 @@ export default function MonoQuickMatch() {
   // === RESULT PHASE: the Kit Finish (plan 2026-10-22 §9 S3, Kit Craft polish 2026-12-06) ===
   // The saved result becomes one display model (finishModel.js); winner and margins come from the
   // persisted scores. Rematch keeps the teams and their colours (PR #180) for a just-finished
-  // match; a reopened result (?result=) has no Rematch. Details open a sheet only when persisted
+  // match; a reopened result (History passes state.reopened) has no Rematch. Details open a sheet only when persisted
   // detail exists — never a dead button.
   const finishModel = finishFromQuickResult(result, {
     kind: isCricket ? 'cricket' : isGoals ? 'goals' : 'sets',
@@ -3127,7 +3123,7 @@ export default function MonoQuickMatch() {
       meta={finishMeta || undefined}
       team1Colour={result?.team1Color}
       team2Colour={result?.team2Color}
-      primary={resultMatchId ? undefined : { label: 'Rematch', onClick: () => {
+      primary={reopenedResult ? undefined : { label: 'Rematch', onClick: () => {
         if (isTennis || (isCricket && format.totalInnings === 4)) {
           if (startMatch()) {
             completion.reset();

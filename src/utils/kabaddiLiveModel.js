@@ -137,7 +137,7 @@ export function playerLabel(roster, slotId) {
   return /^\d+$/.test(entry) ? `#${entry}` : entry;
 }
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The last raid in words, for someone who wasn't watching the mat. */
 export function raidWords(entry, names) {

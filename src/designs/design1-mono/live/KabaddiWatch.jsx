@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import { teamColourVars, deriveTeamColours } from '../../../lib/teamColour';
 import { sportIdentityVars } from '../../../lib/sportIdentity';
 import {
-  clockText, halfStory, liveNow, playerLabel, raidStory,
+  clockText, halfStory, liveNow, playerLabel, plural, raidStory,
 } from '../../../utils/kabaddiLiveModel';
 import { HandUnderline, SportBadge } from '../kit/KitParts';
 import ShareScoreCardButton from '../components/ShareScoreCardButton';
@@ -152,7 +152,7 @@ function Result({ result, live, match, story, names, roster, halfMs }) {
     outcome: winnerSide ? 'win' : 'draw',
     winnerSide,
     headline: winnerSide ? names[winnerSide === 'team1' ? 0 : 1] : result.line,
-    detail: winnerSide ? `Won by ${result.margin} points` : null,
+    detail: winnerSide ? `Won by ${plural(result.margin, 'point')}` : null,
     team1: { name: names[0], score: String(score1), unit: null },
     team2: { name: names[1], score: String(score2), unit: null },
     chips: kabaddiBreakdownChips({ state: match.state }, score1, score2),

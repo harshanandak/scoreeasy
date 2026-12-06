@@ -109,20 +109,46 @@ describe('KitFinish — Kit Craft finish (2026-12-06)', () => {
   });
 
   it('never splits a winner name mid-word: long single words shrink a step', () => {
-    const { container } = render(<KitFinish {...card({
-      model: finishFromQuickResult({
-        team1: 'Chennai Challengers', team2: 'Ramarajanramanuj',
-        score1: 3, score2: 1, winner: 'Chennai Challengers',
-        sets: [
-          { score1: 25, score2: 21, completed: true }, { score1: 22, score2: 25, completed: true },
-          { score1: 25, score2: 19, completed: true }, { score1: 25, score2: 23, completed: true },
-        ],
-      }, { kind: 'sets' }),
+    const sets = [
+      { score1: 25, score2: 21, completed: true }, { score1: 22, score2: 25, completed: true },
+      { score1: 25, score2: 19, completed: true }, { score1: 25, score2: 23, completed: true },
+    ];
+    const show = (team1, team2) => render(<KitFinish {...card({
+      model: finishFromQuickResult({ team1, team2, score1: 3, score2: 1, winner: team1, sets }, { kind: 'sets' }),
     })} reduceMotion />);
-    const name = screen.getByRole('heading', { level: 1 });
-    expect(name).toHaveTextContent('Chennai Challengers');
-    expect(name.className).toMatch('is-long');
-    expect(container.querySelector('.kit-fin-runner .runner-name').className).toMatch('is-long');
+    // Ordinary names (longest word 11 chars) get no tier class.
+    let view = show('Chennai Challengers', 'Kochi Spikers');
+    expect(screen.getByRole('heading', { level: 1 }).className.split(' ')).toEqual(['kit-fin-name']);
+    view.unmount();
+    // A 16-character word shrinks one step.
+    view = show('Chennai Challengers', 'Ramarajanramanuj');
+    expect(screen.getByRole('heading', { level: 1 }).className.split(' ')).toEqual(['kit-fin-name']);
+    expect(document.querySelector('.kit-fin-runner .runner-name').className.split(' ')).toEqual(['runner-name', 'is-long']);
+    view.unmount();
+    // Longer than 16 characters shrinks two steps.
+    view = show('Ramarajanramanuji', 'Kochi Spikers');
+    expect(screen.getByRole('heading', { level: 1 }).className.split(' ')).toEqual(['kit-fin-name', 'is-xlong']);
+    view.unmount();
+  });
+
+  it('shrinks multi-innings scores instead of running past the card', () => {
+    const testModel = {
+      outcome: 'win',
+      winnerSide: 'team1',
+      headline: 'Alpha',
+      detail: 'Won by 50 runs',
+      team1: { name: 'Alpha', score: '210/all & 150/all', unit: 'innings' },
+      team2: { name: 'Beta', score: '190/all & 120/all', unit: 'innings' },
+      chips: [],
+      ariaSummary: 'Alpha 210/all & 150/all, Beta 190/all & 120/all. Alpha won.',
+    };
+    const { container } = render(<KitFinish {...card({ model: testModel })} reduceMotion />);
+    expect(container.querySelector('.kit-fin-big').className.split(' ')).toEqual(['kit-fin-big', 'is-xlong']);
+    expect(container.querySelector('.runner-score').className.split(' ')).toEqual(['runner-score', 'is-xlong']);
+    // Short scores keep full size.
+    const { container: short } = render(<KitFinish {...card()} reduceMotion />);
+    expect(short.querySelector('.kit-fin-big').className.split(' ')).toEqual(['kit-fin-big']);
+    expect(short.querySelector('.runner-score').className.split(' ')).toEqual(['runner-score']);
   });
 
   it('keeps the nav row one line: short labels with the full wording spoken', () => {

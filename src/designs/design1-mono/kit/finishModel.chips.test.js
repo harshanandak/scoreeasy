@@ -43,6 +43,24 @@ describe('cricket summary chips (limited overs)', () => {
     expect(unlimited.chips.some((c) => c.key === 'balls-left')).toBe(false);
   });
 
+  it('never prints Balls left when the chase has no persisted balls', () => {
+    const noBalls = limitedT20({ t2: { runs: 170, wickets: 3 } });
+    delete noBalls.team2Score.balls;
+    const m = finishFromQuickResult(noBalls, { kind: 'cricket', maxWickets: 10 });
+    expect(m.detail).toBe('Won by 7 wickets');
+    expect(m.chips.some((c) => c.key === 'balls-left')).toBe(false);
+  });
+
+  it('never prints Balls left or a chase suffix when the defending side won', () => {
+    const defended = limitedT20({
+      t1: { runs: 168, wickets: 7, balls: 120 },
+      t2: { runs: 150, wickets: 9, balls: 118 },
+    });
+    const m = finishFromQuickResult(defended, { kind: 'cricket', maxWickets: 10 });
+    expect(m).toMatchObject({ winnerSide: 'team1', detail: 'Won by 18 runs' });
+    expect(m.chips.some((c) => c.key === 'balls-left')).toBe(false);
+  });
+
   it('never fabricates top bat or best bowling without persisted per-ball stats', () => {
     const m = finishFromQuickResult(limitedT20(), { kind: 'cricket', maxWickets: 10 });
     expect(m.chips.some((c) => c.key.startsWith('top-bat'))).toBe(false);
@@ -91,6 +109,31 @@ describe('cricket summary chips (limited overs)', () => {
       ...limitedT20({ t2: { runs: 168, wickets: 9, balls: 120 } }),
     }, { kind: 'cricket', maxWickets: 10 });
     expect(m).toMatchObject({ outcome: 'draw', headline: 'Match tied', chips: [] });
+  });
+
+  it('attributes a second innings by its original position, not the filtered order', () => {
+    // guidedInnings[0] is missing (only the chase was persisted with per-ball detail):
+    // the final must still map to battingOrder[1], never battingOrder[0].
+    const guided = {
+      ...limitedT20(),
+      battingOrder: ['team1', 'team2'],
+      team1Id: 'team1',
+      team2Id: 'team2',
+      guidedInnings: [
+        null,
+        {
+          deliveries: [
+            { striker: 'R. Mehta', bowler: 'A. Das', batsmanRuns: 4, legal: true },
+            { striker: 'R. Mehta', bowler: 'A. Das', batsmanRuns: 4, legal: true },
+          ],
+        },
+      ],
+    };
+    const m = finishFromQuickResult(guided, { kind: 'cricket', maxWickets: 10 });
+    expect(m.chips).not.toContainEqual(expect.objectContaining({ key: 'top-bat-team1' }));
+    expect(m.chips).toContainEqual(
+      { key: 'top-bat-team2', label: 'Mumbai CC top bat', score: 'R. Mehta 8* (2)', side: 'team2' },
+    );
   });
 });
 

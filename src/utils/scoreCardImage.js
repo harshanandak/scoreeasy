@@ -315,10 +315,18 @@ function teamCard(ctx, x, y, w, h, team, col, opts) {
 
   ctx.textBaseline = 'alphabetic';
   const padX = 50;
-  const scoreSize = opts.scoreSize;
-  // Score block first: its measured width decides how much room the name has.
-  ctx.font = font(800, scoreSize, FONT.num);
-  const scoreW = ctx.measureText(String(team.score)).width;
+  // A multi-innings Test score ("210/all & 150/all") is far wider than a set count: shrink
+  // the numerals until the block fits its half of the card, so the share never prints a
+  // clipped score. The name then takes whatever room is left, exactly as before.
+  let size = opts.scoreSize;
+  ctx.font = font(800, size, FONT.num);
+  let scoreW = ctx.measureText(String(team.score)).width;
+  const scoreMax = Math.max(w * 0.55, 200);
+  while (scoreW > scoreMax && size > 56) {
+    size -= 8;
+    ctx.font = font(800, size, FONT.num);
+    scoreW = ctx.measureText(String(team.score)).width;
+  }
   const nameMax = w - padX * 2 - scoreW - 36;
   if (opts.winner) {
     ctx.fillStyle = kit.gold;
@@ -336,7 +344,7 @@ function teamCard(ctx, x, y, w, h, team, col, opts) {
   wrapped.lines.forEach((line, i) => ctx.fillText(line, x + padX, firstY + i * lh));
 
   ctx.fillStyle = col.on;
-  ctx.font = font(800, scoreSize, FONT.num);
+  ctx.font = font(800, size, FONT.num);
   ctx.textAlign = 'right';
   ctx.fillText(String(team.score), x + w - padX, y + opts.scoreBase);
   if (team.unit) {

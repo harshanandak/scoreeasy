@@ -95,9 +95,10 @@ function ballsLeftChip({ t1, t2, battingOrder, team1Id, team2Id, format }) {
   if (total == null) return null;
   const firstIsTeam1 = !(Array.isArray(battingOrder) && battingOrder.length > 0) || battingOrder[0] === team1Id;
   const chase = firstIsTeam1 ? t2 : t1;
-  const balls = num(chase?.balls);
-  if (!Number.isFinite(balls)) return null;
-  const left = total - balls;
+  // No persisted balls on the chase means unknown, never zero (which would print "Balls
+  // left <total>" as if the chasers faced nothing).
+  if (chase?.balls == null || !Number.isFinite(Number(chase.balls))) return null;
+  const left = total - Number(chase.balls);
   return left >= 0 ? left : null;
 }
 
@@ -113,15 +114,17 @@ function inningsSide(inn, index, { team1Id, team2Id, battingOrder }) {
 }
 
 function cricketPerformerChips(inningsEntries, { team1Id, team2Id, battingOrder, name1, name2 }) {
-  const entries = (Array.isArray(inningsEntries) ? inningsEntries : [])
-    .filter((inn) => inn && Array.isArray(inn.deliveries) && inn.deliveries.length > 0);
-  if (entries.length === 0) return [];
+  // Map by the ORIGINAL innings position: filtering first would shift a second innings
+  // (e.g. guidedInnings [null, final]) onto battingOrder[0] and attribute it wrongly.
+  const indexed = (Array.isArray(inningsEntries) ? inningsEntries : [])
+    .map((inn, originalIndex) => ({ inn, originalIndex }))
+    .filter(({ inn }) => inn && Array.isArray(inn.deliveries) && inn.deliveries.length > 0);
+  if (indexed.length === 0) return [];
   const names = { team1: name1, team2: name2 };
   const best = { team1: null, team2: null };
   let bestBowling = null;
-  for (let index = 0; index < entries.length; index += 1) {
-    const inn = entries[index];
-    const side = inningsSide(inn, index, { team1Id, team2Id, battingOrder });
+  for (const { inn, originalIndex } of indexed) {
+    const side = inningsSide(inn, originalIndex, { team1Id, team2Id, battingOrder });
     if (!side) continue;
     const other = side === 'team1' ? 'team2' : 'team1';
     let folded = null;
@@ -167,7 +170,7 @@ function cricketPerformerChips(inningsEntries, { team1Id, team2Id, battingOrder,
   return chips;
 }
 
-function cricketSummaryChips({ t1, t2, format, battingOrder, team1Id, team2Id, name1, name2, inningsEntries }) {
+function cricketSummaryChips({ t1, t2, format, battingOrder, team1Id, team2Id, name1, name2, inningsEntries, winnerSide }) {
   const chips = [];
   const formatName = getFormatLabel(format);
   const overs = num(format?.overs);
@@ -179,7 +182,13 @@ function cricketSummaryChips({ t1, t2, format, battingOrder, team1Id, team2Id, n
   });
   const target = firstInningsRuns({ t1, t2, battingOrder, team1Id, team2Id }) + 1;
   chips.push({ key: 'target', label: 'Target', score: String(target), side: null });
-  const left = ballsLeftChip({ t1, t2, battingOrder, team1Id, team2Id, format });
+  // Balls left is a chase stat: only the side batting second can leave balls unbowled.
+  const chaseSide = Array.isArray(battingOrder) && battingOrder.length > 0
+    ? (battingOrder[1] === team1Id ? 'team1' : 'team2')
+    : 'team2';
+  const left = winnerSide === chaseSide
+    ? ballsLeftChip({ t1, t2, battingOrder, team1Id, team2Id, format })
+    : null;
   const performers = cricketPerformerChips(inningsEntries, { team1Id, team2Id, battingOrder, name1, name2 });
   if (performers.length === 0 && left != null) {
     chips.push({ key: 'balls-left', label: 'Balls left', score: String(left), side: null });
@@ -327,7 +336,7 @@ function finishFromQuickResultBase(result, { kind, unit = 'point', maxWickets = 
     const summary = cricketSummaryChips({
       t1, t2, format: r.format, battingOrder: r.battingOrder,
       team1Id: r.team1Id || 'team1', team2Id: r.team2Id || 'team2',
-      name1, name2, inningsEntries: r.guidedInnings || r.innings,
+      name1, name2, inningsEntries: r.guidedInnings || r.innings, winnerSide,
     });
     // A quick match always bats team 1 first, so the chaser is team 2.
     const detail = withCricketDetail(margin, { ballsLeft: summary.ballsLeft, winnerIsChase: winnerSide === 'team2' });
@@ -381,7 +390,7 @@ export function finishFromVerdict(verdict, { team1Name = 'Team 1', team2Name = '
       t1: match.team1Score, t2: match.team2Score, format: match.format, battingOrder: match.battingOrder,
       team1Id: match.team1Id, team2Id: match.team2Id,
       name1: team1Name, name2: team2Name,
-      inningsEntries: match.guidedInnings || match.innings,
+      inningsEntries: match.guidedInnings || match.innings, winnerSide: v.winnerSide,
     });
     const chaseSide = Array.isArray(match.battingOrder) && match.battingOrder.length > 0
       ? (match.battingOrder[1] === match.team1Id ? 'team1' : 'team2')

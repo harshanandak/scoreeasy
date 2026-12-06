@@ -1,11 +1,12 @@
 // Phone evidence for the Kit Craft finish & share build (2026-12-06).
 // Renders the REAL app (dist/) in headless Chrome (windowsHide, zero visible windows),
 // seeds completed tournaments per sport, and captures:
-//   - finish screens (volleyball, cricket, kabaddi) at 390x844 and 360x780,
-//     light + dark + light-with-webfonts-blocked
-//   - the share sheet open at 390x844, light + dark
+//   - finish screens (volleyball, cricket, kabaddi, tennis-quick, test-quick) at 390x844,
+//     light + dark + light-with-webfonts-blocked for the tournament trio
+//   - the tournament Details sheet, the History details sheet, and the share sheet open at 390x844, light + dark
+//   - the Watch final share states (goals + kabaddi, via the temporary evidence harness)
 //   - the generated 1080x1350 PNG share card (via the sheet's Save PNG download)
-// Usage: bun run build && node scripts/capture-finish-share.mjs
+// Usage: VITE_SHOW_INTERNAL_ROUTES=true bun run build && node scripts/capture-finish-share.mjs
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
@@ -195,13 +196,14 @@ async function main() {
       await shot(c, w, w === 390 ? 844 : 780, 2, `finish-volleyball-long-${w}.png`);
     }
 
-    // Share sheet open (volleyball result), light + dark.
+    // Share sheet open (volleyball result), light + dark. The sheet is a MonoSheet now,
+    // so its controls live under [role="dialog"], not .sb-sheet.
     await seedAndLoad(c, base, 'volleyball', {});
     await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await evalJs(c, `[...document.querySelectorAll('button')].find(b => b.textContent.includes('Share score card')).click()`);
     await sleep(2500);
     await shot(c, 390, 844, 2, 'share-sheet-390.png');
-    await evalJs(c, `document.querySelector('.sb-sheet .sb-sheet-close').click()`);
+    await evalJs(c, `[...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent === 'Done').click()`);
     await sleep(500);
     await evalJs(c, `document.documentElement.classList.add('dark')`);
     await sleep(500);
@@ -211,7 +213,7 @@ async function main() {
 
     // The real 1080x1350 PNG via the sheet's Save PNG download.
     const { readdir } = await import('node:fs/promises');
-    await evalJs(c, `[...document.querySelectorAll('.sb-sheet button')].find(b => b.textContent.includes('Save PNG')).click()`);
+    await evalJs(c, `[...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.includes('Save PNG')).click()`);
     let png = null;
     for (let i = 0; i < 50; i++) {
       const files = (await readdir(downloads)).filter((f) => f.endsWith('.png'));
@@ -222,6 +224,74 @@ async function main() {
     const { copyFile } = await import('node:fs/promises');
     await copyFile(join(downloads, png), join(outDir, 'share-card-1080x1350.png'));
     console.log('captured share-card-1080x1350.png');
+
+    // Details sheet on the tournament result (Full scorecard / Match details).
+    await seedAndLoad(c, base, 'volleyball', {});
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await evalJs(c, `[...document.querySelectorAll('button')].find(b => b.textContent === 'Details').click()`);
+    await sleep(1500);
+    await shot(c, 390, 844, 2, 'details-volleyball-390.png');
+    await evalJs(c, `document.querySelector('.mono-sheet-backdrop-button').click()`);
+    await sleep(800);
+
+    // History details for the same tournament match (View result + Share score card).
+    await c.send('Page.navigate', { url: `${base}/` });
+    await sleep(1200);
+    await evalJs(c, `localStorage.clear(); localStorage.setItem('se_local:guest:se_volleyball', ${JSON.stringify(JSON.stringify([tournaments.volleyball]))})`);
+    await c.send('Page.navigate', { url: `${base}/history` });
+    await sleep(2500);
+    await evalJs(c, `[...document.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || '').includes('View details')).click()`);
+    await sleep(1500);
+    await shot(c, 390, 844, 2, 'history-details-390.png');
+
+    // Quick-finish screens, seeded as completed quick matches and reopened by address.
+    const quickSeeds = {
+      tennis: [{
+        id: 300, sport: 'tennis', status: 'completed', team1: 'Ana', team2: 'Bea',
+        team1Name: 'Ana', team2Name: 'Bea', format: { sets: 3 }, winner: 'Ana',
+        completedAt: '2026-12-05T18:00:00.000Z', score1: 2, score2: 0,
+        sets: [{ score1: 6, score2: 4, completed: true }, { score1: 6, score2: 2, completed: true }],
+      }],
+      test: [{
+        id: 300, sport: 'cricket', status: 'completed', team1: 'Alpha', team2: 'Beta',
+        team1Name: 'Alpha', team2Name: 'Beta', team1Id: 'A', team2Id: 'B',
+        format: { preset: 'test', players: 11, totalInnings: 4, overs: null },
+        winner: 'Alpha', winDesc: 'Won by 50 runs', completedAt: '2026-12-05T18:00:00.000Z',
+        currentInningsIndex: 3,
+        innings: [
+          { teamId: 'A', runs: 210, wickets: 10, balls: 300, allOut: true },
+          { teamId: 'B', runs: 190, wickets: 10, balls: 290, allOut: true },
+          { teamId: 'A', runs: 150, wickets: 10, balls: 200, allOut: true },
+          { teamId: 'B', runs: 120, wickets: 10, balls: 180, allOut: true },
+        ],
+      }],
+    };
+    for (const [name, matches] of Object.entries(quickSeeds)) {
+      await c.send('Page.navigate', { url: `${base}/` });
+      await sleep(1200);
+      await evalJs(c, `localStorage.clear(); localStorage.setItem('se_local:guest:se_quickmatches', ${JSON.stringify(JSON.stringify(matches))})`);
+      const route = name === 'tennis' ? '/tennis/quick?result=300' : '/cricket/quick?result=300';
+      await c.send('Page.navigate', { url: `${base}${route}` });
+      await sleep(2500);
+      await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      const region = await evalJs(c, `!!document.querySelector('[data-screen="finish"]')`);
+      if (!region) throw new Error(`${route}: finish screen did not render`);
+      await shot(c, 390, 844, 2, name === 'tennis' ? 'finish-tennis-quick-390.png' : 'finish-test-quick-390.png');
+    }
+
+    // Watch final share states via the temporary evidence harness (internal routes).
+    // Goals: open the share sheet, so the shot proves the watch trigger wires the same card.
+    await c.send('Page.navigate', { url: `${base}/showcase/evidence-watch-goals` });
+    await sleep(2500);
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await evalJs(c, `[...document.querySelectorAll('button')].find(b => b.textContent.includes('Share score card')).click()`);
+    await sleep(2500);
+    await shot(c, 390, 844, 2, 'watch-goals-390.png');
+    // Kabaddi: the full finished watch result, which carries the share trigger.
+    await c.send('Page.navigate', { url: `${base}/showcase/evidence-watch-kabaddi` });
+    await sleep(2500);
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await shot(c, 390, 844, 2, 'watch-kabaddi-390.png');
     c.close();
   } finally {
     chrome.kill();

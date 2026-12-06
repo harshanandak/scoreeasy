@@ -578,15 +578,17 @@ describe('route contracts: audit findings (open findings retain it.fails)', () =
       innings: [{ teamId: 'A', runs: 2, wickets: 10, balls: 6 }, { teamId: 'B', runs: 1, wickets: 10, balls: 6 }],
     };
     seed('se_quickmatches', [finished]);
-    const first = renderApp([`/${sport}/quick?result=300`]);
+    // History reopens results with an explicit flag; Rematch is hidden only on that flag.
+    const reopenedEntry = { pathname: `/${sport}/quick`, search: '?result=300', state: { reopened: true } };
+    const first = renderApp([reopenedEntry]);
     expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
     first.unmount();
-    renderApp([`/${sport}/quick?result=300`]);
+    renderApp([reopenedEntry]);
     expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches')))).toEqual([finished]);
     expect(localStorage.getItem(matchStorageKey(`se_quickmatch_draft_${sport}`))).toBeNull();
-    // A reopened result (from History or a refresh) never offers Rematch; the navigation
-    // row carries History and Home instead.
+    // A reopened result never offers Rematch; the navigation row carries History and
+    // Home instead.
     const reopened = screen.getByRole('region', { name: 'Match result' });
     expect(within(reopened).queryByRole('button', { name: 'Rematch' })).not.toBeInTheDocument();
     expect(within(reopened).getByRole('button', { name: 'History' })).toBeInTheDocument();
@@ -615,6 +617,35 @@ describe('route contracts: audit findings (open findings retain it.fails)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
     await waitFor(() => expect(currentRoute()).toMatch(/^\/cricket\/quick\?resume=/));
     expect(screen.getByRole('heading', { name: 'Cricket quick match' })).toBeInTheDocument();
+  });
+
+  it('a just-finished tennis quick match offers Rematch', async () => {
+    seed(`se_tennis_quick_draft_${TENNIS_ID}`, {
+      id: TENNIS_ID, sport: 'tennis', team1Name: 'Ana', team2Name: 'Bea',
+      format: { sets: 3 }, status: 'in-progress', sets: null, updatedAt: NOW_ISO, createdAt: NOW_ISO,
+      draftState: { currentSet: 2, sets: [wonTennisSet, wonTennisSet, blankTennisSet], history: [], savedAt: NOW_ISO },
+    });
+    renderApp(['/app', `/tennis/quick/live/${TENNIS_ID}`]);
+    await settleRoute();
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    await waitFor(() => expect(currentRoute()).toBe(`/tennis/quick?result=${TENNIS_ID}`));
+    expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
+    // The scorer finished here (no reopen flag), so Rematch stays.
+    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    await waitFor(() => expect(currentRoute()).toMatch(/^\/tennis\/quick\/live\//));
+  });
+
+  it('a just-finished Test quick match offers Rematch', async () => {
+    const entries = cricketFinishSeed('test-quick');
+    Object.entries(entries).forEach(([key, value]) => seed(key, value));
+    renderApp(['/app', '/cricket/quick/test-match/300']);
+    await settleRoute();
+    fireEvent.click(await screen.findByRole('button', { name: 'Four runs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save & Return' }));
+    await waitFor(() => expect(currentRoute()).toBe('/cricket/quick?result=300'));
+    expect(await screen.findByRole('region', { name: 'Match result' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    await waitFor(() => expect(currentRoute()).toMatch(/^\/cricket\/quick\/test-match\//));
   });
 
   it.each(['tennis', 'cricket'])('a completed %s quick scorer deep link opens Finish without rewriting its saved result', async sport => {

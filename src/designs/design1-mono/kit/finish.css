@@ -119,6 +119,17 @@
   letter-spacing: 0;
 }
 
+/* A multi-innings Test score shrinks instead of running under the trophy column;
+   the longest step also wraps at its spaces ("210/all &" / "150/all"), never mid-token. */
+.kit-fin-big.is-long {
+  font-size: 2.5rem;
+}
+
+.kit-fin-big.is-xlong {
+  font-size: 1.6rem;
+  white-space: normal;
+}
+
 .kit-fin-trophy {
   position: absolute;
   z-index: -1;
@@ -200,6 +211,17 @@
   gap: 6px;
   font: 800 2.2rem/1 var(--se-font-num);
   font-variant-numeric: tabular-nums;
+}
+
+.kit-fin-win.kit-fin-runner > .kit-fin-win.kit-fin-runner > .runner-score.is-long {
+  font-size: 1.6rem;
+}
+
+.kit-fin-win.kit-fin-runner > .runner-score.is-xlong {
+  font-size: 1.25rem;
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
 }
 
 /* Played once: confetti pops in (520ms spring, 40ms stagger). */
@@ -291,6 +313,17 @@
 
 .kit-fin-row-score small {
   font: 650 0.8rem/1 var(--se-font-sans);
+}
+
+.kit-fin-row-score.is-long {
+  font-size: 1.2rem;
+}
+
+.kit-fin-row-score.is-xlong {
+  font-size: 1rem;
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
 }
 
 /* ---- chips: two columns, an odd last chip or a .wide chip spans both ---- */

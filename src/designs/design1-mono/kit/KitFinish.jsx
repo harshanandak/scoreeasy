@@ -120,12 +120,23 @@ function nameSizeClass(name) {
   return '';
 }
 
+// A multi-innings Test score ("210/all & 150/all") is far wider than a set count or a
+// limited-overs total: shrink it a step (xlong also wraps at its spaces) so the numerals
+// never run under the trophy column or past the card edge. Short scores keep full size.
+function scoreSizeClass(score) {
+  const len = String(score ?? '').length;
+  if (len > 11) return 'is-xlong';
+  if (len > 6) return 'is-long';
+  return '';
+}
+
 function TeamRow({ team, prefix, label }) {
+  const sizeClass = scoreSizeClass(team.score);
   return (
     <div className="kit-fin-row" style={{ '--row-tint': `var(${prefix}-tint)`, '--row-dot': `var(${prefix}-core)` }}>
       <i aria-hidden="true" />
       <span className="kit-fin-row-name">{label ? <span className="sr-only">{label}</span> : null}{team.name}</span>
-      <span className="kit-fin-row-score">
+      <span className={`kit-fin-row-score${sizeClass ? ` ${sizeClass}` : ''}`}>
         {team.score}
         {team.unit && <small>{team.unit}</small>}
       </span>
@@ -189,6 +200,8 @@ export default function KitFinish({
   const hasSetChips = model.chips.some((chip) => chip.key.startsWith('set-'));
   const winnerCaption = winner ? (winner.unit || setCaption(sportId, winner.score, hasSetChips)) : null;
   const loserCaption = loser ? (loser.unit || setCaption(sportId, loser.score, hasSetChips)) : null;
+  const winnerScoreTier = winner ? scoreSizeClass(winner.score) : '';
+  const loserScoreTier = loser ? scoreSizeClass(loser.score) : '';
   // Only working actions reach the DOM: no handler (or a disabled flag) means no button, never
   // a dead control.
   const actions = secondary.filter((action) => action && typeof action.onClick === 'function' && !action.disabled);
@@ -217,7 +230,7 @@ export default function KitFinish({
               {winner.name}
             </h1>
             {model.detail && <p className="kit-fin-detail">{model.detail}</p>}
-            <p className="kit-fin-big">
+            <p className={winnerScoreTier ? `kit-fin-big ${winnerScoreTier}` : 'kit-fin-big'}>
               <span className="sr-only">{`${winner.name} `}</span>
               {winner.score}
               {winnerCaption && <small>{winnerCaption}</small>}
@@ -243,7 +256,7 @@ export default function KitFinish({
             }}
           >
             <span className={`runner-name ${nameSizeClass(loser.name)}`.trim()}><span className="sr-only">Runner-up: </span>{loser.name}</span>
-            <span className="runner-score">
+            <span className={loserScoreTier ? `runner-score ${loserScoreTier}` : 'runner-score'}>
               {loser.score}
               {loserCaption && <small>{loserCaption}</small>}
             </span>

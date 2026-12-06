@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { isNativeMobile } from '../../../mobile/platform';
 import { saveNativeScoreCard } from '../../../mobile/saveScoreCard';
 import { renderScoreCardImage, scoreCardFilename } from '../../../utils/scoreCardImage';
-import '../scoring/boardShell.css';
+import MonoSheet from './MonoSheet';
 import '../kit/finish.css';
 
 function ShareIcon() {
@@ -31,6 +31,10 @@ function cardText(card) {
  * The end-game share control: a full-width "Share score card" trigger that opens the Kit Craft
  * share sheet with the live 4:5 preview. The PNG renders ONCE when the sheet opens (fonts load
  * first), so tapping Share image calls navigator.share synchronously inside the user gesture.
+ *
+ * The sheet is a MonoSheet, so it joins the shared modal stack: Escape closes only the topmost
+ * sheet (the share, not a History details sheet underneath), Tab cycles inside, and focus
+ * returns to the trigger on close.
  */
 export default function ShareScoreCardButton({ card }) {
   const [open, setOpen] = useState(false);
@@ -38,8 +42,6 @@ export default function ShareScoreCardButton({ card }) {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const [notice, setNotice] = useState('');
-  const triggerRef = useRef(null);
-  const closeRef = useRef(null);
   const preparingRef = useRef(false);
 
   const model = card?.model;
@@ -51,16 +53,6 @@ export default function ShareScoreCardButton({ card }) {
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    closeRef.current?.focus();
-    const onKey = (event) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    globalThis.addEventListener('keydown', onKey);
-    return () => globalThis.removeEventListener('keydown', onKey);
-  }, [open ]);
 
   async function openSheet() {
     if (preparingRef.current) return;
@@ -88,7 +80,6 @@ export default function ShareScoreCardButton({ card }) {
   function closeSheet() {
     setOpen(false);
     setNotice('');
-    triggerRef.current?.focus();
   }
 
   // Synchronous into navigator.share: the blob rendered when the sheet opened, so file
@@ -175,37 +166,31 @@ export default function ShareScoreCardButton({ card }) {
 
   return (
     <>
-      <button ref={triggerRef} type="button" className="se-ctl fin-share" onClick={openSheet}>
+      <button type="button" className="se-ctl fin-share" onClick={openSheet}>
         <ShareIcon />
         Share score card
       </button>
-      {open && (
-        <div className="sb-sheet-layer" role="dialog" aria-modal="true" aria-labelledby="share-title">
-          <div className="sb-scrim" role="presentation" onMouseDown={closeSheet} onTouchStart={closeSheet} />
-          <div className="sb-sheet">
-            <div className="sb-sheet-head">
-              <b id="share-title">Share score card</b>
-              <button ref={closeRef} type="button" className="se-ctl sb-sheet-close" onClick={closeSheet}>Done</button>
-            </div>
-            <div className="kit-fin-level share-frame">
-              {previewUrl ? (
-                <img src={previewUrl} alt={previewLabel} />
-              ) : (
-                <p className="kit-fin-note">{preparing ? 'Preparing score card…' : 'No preview yet.'}</p>
-              )}
-            </div>
-            {notice && <p className="kit-fin-note" role="status">{notice}</p>}
-            <button type="button" className="se-go" onClick={shareImage} disabled={!blob}>
-              <ShareIcon />
-              Share image
-            </button>
-            <div className="fin-nav fin-nav-2">
-              <button type="button" className="se-ctl" onClick={savePng} disabled={!blob}>Save PNG</button>
-              <button type="button" className="se-ctl" onClick={copyText}>Copy text</button>
-            </div>
-          </div>
+      <MonoSheet open={open} onClose={closeSheet} title="Share score card">
+        <div className="kit-fin-level share-frame">
+          {previewUrl ? (
+            <img src={previewUrl} alt={previewLabel} />
+          ) : (
+            <p className="kit-fin-note">{preparing ? 'Preparing score card…' : 'No preview yet.'}</p>
+          )}
         </div>
-      )}
+        {notice && <p className="kit-fin-note" role="status">{notice}</p>}
+        <button type="button" className="se-go" onClick={shareImage} disabled={!blob}>
+          <ShareIcon />
+          Share image
+        </button>
+        <div className="fin-nav fin-nav-2">
+          <button type="button" className="se-ctl" onClick={savePng} disabled={!blob}>Save PNG</button>
+          <button type="button" className="se-ctl" onClick={copyText}>Copy text</button>
+        </div>
+        <div className="fin-nav fin-nav-1" style={{ marginTop: 8 }}>
+          <button type="button" className="se-ctl" onClick={closeSheet}>Done</button>
+        </div>
+      </MonoSheet>
     </>
   );
 }
