@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeServiceWorker } from './serviceWorker';
+import {
+  initializeServiceWorker,
+  resetServiceWorkerVisibilityStateForTests,
+  SW_VISIBILITY_CHECK_THROTTLE_MS,
+} from './serviceWorker';
 import { finishAccountStartup } from '../auth/accountStartup';
 
 const PRODUCTION = { isNative: false, isProduction: true };
@@ -90,5 +94,81 @@ describe('service worker startup', () => {
     expect(worker.register).not.toHaveBeenCalled();
     vi.stubGlobal('navigator', {});
     await expect(initializeServiceWorker(PRODUCTION)).resolves.toBeUndefined();
+  });
+});
+
+describe('service worker update handoff', () => {
+  let worker;
+  let update;
+  let postMessage;
+  let registration;
+  let visibilityStateSpy;
+
+  beforeEach(() => {
+    resetServiceWorkerVisibilityStateForTests();
+    update = vi.fn().mockResolvedValue(undefined);
+    postMessage = vi.fn();
+    registration = { update, waiting: { postMessage } };
+    worker = new EventTarget();
+    worker.register = vi.fn().mockResolvedValue(registration);
+    worker.getRegistrations = vi.fn().mockResolvedValue([]);
+    vi.stubGlobal('navigator', { serviceWorker: worker });
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
+    visibilityStateSpy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    resetServiceWorkerVisibilityStateForTests();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('tells a waiting worker to skip waiting without reloading the match', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { hostname: 'scoreeasy.app', reload });
+    await initializeServiceWorker({ isNative: false, isProduction: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(worker.register).toHaveBeenCalledExactlyOnceWith('/sw.js');
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('re-checks for a deploy when the PWA returns to the foreground', async () => {
+    vi.stubGlobal('location', { hostname: 'scoreeasy.app', reload: vi.fn() });
+    await initializeServiceWorker({ isNative: false, isProduction: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(update).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('throttles foreground update checks to once per minute', async () => {
+    expect(SW_VISIBILITY_CHECK_THROTTLE_MS).toBe(60000);
+    vi.stubGlobal('location', { hostname: 'scoreeasy.app', reload: vi.fn() });
+    await initializeServiceWorker({ isNative: false, isProduction: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    // Launch check + one throttled foreground check: the second foreground
+    // event inside the window must not hit the network again.
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores visibility changes while hidden', async () => {
+    vi.stubGlobal('location', { hostname: 'scoreeasy.app', reload: vi.fn() });
+    await initializeServiceWorker({ isNative: false, isProduction: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    visibilityStateSpy.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 });

@@ -238,7 +238,9 @@ function RootApp() {
         <LocalAuthProvider cloudAuthAvailable>
           <BrowserRouter><PublicHome /></BrowserRouter>
         </LocalAuthProvider>
-      ) : null}>
+      ) : (
+        <AppLoading compact message="Loading Score Easy" />
+      )}>
         <CloudAuthRoot convexUrl={CONVEX_URL} publishableKey={PUBLISHABLE_KEY}>
           <BrowserRouter>
             <App />

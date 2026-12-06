@@ -10,8 +10,9 @@ export default defineConfig({
     react(),
     VitePWA({
       injectRegister: false,
-      // Leave updates waiting until every tab using the old worker has closed.
-      registerType: 'prompt',
+      // New deploys take over on next navigation/refresh so installed PWAs
+      // never sit on a stale precache; scoring writes stay in localStorage.
+      registerType: 'autoUpdate',
       manifest: {
         name: 'Score Easy',
         short_name: 'ScoreEasy',
@@ -82,8 +83,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        skipWaiting: false,
-        clientsClaim: false,
+        skipWaiting: true,
+        clientsClaim: true,
         cleanupOutdatedCaches: true,
         // Keep even unvisited scorer routes available on a cold offline launch.
         globPatterns: ['index.html', 'assets/*.{js,css,woff2,svg,png,webp}'],
