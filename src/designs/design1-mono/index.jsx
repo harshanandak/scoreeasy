@@ -64,6 +64,7 @@ const MonoSetDisplayShowcase = lazy(() => import('./MonoSetDisplayShowcase'));
 const BrutalistColorShowcase = lazy(() => import('./landing-designs/BrutalistColorShowcase'));
 const DashboardShowcase = lazy(() => import('./landing/DashboardShowcase'));
 const CrashShowcase = lazy(() => import('./CrashShowcase'));
+const WatchEvidence = lazy(() => import('./live/WatchEvidence'));
 const LegalPage = lazy(() => import('./landing/LegalPage'));
 
 // Lazy-loaded auth pages (not needed for guests)
@@ -1810,6 +1811,7 @@ export default function Design1Mono() {
                     <Route path="showcase/brutalist-colors" element={<BrutalistColorShowcase />} />
                     <Route path="showcase/dashboard-variants" element={<DashboardShowcase />} />
                     <Route path="showcase/crash" element={<CrashShowcase />} />
+                    <Route path="showcase/watch-evidence" element={<WatchEvidence />} />
                   </>
                 )}
 

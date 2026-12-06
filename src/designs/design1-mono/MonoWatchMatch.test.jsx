@@ -152,9 +152,18 @@ describe('TV / Projector', () => {
     mocks.meta = META;
     renderAt('ABC123', '?hall=west&tv=1');
     const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
-    for (const side of ['A', 'B']) {
-      const team = within(board.getByRole('region', { name: META[`team${side}`].name }));
-      expect(team.getByText(String(snapshot[`points${side}`]))).toBeInTheDocument();
+    if (snapshot.sport === 'cricket') {
+      const facts = within(board.getByRole('region', { name: 'Innings facts' }));
+      const hero = within(board.getByRole('region', { name: 'Batting innings' }));
+      expect(facts.getByText(String(snapshot.pointsA))).toBeInTheDocument();
+      expect(hero.getByText(String(snapshot.pointsB))).toBeInTheDocument();
+    } else {
+      for (const side of ['A', 'B']) {
+        const serving = snapshot.servingTeam === side && snapshot.status !== 'final';
+        const name = `${META[`team${side}`].name}${serving ? ', serving' : ''}`;
+        const team = within(board.getByRole('region', { name }));
+        expect(team.getByText(String(snapshot[`points${side}`]))).toBeInTheDocument();
+      }
     }
     expect(board.getByText(detail, { exact: false })).toBeInTheDocument();
     expect(board.queryByRole('link', { name: 'Scan to follow live' })).toBeNull();
@@ -164,9 +173,57 @@ describe('TV / Projector', () => {
     expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
   });
 
+  it.each([
+    [{ isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 2 }, 'Reconnecting'],
+    [{ isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 8 }, 'Offline'],
+  ])('shows a visible neutral %s pill on TV instead of claiming live', (connection, word) => {
+    mocks.snapshot = VOLLEY_SNAPSHOT;
+    mocks.meta = META;
+    mocks.connection = connection;
+    renderAt('ABC123', '?tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(board.getByText(word)).toBeInTheDocument();
+    expect(board.queryByText('Live')).toBeNull();
+  });
+
+  it('shows the abandoned outcome in the neutral TV pill and header subline', () => {
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, status: 'final', resultType: 'abandoned' };
+    mocks.meta = META;
+    renderAt('ABC123', '?tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(board.getByText('Abandoned')).toBeInTheDocument();
+    expect(board.getByText('No result')).toBeInTheDocument();
+    expect(board.queryByText('Final')).toBeNull();
+  });
+
+  it('uses Games for badminton and table tennis, while tennis keeps its point-state footer', () => {
+    for (const sport of ['badminton', 'tabletennis']) {
+      mocks.snapshot = { ...VOLLEY_SNAPSHOT, sport, periodLabel: 'Game 2' };
+      mocks.meta = META;
+      const view = renderAt('ABC123', '?tv=1');
+      const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+      expect(board.getByText('Game 2 · Games 1–0')).toBeInTheDocument();
+      view.unmount();
+    }
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, sport: 'tennis', scorecardKind: 'tennis', periodLabel: '40-AD' };
+    mocks.meta = META;
+    renderAt('ABC123', '?tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(board.getByText('Set 2 · 40-AD')).toBeInTheDocument();
+    expect(board.queryByText(/Sets 1–0/)).toBeNull();
+  });
+
   it('shows kabaddi raid and mat state, releases the screen lock when exiting', async () => {
-    const raid = beginLiveRaid(createKabaddiMatch({ names: ['Reds', 'Blues'] }), { atMs: 1000 });
-    mocks.snapshot = { ...GOALS_SNAPSHOT, sport: 'kabaddi', scorecardKind: 'kabaddi', pointsA: 0, pointsB: 0, kabaddi: kabaddiSnapshot(raid) };
+    let raid = beginLiveRaid(createKabaddiMatch({ names: ['Reds', 'Blues'], format: { kabaddiRules: resolveKabaddiRules('standard') } }), { atMs: 1000 });
+    raid = markDefender(raid, 'B1', 'touched');
+    raid = markDefender(raid, 'B2', 'touched');
+    raid = landRaid(raid, 'safe', { atMs: 2000 });
+    raid = beginLiveRaid(raid, { atMs: 3000 });
+    raid = markDefender(raid, 'A1', 'touched');
+    raid = markDefender(raid, 'A2', 'touched');
+    raid = landRaid(raid, 'safe', { atMs: 4000 });
+    raid = beginLiveRaid(raid, { atMs: 5000 });
+    mocks.snapshot = { ...GOALS_SNAPSHOT, sport: 'kabaddi', scorecardKind: 'kabaddi', pointsA: 2, pointsB: 2, kabaddi: kabaddiSnapshot(raid) };
     mocks.meta = META;
     const release = vi.fn().mockResolvedValue(undefined);
     const request = vi.fn().mockResolvedValue({ release });
@@ -175,8 +232,10 @@ describe('TV / Projector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector view' })));
     expect(request).toHaveBeenCalledWith('screen');
-    expect(screen.getByText(/Raid 1/)).toBeInTheDocument();
-    expect(screen.getAllByText('5 on mat')).toHaveLength(2);
+    expect(screen.getByText(/Raid 3/)).toBeInTheDocument();
+    // Blues' two touch points revive the two Blues put out by the first raid.
+    expect(screen.getByRole('region', { name: 'Reds, 5 of 7 on the mat' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Blues, 7 of 7 on the mat' })).toBeInTheDocument();
     selectOption('Exit TV view');
     expect(release).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
@@ -207,7 +266,7 @@ describe('TV / Projector', () => {
     selectOption('TV / Projector view');
     const tv = within(screen.getByRole('main', { name: 'TV scoreboard' }));
     expect(tv.getByLabelText('Raid clock: 25 seconds')).toHaveTextContent('25');
-    expect(tv.getAllByText('7 on mat')).toHaveLength(2);
+    expect(tv.getAllByRole('region', { name: /7 of 7 on the mat/ })).toHaveLength(2);
   });
 });
 
@@ -302,9 +361,9 @@ describe('MonoWatchMatch', () => {
     expect(within(bug).getByText('18')).toBeInTheDocument();
     expect(within(bug).getByText('21')).toBeInTheDocument();
     // Live eyebrow present; not paused/final.
-    expect(within(bug).getByText('LIVE')).toBeInTheDocument();
-    expect(within(bug).queryByText('PAUSED')).not.toBeInTheDocument();
-    expect(within(bug).queryByText('FINAL')).not.toBeInTheDocument();
+    expect(within(bug).getByText('Live')).toBeInTheDocument();
+    expect(within(bug).queryByText('Paused')).not.toBeInTheDocument();
+    expect(within(bug).queryByText('Final')).not.toBeInTheDocument();
   });
 
   it('renders the feed from the paginated events (newest first, score-after)', () => {
@@ -371,7 +430,9 @@ describe('MonoWatchMatch', () => {
     mocks.snapshot = { ...GOALS_SNAPSHOT, status: 'final', resultType: 'abandoned' };
     mocks.meta = { ...META, sport: 'football' };
     renderAt('ABC123', '?kiosk=1');
-    expect(screen.getByText('Abandoned · no result')).toBeInTheDocument();
+    const bug = screen.getByRole('banner', { name: 'Match scorebug' });
+    expect(within(bug).getByText('Abandoned')).toBeInTheDocument();
+    expect(within(bug).getByText(/No result/)).toBeInTheDocument();
     const card = screen.getByRole('region', { name: 'Line score' });
     expect(within(card).getByText('3')).toBeInTheDocument();
     expect(within(card).getByText('2')).toBeInTheDocument();
@@ -511,7 +572,17 @@ describe('MonoWatchMatch', () => {
     renderAt();
 
     const bug = screen.getByRole('banner', { name: 'Match scorebug' });
-    expect(within(bug).getByText('PAUSED')).toBeInTheDocument();
+    expect(within(bug).getByText('Paused')).toBeInTheDocument();
+  });
+
+  it('shows the abandoned outcome in the neutral phone pill and header subline', () => {
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, status: 'final', resultType: 'abandoned' };
+    mocks.meta = META;
+    renderAt();
+    const bug = screen.getByRole('banner', { name: 'Match scorebug' });
+    expect(within(bug).getByText('Abandoned')).toBeInTheDocument();
+    expect(within(bug).getByText(/No result/)).toBeInTheDocument();
+    expect(within(bug).queryByText('Final')).toBeNull();
   });
 
   it('renders a loading skeleton while the snapshot is undefined', () => {
@@ -553,18 +624,17 @@ describe('MonoWatchMatch', () => {
     expect(screen.getByTestId('current-search').textContent).toBe(search);
   });
 
-  it.each(['Escape', 'Done', 'backdrop'])('closes the TV options with %s before leaving the broadcast', (method) => {
+  it.each(['Escape', 'backdrop'])('closes the TV options with %s before leaving the broadcast', (method) => {
     mocks.snapshot = VOLLEY_SNAPSHOT;
     mocks.meta = META;
     renderAt('ABC123', '?tv=1');
     const menu = screen.getByRole('button', { name: 'Match options' });
     fireEvent.click(menu);
     expect(menu).toHaveAttribute('aria-expanded', 'true');
-    const done = screen.getByRole('button', { name: 'Done' });
-    expect(done).toHaveFocus();
-    if (method === 'Escape') fireEvent.keyDown(done, { key: 'Escape' });
-    else if (method === 'Done') fireEvent.click(done);
-    else fireEvent.click(screen.getByRole('button', { name: 'Close match options' }));
+    const firstRow = screen.getByRole('button', { name: 'Share live score' });
+    expect(firstRow).toHaveFocus();
+    if (method === 'Escape') fireEvent.keyDown(firstRow, { key: 'Escape' });
+    else fireEvent.click(screen.getByRole('button', { name: 'Close sheet' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(menu).toHaveFocus();
     expect(menu).toHaveAttribute('aria-expanded', 'false');
@@ -618,7 +688,7 @@ describe('MonoWatchMatch', () => {
       renderAt();
 
       const bug = screen.getByRole('banner', { name: 'Match scorebug' });
-      expect(within(bug).queryByText('PAUSED')).not.toBeInTheDocument();
+      expect(within(bug).queryByText('Paused')).not.toBeInTheDocument();
 
       // Wall clock advances past the stale window, but NO new snapshot arrives.
       // Only the internal interval tick can surface PAUSED.
@@ -627,7 +697,7 @@ describe('MonoWatchMatch', () => {
         vi.advanceTimersByTime(20000);
       });
 
-      expect(within(bug).getByText('PAUSED')).toBeInTheDocument();
+      expect(within(bug).getByText('Paused')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
