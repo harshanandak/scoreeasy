@@ -35,7 +35,7 @@ function resultOf(live) {
 /* ------------------------------------------------------------------ top: header, score strip */
 
 function Header({ live, options }) {
-  const status = live.resultType === 'abandoned' || isEnded(live.phase) ? 'Final' : live.phase === 'halfTime' || live.phase === 'paused' ? 'Paused' : 'Live';
+  const status = live.resultType === 'abandoned' ? 'No result' : isEnded(live.phase) ? 'Final' : live.phase === 'halfTime' || live.phase === 'paused' ? 'Paused' : 'Live';
   return (
     <header className="kw-top">
       <SportBadge sportId="kabaddi" />

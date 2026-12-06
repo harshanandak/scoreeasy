@@ -10,6 +10,6 @@ export default function LiveStatusPill({ status, className = '' }) {
   );
 }
 LiveStatusPill.propTypes = {
-  status: PropTypes.oneOf(['Live', 'Paused', 'Final']).isRequired,
+  status: PropTypes.oneOf(['Live', 'Paused', 'Final', 'Offline', 'Reconnecting', 'Abandoned', 'No result']).isRequired,
   className: PropTypes.string,
 };

@@ -128,7 +128,7 @@ describe('boardShell.css', () => {
     expect(matches(lifts, [teamForward, cricketForward, spectatorMenu])).toEqual([true, true, false]);
     expect(matches(hairlines, [teamUndo, teamLocked, cricketUndo, teamForward])).toEqual([true, true, true, false]);
     expect(matches(reducedPresses, [teamForward, cricketForward, spectatorMenu])).toEqual([true, true, false]);
-    expect(watchCss).toMatch(/\.sb-more, \.watch-load\s*\{[^}]*border:\s*1px[^}]*box-shadow:\s*var\(--se-lift\)/s);
-    expect(watchCss).toMatch(/\.sb-more:active:not\(:disabled\), \.watch-load:active:not\(:disabled\)\s*\{[^}]*box-shadow:\s*var\(--se-lift\)/s);
+    expect(watchCss).toMatch(/:is\(\.watch-heading, \.kw-top, \.tv-controls\) \.sb-more, \.watch-load\s*\{[^}]*border:\s*1px[^}]*box-shadow:\s*var\(--se-lift\)/s);
+    expect(watchCss).toMatch(/:is\(\.watch-heading, \.kw-top, \.tv-controls\) \.sb-more:active:not\(:disabled\), \.watch-load:active:not\(:disabled\)\s*\{[^}]*box-shadow:\s*none/s);
   });
 });

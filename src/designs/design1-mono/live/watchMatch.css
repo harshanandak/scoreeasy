@@ -74,10 +74,10 @@
 .watch-option-row span { font-weight: 800; }
 .watch-option-row small { color: var(--se-color-ink-soft); font-size: .8rem; }
 .watch-option-row:active { background: var(--se-color-surface-warm); }
-.sb-more, .watch-load {
+:is(.watch-heading, .kw-top, .tv-controls) .sb-more, .watch-load {
   border: 1px solid var(--se-color-line-soft);
   box-shadow: var(--se-lift);
 }
-.sb-more:active:not(:disabled), .watch-load:active:not(:disabled) {
-  box-shadow: var(--se-lift);
+:is(.watch-heading, .kw-top, .tv-controls) .sb-more:active:not(:disabled), .watch-load:active:not(:disabled) {
+  box-shadow: none;
 }

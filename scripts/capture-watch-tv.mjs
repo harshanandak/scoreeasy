@@ -58,11 +58,11 @@ async function shot(c, w, h, mobile, file) {
   console.log(`captured ${file}`);
 }
 
-async function load(c, base, sport, state, tv, blockFonts) {
+async function load(c, base, sport, state, tv, blockFonts, extra = '') {
   await c.send('Network.enable', {});
   await c.send('Network.clearBrowserCache', {});
   await c.send('Network.setBlockedURLs', { urls: blockFonts ? ['*.woff2'] : [] });
-  await c.send('Page.navigate', { url: `${base}/showcase/watch-evidence?sport=${sport}&state=${state}${tv ? '&tv=1' : ''}` });
+  await c.send('Page.navigate', { url: `${base}/showcase/watch-evidence?sport=${sport}&state=${state}${tv ? '&tv=1' : ''}${extra}` });
   await sleep(tv ? 1800 : 1600);
   const found = await evalJs(c, tv ? `!!document.querySelector('.tv-board')` : `!!document.querySelector('.watch-pinned')`);
   if (!found) throw new Error(`${sport}/${state}${tv ? '/tv' : ''}: evidence screen did not render`);
@@ -128,6 +128,13 @@ async function main() {
       await evalJs(c, `document.querySelector('.sb-more')?.click()`);
       await sleep(500);
       await shot(c, 390, 844, true, 'watch-volleyball-options-390.png');
+      await load(c, base, 'volleyball', 'final', false, false);
+      await shot(c, 390, 844, true, 'watch-volleyball-final-390.png');
+      await load(c, base, 'volleyball', 'abandoned', false, false);
+      await shot(c, 390, 844, true, 'watch-volleyball-abandoned-390.png');
+      await shot(c, 360, 780, true, 'watch-volleyball-abandoned-360.png');
+      await load(c, base, 'volleyball', 'live', true, false, '&connection=offline');
+      await shot(c, 1280, 720, false, 'tv-volleyball-offline-1280.png');
     } else if (!process.env.ONLY_TV) {
       for (const sport of ['volleyball', 'cricket', 'kabaddi']) {
         for (const [w, h] of [[390, 844], [360, 780]]) {

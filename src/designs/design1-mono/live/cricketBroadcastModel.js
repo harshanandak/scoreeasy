@@ -64,7 +64,7 @@ export function cricketBroadcastModel(snapshot, meta) {
   const wickets = Number(wicketsText);
   const { balls, totalOvers } = oversToBalls(oversText);
   const target = targetText ? Number(targetText) : null;
-  const needed = target === null ? null : Math.max(0, target - runs);
+  const needed = target === null || target - runs <= 0 ? null : target - runs;
   const ballsLeft = totalOvers === null || balls === null ? null : Math.max(0, totalOvers * 6 - balls);
   const oppositionRuns = oppositionSide ? snapshot[`points${oppositionSide}`] : null;
 
@@ -82,7 +82,7 @@ export function cricketBroadcastModel(snapshot, meta) {
     target,
     needed,
     ballsLeft,
-    rrr: ballsLeft ? (needed * 6) / ballsLeft : null,
+    rrr: needed !== null && ballsLeft ? (needed * 6) / ballsLeft : null,
     chasePercent: target ? Math.min(100, Math.max(0, (runs / target) * 100)) : null,
     oppositionSide,
     oppositionName: oppositionSide ? names[oppositionSide] : null,

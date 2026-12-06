@@ -14,9 +14,9 @@ import './watchMatch.css';
 
 const NOW = 100000;
 const META = {
-  volleyball: { teamA: { name: 'Chennai Challengers', color: '#bb0012' }, teamB: { name: 'Mumbai Mavericks', color: '#1d4ccc' } },
-  cricket: { teamA: { name: 'Chennai CC', color: '#bb0012' }, teamB: { name: 'Mumbai CC', color: '#1d4ccc' } },
-  kabaddi: { teamA: { name: 'Chennai Raiders', color: '#bb0012' }, teamB: { name: 'Mumbai Warriors', color: '#1d4ccc' } },
+  volleyball: { teamA: { name: 'Chennai Challengers' }, teamB: { name: 'Mumbai Mavericks' } },
+  cricket: { teamA: { name: 'Chennai CC' }, teamB: { name: 'Mumbai CC' } },
+  kabaddi: { teamA: { name: 'Chennai Raiders' }, teamB: { name: 'Mumbai Warriors' } },
 };
 
 function navigation() {
@@ -27,16 +27,23 @@ function navigation() {
 }
 
 function snapshotFor(sport, state) {
+  const abandoned = state === 'abandoned';
+  const finished = state === 'final';
+  const status = abandoned ? 'final' : state;
+  const resultType = abandoned ? 'abandoned' : finished ? 'decided' : 'undecided';
   if (sport === 'cricket') {
     return {
-      sport, scorecardKind: 'cricket', status: state, pointsA: 168, pointsB: 142, setsA: 0, setsB: 0,
+      sport, scorecardKind: 'cricket', status, resultType, pointsA: 168, pointsB: 142, setsA: 0, setsB: 0,
       setScores: [], currentUnit: 2, periodLabel: 'Mumbai CC 142/3 (16.4 ov) · Target 169', lastEventAt: NOW,
     };
   }
   return {
-    sport, scorecardKind: 'sets', status: state, pointsA: state === 'final' ? 25 : 18, pointsB: state === 'final' ? 23 : 16,
-    setsA: state === 'final' ? 3 : 1, setsB: 1, setScores: [{ a: 25, b: 21 }, { a: 22, b: 25 }],
-    servingTeam: 'A', currentUnit: 3, periodLabel: 'Set 3', lastEventAt: NOW,
+    sport, scorecardKind: 'sets', status, resultType, pointsA: finished ? 25 : 18, pointsB: finished ? 23 : 16,
+    setsA: finished ? 3 : 1, setsB: 1,
+    setScores: finished
+      ? [{ a: 25, b: 21 }, { a: 22, b: 25 }, { a: 25, b: 20 }, { a: 25, b: 23 }]
+      : [{ a: 25, b: 21 }, { a: 22, b: 25 }],
+    servingTeam: 'A', currentUnit: finished ? 4 : 3, periodLabel: finished ? 'Set 4' : 'Set 3', lastEventAt: NOW,
   };
 }
 
@@ -91,6 +98,6 @@ export default function WatchEvidence() {
   const snapshot = snapshotFor(sport, state);
   const options = <SpectatorOptions buttonRef={{ current: null }} token="EVIDENCE" teamA={meta.teamA.name} teamB={meta.teamB.name} tv={tv} onSwitchView={() => {}} />;
   const match = useMemo(() => (sport === 'kabaddi' ? kabaddiMatch(meta) : null), [sport]);
-  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} now={NOW} options={options} connectionStatus="online" />;
+  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} now={NOW} options={options} connectionStatus={params.get('connection') || 'online'} />;
   return <PhoneEvidence sport={sport} state={state} />;
 }

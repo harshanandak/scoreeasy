@@ -27,8 +27,7 @@ describe('BroadcastTeams sets cards', () => {
     const { container } = render(<BroadcastTeams snapshot={SETS_SNAPSHOT} meta={META} />);
     expect(container.querySelectorAll('.broadcast-team-fixed')).toHaveLength(2);
     expect(container.querySelectorAll('.broadcast-detail')).toHaveLength(2);
-    expect(screen.queryByText(/^Serving$/)).toBeNull();
-    expect(screen.queryByText(/serving/i, { selector: '.broadcast-detail' })).toBeNull();
+    expect(container).not.toHaveTextContent(/serving/i);
   });
 
   it.each(['live', 'paused'])('puts the watermark only on the serving team while %s', (status) => {
@@ -84,6 +83,16 @@ describe('cricketBroadcastModel', () => {
     expect(model.totalOvers).toBeNull();
     expect(model.ballsLeft).toBeNull();
     expect(model.rrr).toBeNull();
+  });
+
+  it('hides NEED once the batting side has reached its target', () => {
+    const reached = { ...snapshot, pointsB: 170, periodLabel: 'Mumbai Mavericks 170/3 (18.2 ov) · Target 169' };
+    const model = cricketBroadcastModel(reached, META);
+    expect(model.needed).toBeNull();
+    render(<BroadcastTeams snapshot={reached} meta={META} />);
+    const hero = screen.getByRole('region', { name: 'Batting innings' });
+    expect(within(hero).queryByText(/NEED/)).toBeNull();
+    expect(within(hero).getByText(/Target 169/)).toBeInTheDocument();
   });
 });
 

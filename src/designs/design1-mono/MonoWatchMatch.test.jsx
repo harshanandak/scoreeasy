@@ -153,8 +153,10 @@ describe('TV / Projector', () => {
     renderAt('ABC123', '?hall=west&tv=1');
     const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
     if (snapshot.sport === 'cricket') {
-      expect(board.getByText(String(snapshot.pointsA), { exact: false })).toBeInTheDocument();
-      expect(board.getByText(String(snapshot.pointsB), { exact: false })).toBeInTheDocument();
+      const facts = within(board.getByRole('region', { name: 'Innings facts' }));
+      const hero = within(board.getByRole('region', { name: 'Batting innings' }));
+      expect(facts.getByText(String(snapshot.pointsA))).toBeInTheDocument();
+      expect(hero.getByText(String(snapshot.pointsB))).toBeInTheDocument();
     } else {
       for (const side of ['A', 'B']) {
         const serving = snapshot.servingTeam === side && snapshot.status !== 'final';
@@ -171,9 +173,57 @@ describe('TV / Projector', () => {
     expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
   });
 
+  it.each([
+    [{ isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 2 }, 'Reconnecting'],
+    [{ isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 8 }, 'Offline'],
+  ])('shows a visible neutral %s pill on TV instead of claiming live', (connection, word) => {
+    mocks.snapshot = VOLLEY_SNAPSHOT;
+    mocks.meta = META;
+    mocks.connection = connection;
+    renderAt('ABC123', '?tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(board.getByText(word)).toBeInTheDocument();
+    expect(board.queryByText('Live')).toBeNull();
+  });
+
+  it('shows the abandoned outcome in the neutral TV pill and header subline', () => {
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, status: 'final', resultType: 'abandoned' };
+    mocks.meta = META;
+    renderAt('ABC123', '?tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(board.getByText('Abandoned')).toBeInTheDocument();
+    expect(board.getByText('No result')).toBeInTheDocument();
+    expect(board.queryByText('Final')).toBeNull();
+  });
+
+  it('uses Games for badminton and table tennis, while tennis keeps its point-state footer', () => {
+    for (const sport of ['badminton', 'tabletennis']) {
+      mocks.snapshot = { ...VOLLEY_SNAPSHOT, sport, periodLabel: 'Game 2' };
+      mocks.meta = META;
+      const view = renderAt('ABC123', '?tv=1');
+      const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+      expect(board.getByText('Game 2 · Games 1–0')).toBeInTheDocument();
+      view.unmount();
+    }
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, sport: 'tennis', scorecardKind: 'tennis', periodLabel: '40-AD' };
+    mocks.meta = META;
+    renderAt('ABC123', '?tv=1');
+    const board = within(screen.getByRole('main', { name: 'TV scoreboard' }));
+    expect(board.getByText('Set 2 · 40-AD')).toBeInTheDocument();
+    expect(board.queryByText(/Sets 1–0/)).toBeNull();
+  });
+
   it('shows kabaddi raid and mat state, releases the screen lock when exiting', async () => {
-    const raid = beginLiveRaid(createKabaddiMatch({ names: ['Reds', 'Blues'] }), { atMs: 1000 });
-    mocks.snapshot = { ...GOALS_SNAPSHOT, sport: 'kabaddi', scorecardKind: 'kabaddi', pointsA: 0, pointsB: 0, kabaddi: kabaddiSnapshot(raid) };
+    let raid = beginLiveRaid(createKabaddiMatch({ names: ['Reds', 'Blues'], format: { kabaddiRules: resolveKabaddiRules('standard') } }), { atMs: 1000 });
+    raid = markDefender(raid, 'B1', 'touched');
+    raid = markDefender(raid, 'B2', 'touched');
+    raid = landRaid(raid, 'safe', { atMs: 2000 });
+    raid = beginLiveRaid(raid, { atMs: 3000 });
+    raid = markDefender(raid, 'A1', 'touched');
+    raid = markDefender(raid, 'A2', 'touched');
+    raid = landRaid(raid, 'safe', { atMs: 4000 });
+    raid = beginLiveRaid(raid, { atMs: 5000 });
+    mocks.snapshot = { ...GOALS_SNAPSHOT, sport: 'kabaddi', scorecardKind: 'kabaddi', pointsA: 2, pointsB: 2, kabaddi: kabaddiSnapshot(raid) };
     mocks.meta = META;
     const release = vi.fn().mockResolvedValue(undefined);
     const request = vi.fn().mockResolvedValue({ release });
@@ -182,8 +232,9 @@ describe('TV / Projector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'TV / Projector view' })));
     expect(request).toHaveBeenCalledWith('screen');
-    expect(screen.getByText(/Raid 1/)).toBeInTheDocument();
-    expect(screen.getAllByRole('region', { name: /5 of 7 on the mat/ })).toHaveLength(2);
+    expect(screen.getByText(/Raid 3/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Reds, 5 of 7 on the mat' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Blues, 5 of 7 on the mat' })).toBeInTheDocument();
     selectOption('Exit TV view');
     expect(release).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Match options' })).toHaveFocus();
@@ -378,7 +429,9 @@ describe('MonoWatchMatch', () => {
     mocks.snapshot = { ...GOALS_SNAPSHOT, status: 'final', resultType: 'abandoned' };
     mocks.meta = { ...META, sport: 'football' };
     renderAt('ABC123', '?kiosk=1');
-    expect(screen.getByText('Abandoned · no result')).toBeInTheDocument();
+    const bug = screen.getByRole('banner', { name: 'Match scorebug' });
+    expect(within(bug).getByText('Abandoned')).toBeInTheDocument();
+    expect(within(bug).getByText(/No result/)).toBeInTheDocument();
     const card = screen.getByRole('region', { name: 'Line score' });
     expect(within(card).getByText('3')).toBeInTheDocument();
     expect(within(card).getByText('2')).toBeInTheDocument();
@@ -519,6 +572,16 @@ describe('MonoWatchMatch', () => {
 
     const bug = screen.getByRole('banner', { name: 'Match scorebug' });
     expect(within(bug).getByText('Paused')).toBeInTheDocument();
+  });
+
+  it('shows the abandoned outcome in the neutral phone pill and header subline', () => {
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, status: 'final', resultType: 'abandoned' };
+    mocks.meta = META;
+    renderAt();
+    const bug = screen.getByRole('banner', { name: 'Match scorebug' });
+    expect(within(bug).getByText('Abandoned')).toBeInTheDocument();
+    expect(within(bug).getByText(/No result/)).toBeInTheDocument();
+    expect(within(bug).queryByText('Final')).toBeNull();
   });
 
   it('renders a loading skeleton while the snapshot is undefined', () => {

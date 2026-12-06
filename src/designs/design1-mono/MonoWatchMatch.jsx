@@ -93,7 +93,7 @@ export function PinnedScorebug({ snapshot, meta, now, options }) {
   const paused = status === 'paused' || (clock
     ? clock.startedAt == null || clock.phase !== 'playing'
     : now - snapshot.lastEventAt > STALE_MS);
-  const statusWord = final ? 'Final' : paused ? 'Paused' : 'Live';
+  const statusWord = isAbandoned(snapshot) ? 'Abandoned' : final ? 'Final' : paused ? 'Paused' : 'Live';
   const badge = statusWord.toUpperCase();
   const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'games' : 'sets';
   let period = periodLabel || (sport.engine === 'sets' ? `${snapshot.setsA}–${snapshot.setsB} ${unit}` : '');
@@ -103,6 +103,7 @@ export function PinnedScorebug({ snapshot, meta, now, options }) {
       clock.startedAt == null ? 'paused' : formatPeriodClock(clockRemaining(clock, now));
     period = [period, time].filter(Boolean).join(' · ');
   }
+  if (isAbandoned(snapshot)) period = [period, 'No result'].filter(Boolean).join(' · ');
   return (
     <header aria-label="Match scorebug" className="watch-score">
       <p className="sr-only" aria-live="polite" aria-atomic="true">

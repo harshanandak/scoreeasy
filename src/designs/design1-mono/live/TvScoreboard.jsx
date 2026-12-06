@@ -12,7 +12,8 @@ import LiveStatusPill from './LiveStatusPill';
 import './tvScoreboard.css';
 
 function statusLabel(snapshot, kabaddi, now) {
-  if (isAbandoned(snapshot) || snapshot.status === 'final' || isEnded(kabaddi?.phase)) return 'Final';
+  if (isAbandoned(snapshot)) return 'Abandoned';
+  if (snapshot.status === 'final' || isEnded(kabaddi?.phase)) return 'Final';
   if (snapshot.status === 'paused' || kabaddi?.phase === 'paused' || kabaddi?.phase === 'halfTime') return 'Paused';
   const clock = snapshot.periodClock;
   if (clock) return clock.phase === 'playing' && clock.startedAt != null ? 'Live' : 'Paused';
@@ -42,29 +43,28 @@ function matchContext(snapshot, kabaddi, now, meta) {
       : formatPeriodClock(clockRemaining(clock, now));
     return [[periodLabel, time].filter(Boolean).join(' \u00b7 ')];
   }
+  if (snapshot.sport === 'tennis') return [[`Set ${currentUnit}`, periodLabel].filter(Boolean).join(' \u00b7 ')];
   if (getSportById(snapshot.sport)?.engine === 'sets') {
     const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'Game' : 'Set';
-    const first = [periodLabel || `${unit} ${currentUnit}`, `Sets ${snapshot.setsA}\u2013${snapshot.setsB}`].filter(Boolean).join(' \u00b7 ');
+    const first = [periodLabel || `${unit} ${currentUnit}`, `${unit}s ${snapshot.setsA}\u2013${snapshot.setsB}`].filter(Boolean).join(' \u00b7 ');
     const history = (snapshot.setScores || []).map((set, index) => `${unit} ${index + 1} ${set.a}\u2013${set.b}`).join(' \u00b7 ');
     return [first, history].filter(Boolean);
   }
-  if (snapshot.sport === 'tennis') return [[`Set ${currentUnit}`, periodLabel].filter(Boolean).join(' \u00b7 ')];
   return [periodLabel].filter(Boolean);
 }
 
 export default function TvScoreboard({ snapshot, meta, match, now, options, connectionStatus }) {
   const sport = getSportById(snapshot.sport);
   const kabaddi = match ? liveNow(match, now) : null;
-  const status = statusLabel(snapshot, kabaddi, now);
+  const status = connectionStatus === 'offline' ? 'Offline' : connectionStatus === 'reconnecting' ? 'Reconnecting' : statusLabel(snapshot, kabaddi, now);
   return (
     <main className="tv-board watch-wash" aria-label="TV scoreboard" style={sportIdentityVars(snapshot.sport)}>
       <header className="tv-header">
         <div className="tv-identity"><SportBadge sportId={snapshot.sport} />
-          <div><span className="tv-brand"><BrandMark size={18} /> Score Easy</span><h1>{sport.name}</h1></div>
+          <div><span className="tv-brand"><BrandMark size={18} /> Score Easy</span><h1>{sport.name}</h1>{isAbandoned(snapshot) && <p className="tv-subline">No result</p>}</div>
         </div>
         <div className="tv-controls">
           <LiveStatusPill status={status} className="tv-status" />
-          {connectionStatus !== 'online' && <span className="sr-only">{connectionStatus === 'reconnecting' ? 'Reconnecting to live updates' : 'Offline; scores may be out of date'}</span>}
           {options}
         </div>
       </header>
