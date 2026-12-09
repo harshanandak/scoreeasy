@@ -93,7 +93,7 @@
   // actions that end a raid and flip who's raiding — used to reconstruct raider
   // identity per past event for the spectator's raid log/dots (nothing in the
   // event itself records who was raiding when it happened).
-  var RAID_END_ACTIONS = { raidPoint: 1, bonus: 1, tackle: 1, superTackle: 1, emptyRaid: 1 };
+  var RAID_END_ACTIONS = { raidPoint: 1, bonus: 1, tackle: 1, superTackle: 1, emptyRaid: 1, resolveRaid: 1 };
   // Replays this module's own reducers so a no-op event (e.g. a rejected bonus) never
   // counts as a raid.
   function raidHistory(match) {
@@ -110,6 +110,59 @@
     });
     return log;
   }
+
+  // Normalizes raid payloads: legacy raidPoint carried a bare touch count
+  // (number, default 1); resolveRaid carries { touches, bonus } built up in the
+  // scorer UI and resolved as ONE event (bonus availability is judged on the
+  // mat as it stood before the touches are applied).
+  function raidParts(payload, defaultTouches) {
+    if (typeof payload === 'number') return { touches: Math.max(0, Math.floor(payload) || 0), bonus: false };
+    if (payload && typeof payload === 'object') {
+      var t = Math.floor(Number(payload.touches));
+      return { touches: isNaN(t) || t < 0 ? defaultTouches : t, bonus: !!payload.bonus };
+    }
+    return { touches: defaultTouches, bonus: false };
+  }
+  function resolveRaidSnap(snap, touches, bonusWanted) {
+    var s = copySnap(snap);
+    var raider = s.raidingTeam, def = 1 - raider;
+    var bonusOk = !!bonusWanted && bonusAvailable(snap);
+    var outs = putOut(s, def, touches);
+    var bonusPts = bonusOk ? 1 : 0;
+    s.points[raider] += outs + bonusPts;
+    var parts = [];
+    if (bonusWanted) parts.push(bonusOk ? 'bonus +1' : 'bonus unavailable');
+    if (touches > 0) parts.push('raid +' + outs);
+    if (outs + bonusPts > 0) {
+      s.empties[raider] = 0;
+    } else if (isDoOrDie(snap)) {
+      s.points[def] += 1;
+      putOut(s, raider, 1);
+      s.empties[raider] = 0;
+      parts = ['do-or-die fail · ' + teamTag(def) + ' +1'];
+    } else {
+      s.empties[raider] += 1;
+      if (!parts.length) parts.push('empty raid');
+    }
+    var label = teamTag(raider) + ' ' + parts.join(' · ') + applyAllOut(s);
+    endRaid(s);
+    return { snap: s, label: label };
+  }
+
+  // Scorer-only raid build-up (bonus toggled + touch count picked before the
+  // raid is resolved): UI state, never snapshot/event state, so undo/replay only
+  // ever see the single resolveRaid event. Keyed by match; discarded when the
+  // raiding team has moved on.
+  var pendingRaidByMatch = {};
+  function pendingRaidFor(matchId, snap) {
+    var p = pendingRaidByMatch[matchId];
+    if (!p || p.raidingTeam !== snap.raidingTeam) {
+      p = { raidingTeam: snap.raidingTeam, touches: 0, bonus: false };
+      pendingRaidByMatch[matchId] = p;
+    }
+    return p;
+  }
+  function clearPendingRaid(matchId) { delete pendingRaidByMatch[matchId]; }
 
   function initSnap() {
     return {
@@ -132,15 +185,14 @@
       return { snap: s, label: 'Raid on' };
     },
     raidPoint: function (snap, cfg, payload) {
-      var s = copySnap(snap);
-      var touches = payload || 1;
-      var raider = s.raidingTeam, def = 1 - raider;
-      var outs = putOut(s, def, touches); // can't touch out more defenders than are on the mat
-      s.points[raider] += outs;
-      s.empties[raider] = 0;
-      var label = teamTag(raider) + ' raid +' + outs + applyAllOut(s);
-      endRaid(s);
-      return { snap: s, label: label };
+      var parts = raidParts(payload, 1);
+      return resolveRaidSnap(snap, parts.touches, parts.bonus);
+    },
+    // Built-up raid resolution: bonus + touches in one atomic, undoable event.
+    // A 0-touch/+no-bonus resolution is an empty raid (do-or-die rules apply).
+    resolveRaid: function (snap, cfg, payload) {
+      var parts = raidParts(payload, 0);
+      return resolveRaidSnap(snap, parts.touches, parts.bonus);
     },
     bonus: function (snap, cfg, payload) {
       // engine owns the 6-on-mat rule: an ineligible bonus awards nothing and leaves the
@@ -304,21 +356,33 @@
         doOrDie ? h('span', { style: 'color:#6b7a72;font-weight:600' }, ' · do-or-die') : null
       );
 
-      function gridCell(bg, color, boxShadow, big, small, onclick) {
-        return h('div', {
+      function gridCell(bg, color, boxShadow, big, small, onclick, extraAttrs) {
+        var attrs = {
           style: 'border-radius:14px;background:' + bg + ';' + (color ? 'color:' + color + ';' : '') +
             (boxShadow ? 'box-shadow:' + boxShadow + ';' : '') + 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer',
           onclick: onclick,
-        },
+        };
+        if (extraAttrs) Object.keys(extraAttrs).forEach(function (k) { attrs[k] = extraAttrs[k]; });
+        return h('div', attrs,
           h('span', { style: 'font-family:\'DM Mono\',monospace;font-size:20px;font-weight:600' }, big),
           h('span', { style: 'font-size:8px;font-weight:700;letter-spacing:.12em' }, small)
         );
       }
-      var superCell = gridCell('#fff', null, '0 1px 2px rgba(20,40,30,.08)', '+2', 'SUPER TACKLE', function () { api.dispatch('superTackle'); });
+      var superCell = gridCell('#fff', null, '0 1px 2px rgba(20,40,30,.08)', '+2', 'SUPER TACKLE', function () { clearPendingRaid(match.id); api.dispatch('superTackle'); });
       if (!superArmed) superCell.style.opacity = '.4'; // only worth 2 with <=3 defenders
       var bonusOk = bonusAvailable(snap);
-      var bonusCell = gridCell('#fff', null, '0 1px 2px rgba(20,40,30,.08)', '+1', bonusOk ? 'BONUS' : 'BONUS · NEEDS 6 ON MAT',
-        bonusOk ? function () { api.dispatch('bonus'); } : null);
+      // Build-up state for this raid (UI-only): BONUS toggles, TOUCH/count picker
+      // set the touch count; nothing dispatches until End raid resolves it all.
+      var pending = pendingRaidFor(match.id, snap);
+      var maxTouches = snap.onMat[defIdx];
+      if (pending.touches > maxTouches) pending.touches = maxTouches;
+      if (!bonusOk) pending.bonus = false;
+      function setPending(patch) {
+        Object.keys(patch).forEach(function (k) { pending[k] = patch[k]; });
+        SE.render();
+      }
+      var bonusCell = gridCell(pending.bonus ? '#e7f4ee' : '#fff', pending.bonus ? '#12936a' : null, '0 1px 2px rgba(20,40,30,.08)', '+1', bonusOk ? (pending.bonus ? 'BONUS ✓' : 'BONUS') : 'BONUS · NEEDS 6 ON MAT',
+        bonusOk ? function () { setPending({ bonus: !pending.bonus }); } : null, { 'data-raid-bonus': '1' });
       if (!bonusOk) {
         bonusCell.style.opacity = '.4';
         bonusCell.style.cursor = 'not-allowed';
@@ -326,17 +390,49 @@
         bonusCell.setAttribute('data-disabled', 'bonus');
       }
       var grid = h('div', { style: 'flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:7px;padding:4px 13px 0' },
-        gridCell('#e7f4ee', '#12936a', null, '+1', 'RAID POINT', function () { api.dispatch('raidPoint', 1); }),
-        gridCell('#fff', null, '0 1px 2px rgba(20,40,30,.08)', superArmed ? '+2' : '+1', 'TACKLE', function () { api.dispatch('tackle'); }),
+        gridCell('#e7f4ee', '#12936a', null, pending.touches > 0 ? '+' + pending.touches : '+1', pending.touches > 0 ? 'TOUCH ×' + pending.touches : 'TOUCH',
+          function () { setPending({ touches: Math.min(maxTouches, pending.touches + 1) }); }, { 'data-raid-touch': '1' }),
+        gridCell('#fff', null, '0 1px 2px rgba(20,40,30,.08)', superArmed ? '+2' : '+1', 'TACKLE', function () { clearPendingRaid(match.id); api.dispatch('tackle'); }),
         bonusCell,
         superCell
       );
 
+      // Inline touch-count picker + the single explicit action that resolves the
+      // built raid (bonus + touches together) as one event.
+      var countChips = [0, 1, 2, 3, 4].map(function (n) {
+        var on = pending.touches === n;
+        var enabled = n <= maxTouches;
+        return h('div', {
+          'data-raid-count': String(n),
+          style: 'flex:1;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;cursor:pointer;' +
+            (on ? 'background:#12936a;color:#fff' : 'background:#fff;border:1.5px solid #e4e9e5;color:#46554d') +
+            (enabled ? '' : ';opacity:.4;cursor:not-allowed'),
+          onclick: enabled ? function () { setPending({ touches: n }); } : null,
+        }, String(n));
+      });
+      var pickerRow = h('div', { style: 'flex:none;display:flex;align-items:center;gap:7px;padding:8px 13px 0' },
+        h('span', { style: 'font-size:9px;font-weight:700;letter-spacing:.1em;color:#6b7a72;flex:none' }, 'TOUCHES'),
+        countChips
+      );
+      var builtParts = [];
+      if (pending.bonus && bonusOk) builtParts.push('bonus +1');
+      else if (pending.bonus) builtParts.push('bonus unavailable');
+      if (pending.touches > 0) builtParts.push(pending.touches + (pending.touches === 1 ? ' touch' : ' touches'));
+      var resolveBtn = h('div', {
+        'data-resolve-raid': '1',
+        style: 'flex:none;height:40px;margin:7px 13px 0;border-radius:13px;background:#12936a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 10px 18px -10px rgba(18,147,106,.7)',
+        onclick: function () {
+          var payload = { touches: pending.touches, bonus: pending.bonus };
+          clearPendingRaid(match.id);
+          api.dispatch('resolveRaid', payload);
+        },
+      }, builtParts.length ? 'End raid · ' + builtParts.join(' · ') : 'End raid');
+
       var row2 = h('div', { style: 'flex:none;display:flex;gap:7px;padding:8px 13px 0' },
         h('div', { style: 'flex:1;height:38px;border-radius:13px;background:#fdeceb;color:#d64f43;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer',
-          onclick: function () { api.dispatch('allOut'); } }, 'All out +2'),
+          onclick: function () { clearPendingRaid(match.id); api.dispatch('allOut'); } }, 'All out +2'),
         h('div', { style: 'flex:1;height:38px;border-radius:13px;border:1.5px solid #e4e9e5;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#46554d;cursor:pointer',
-          onclick: function () { api.dispatch('emptyRaid'); } }, 'Empty raid')
+          onclick: function () { clearPendingRaid(match.id); api.dispatch('emptyRaid'); } }, 'Empty raid')
       );
 
       function pill3(label, onclick) {
@@ -346,19 +442,19 @@
         }, label);
       }
       var row3 = h('div', { style: 'flex:none;display:flex;gap:7px;padding:8px 13px 0' },
-        pill3('⇄ Switch raid', function () { api.dispatch('switchRaid'); }),
+        pill3('⇄ Switch raid', function () { clearPendingRaid(match.id); api.dispatch('switchRaid'); }),
         pill3(snap.running ? '⏸ Pause' : '▶ Resume', function () { api.dispatch('clockToggle', Date.now()); }),
         pill3('Time out', function () { api.dispatch('timeout'); })
       );
 
       var primaryBtn = snap.half === 1
         ? h('div', { style: 'flex:1;height:44px;border-radius:14px;background:#12936a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 10px 18px -10px rgba(18,147,106,.7);cursor:pointer',
-            onclick: function () { api.dispatch('nextHalf', Date.now()); } }, 'Half-time ✓')
+            onclick: function () { clearPendingRaid(match.id); api.dispatch('nextHalf', Date.now()); } }, 'Half-time ✓')
         : h('div', { style: 'flex:1;height:44px;border-radius:14px;background:#12936a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 10px 18px -10px rgba(18,147,106,.7);cursor:pointer',
-            onclick: function () { api.end(computeResult(snap, teams)); } }, 'End match');
+            onclick: function () { clearPendingRaid(match.id); api.end(computeResult(snap, teams)); } }, 'End match');
       var bottomRow = h('div', { style: 'flex:none;display:flex;gap:7px;padding:8px 13px 0' },
         h('div', { style: 'width:64px;height:44px;border-radius:14px;background:#eef1ee;display:flex;align-items:center;justify-content:center;font-size:16px;color:#46554d;cursor:pointer',
-          onclick: function () { api.undo(); } }, '↩'),
+          onclick: function () { clearPendingRaid(match.id); api.undo(); } }, '↩'),
         primaryBtn
       );
 
@@ -374,6 +470,8 @@
           teamPanel(0), raidCircle, teamPanel(1)),
         banner,
         grid,
+        pickerRow,
+        resolveBtn,
         row2,
         row3,
         bottomRow,
@@ -440,7 +538,10 @@
       var hist = raidHistory(match);
       var last10 = hist.slice(-10);
       var scoreCounts = [0, 0];
-      last10.forEach(function (r) { if (r.action === 'raidPoint' || r.action === 'bonus') scoreCounts[r.raider] += 1; });
+      last10.forEach(function (r) {
+        if (r.action === 'raidPoint' || r.action === 'bonus') scoreCounts[r.raider] += 1;
+        else if (r.action === 'resolveRaid' && /raid \+|bonus \+1/.test(String(r.label || ''))) scoreCounts[r.raider] += 1;
+      });
       var lead = scoreCounts[0] === scoreCounts[1] ? -1 : (scoreCounts[0] > scoreCounts[1] ? 0 : 1);
 
       var raidsHeader = h('div', { style: 'display:flex;align-items:center;justify-content:space-between' },

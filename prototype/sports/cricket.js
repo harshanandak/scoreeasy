@@ -37,23 +37,42 @@
   function deliveryTotal(runs, extra) {
     return (extra === 'wide' || extra === 'noball') ? 1 + runs : runs;
   }
-  function chipLabel(runs, isWicket, extra) {
+  function chipLabel(runs, isWicket, extra, wicket) {
     var t = deliveryTotal(runs, extra);
-    if (extra === 'wide') return (t > 1 ? t : '') + 'wd';
-    if (extra === 'noball') return (t > 1 ? t : '') + 'nb';
-    if (extra === 'bye') return (t > 1 ? t : '') + 'b';
-    if (extra === 'legbye') return (t > 1 ? t : '') + 'lb';
+    var wSuffix = isWicket ? 'W' : '';
+    if (extra === 'wide') return (t > 1 ? t : '') + 'wd' + wSuffix;
+    if (extra === 'noball') return (t > 1 ? t : '') + 'nb' + wSuffix;
+    if (extra === 'bye') return (t > 1 ? t : '') + 'b' + wSuffix;
+    if (extra === 'legbye') return (t > 1 ? t : '') + 'lb' + wSuffix;
     if (isWicket) return 'W';
     return String(runs);
   }
+  function wicketKindLabel(kind) {
+    var map = { stumped: 'stumped', runOut: 'run out', 'run-out': 'run out', bowled: 'bowled', caught: 'caught', lbw: 'lbw', hitWicket: 'hit wicket', obstructing: 'obstructing field' };
+    return map[kind] || String(kind || 'run out');
+  }
+  // Normalizes wicket details carried in a delivery payload: { wicket:true,
+  // wicketKind/kind, outBatter/out: 'striker'|'nonStriker'|slot }. Aliases are
+  // accepted so older/hand-written payloads replay the same way.
+  function wicketDetail(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    var w = payload.wicket;
+    var kind = (w && typeof w === 'object' ? w.kind || w.wicketKind : null) || payload.wicketKind || payload.kind || null;
+    var on = w === true || (w && typeof w === 'object') || !!kind;
+    if (!on) return null;
+    var out = (w && typeof w === 'object' ? (w.out != null ? w.out : w.outBatter) : null);
+    if (out == null) out = payload.outBatter != null ? payload.outBatter : payload.out;
+    return { kind: kind || 'runOut', out: out == null ? 'striker' : out };
+  }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-  function ballLabel(runs, isWicket, extra) {
+  function ballLabel(runs, isWicket, extra, wicket) {
     var t = deliveryTotal(runs, extra);
-    if (extra === 'wide') return runs === 4 ? 'Wide to the boundary +' + t : 'Wide +' + t;
-    if (extra === 'noball') return runs ? 'No-ball +1 · ' + plural(runs, 'run', 'runs') + ' off the bat' : 'No-ball +1';
-    if (extra === 'bye') return (runs === 1 ? 'Bye' : 'Byes') + ' +' + runs;
-    if (extra === 'legbye') return (runs === 1 ? 'Leg bye' : 'Leg byes') + ' +' + runs;
-    if (isWicket) return 'WICKET!';
+    var wSuffix = isWicket && wicket ? ' · WICKET ' + wicketKindLabel(wicket.kind) : '';
+    if (extra === 'wide') return (runs === 4 && !isWicket ? 'Wide to the boundary +' + t : 'Wide +' + t) + wSuffix;
+    if (extra === 'noball') return (runs ? 'No-ball +1 · ' + plural(runs, 'run', 'runs') + ' off the bat' : 'No-ball +1') + wSuffix;
+    if (extra === 'bye') return ((runs === 1 ? 'Bye' : 'Byes') + ' +' + runs) + wSuffix;
+    if (extra === 'legbye') return ((runs === 1 ? 'Leg bye' : 'Leg byes') + ' +' + runs) + wSuffix;
+    if (isWicket) return wicket ? 'WICKET ' + wicketKindLabel(wicket.kind) + '!' : 'WICKET!';
     if (runs === 4) return 'FOUR!';
     if (runs === 6) return 'SIX!';
     if (runs === 0) return 'Dot ball';
@@ -66,7 +85,7 @@
   // (over doesn't advance); runs off a no-ball go to the batter; wide runs are all wides;
   // byes/leg-byes are legal balls faced by the striker but credited to neither batter nor
   // bowler; odd runs run rotate strike, and so does the end of an over.
-  function applyBall(snap, cfg, runs, isWicket, extra) {
+  function applyBall(snap, cfg, runs, isWicket, extra, wicket) {
     var s = clone(snap);
     var idx = s.inningsIdx;
     var inn = s.innings[idx];
@@ -82,13 +101,20 @@
     if (extra !== 'wide') striker.b += 1;              // a wide is not a ball faced
     if (!extra || extra === 'noball') striker.r += runs; // off the bat
     if (isWicket) {
+      // Who is out: 'striker' (default, e.g. stumped), 'nonStriker' (run out at
+      // the other end), or a crease slot 0/1 if the payload carried one. The
+      // dismissed batter's slot is replaced by the incoming batter before the
+      // completed-runs strike rotation below.
+      var outRaw = wicket && wicket.out != null ? wicket.out : 'striker';
+      var outIdx = outRaw === 0 || outRaw === 1 ? outRaw
+        : (String(outRaw).toLowerCase().indexOf('non') === 0 ? 1 - inn.strike : inn.strike);
       inn.wickets += 1;
       inn.curOverWicket = true;
-      inn.fallOfWickets.push({ score: inn.runs, overs: oversStr(inn.balls + (legal ? 1 : 0)) });
-      inn.bat[inn.strike] = { r: 0, b: 0 }; // new batter takes strike
+      inn.fallOfWickets.push({ score: inn.runs, overs: oversStr(inn.balls + (legal ? 1 : 0)), kind: wicket ? wicket.kind : null, out: outIdx });
+      inn.bat[outIdx] = { r: 0, b: 0 };
     }
     if (runs % 2 === 1) inn.strike = 1 - inn.strike;
-    inn.thisOver.push(chipLabel(runs, isWicket, extra));
+    inn.thisOver.push(chipLabel(runs, isWicket, extra, wicket));
     if (legal) {
       inn.balls += 1;
       if (inn.balls % BALLS_PER_OVER === 0) {
@@ -106,7 +132,7 @@
       s.inningsIdx = 1;
       s.innings[1] = freshInnings(1);
     }
-    return { snap: s, label: ballLabel(runs, isWicket, extra) };
+    return { snap: s, label: ballLabel(runs, isWicket, extra, wicket) };
   }
 
   // Runs attached to an extra, clamped to what the pending-extra grid offers. Older events
@@ -117,12 +143,19 @@
     return EXTRA_RUNS[extra].indexOf(n) >= 0 ? n : EXTRA_RUNS[extra][0];
   }
   function extraAction(extra) {
-    return function (snap, cfg, payload) { return applyBall(snap, cfg, extraRuns(extra, payload), false, extra); };
+    return function (snap, cfg, payload) {
+      var w = wicketDetail(payload);
+      return applyBall(snap, cfg, extraRuns(extra, payload), !!w, extra, w);
+    };
   }
 
   var ACTIONS = {
     runs: function (snap, cfg, payload) { return applyBall(snap, cfg, payload.runs, false, null); },
-    wicket: function (snap, cfg) { return applyBall(snap, cfg, 0, true, null); },
+    wicket: function (snap, cfg, payload) {
+      var w = wicketDetail(payload);
+      var runs = payload && typeof payload.runs === 'number' ? payload.runs : 0;
+      return applyBall(snap, cfg, runs, true, null, w);
+    },
     // one event per delivery: payload { runs } comes from the pending-extra run grid.
     wide: extraAction('wide'),
     noball: extraAction('noball'),
@@ -153,7 +186,7 @@
      volleyball.js's exemplar porting style) ---------- */
   function ballChip(c) {
     var bg = '#fff', color = '#14201a', shadow = '0 1px 2px rgba(20,40,30,.08)', weight = 400, size = 10;
-    if (c === 'W') { bg = '#fdeceb'; color = '#d64f43'; shadow = 'none'; weight = 700; size = 9; }
+    if (c === 'W' || /(wd|nb|b|lb)W$/.test(c)) { bg = '#fdeceb'; color = '#d64f43'; shadow = 'none'; weight = 700; size = 9; }
     else if (c === '4' || c === '6') { bg = '#e7f4ee'; color = '#12936a'; shadow = 'none'; weight = 700; }
     else if (/(wd|nb|b|lb)$/.test(c)) { bg = '#f7efdb'; color = '#b98a1d'; shadow = 'none'; weight = 700; size = 9; }
     return h('span', {
@@ -185,7 +218,7 @@
       var marker = oversStr(snap.innings[snap.inningsIdx].balls);
       var res = fn(snap, match.config, ev.payload);
       snap = res.snap;
-      if (ev.action === 'wicket') out.push({ marker: marker, label: res.label, kind: 'wicket' });
+      if (ev.action === 'wicket' || (ev.payload && wicketDetail(ev.payload))) out.push({ marker: marker, label: res.label, kind: 'wicket' });
       else if (ev.action === 'runs' && ev.payload && (ev.payload.runs === 4 || ev.payload.runs === 6)) {
         out.push({ marker: marker, label: res.label, kind: ev.payload.runs === 6 ? 'six' : 'four' });
       }
@@ -202,6 +235,10 @@
   // per-match pending extra on the scorer (WD/NB/B/LB tapped, awaiting its runs) — UI-only,
   // never in the snapshot: the delivery is committed as ONE event once the runs are picked.
   var pendingExtra = {};
+  // Per-match wicket choice for the armed extra (UI-only, like pendingExtra):
+  // {kind:null|'stumped'|'runOut', out:'striker'|'nonStriker'} — folded into the
+  // same delivery event when the runs are picked, never a second event.
+  var pendingWicket = {};
   var extraCommittedAt = {}; // double-tap guard: swallow a run tap right after an extra commit
 
   SE.registerSport({
@@ -309,7 +346,7 @@
         ) : null
       );
 
-      var legalCount = inn.thisOver.filter(function (c) { return !/(wd|nb)$/.test(c); }).length;
+      var legalCount = inn.thisOver.filter(function (c) { return !/(wd|nb)W?$/.test(c); }).length;
       var empties = [];
       for (var i = 0; i < Math.max(0, BALLS_PER_OVER - legalCount); i++) empties.push(emptyChip());
       var lastWkt = inn.fallOfWickets.length ? inn.fallOfWickets[inn.fallOfWickets.length - 1] : null;
@@ -356,13 +393,47 @@
         bye: ['BYE', 'legal ball · to neither batter nor bowler · how many?'],
         legbye: ['LEG BYE', 'legal ball · to neither batter nor bowler · how many?'],
       };
-      function setPending(x) { if (x) pendingExtra[match.id] = x; else delete pendingExtra[match.id]; SE.render(); }
+      function pendingWicketFor(extra) {
+        var w = pendingWicket[match.id];
+        if (!w || w.extra !== extra) { w = { extra: extra, kind: null, out: 'striker' }; pendingWicket[match.id] = w; }
+        return w;
+      }
+      function setPending(x) {
+        if (x) { pendingExtra[match.id] = x; pendingWicket[match.id] = { extra: x, kind: null, out: 'striker' }; }
+        else { delete pendingExtra[match.id]; delete pendingWicket[match.id]; }
+        SE.render();
+      }
       function commitExtra(n) {
         if (pendingExtra[match.id] !== pending) return; // already committed
+        var w = pendingWicketFor(pending);
         delete pendingExtra[match.id];
+        delete pendingWicket[match.id];
         extraCommittedAt[match.id] = Date.now();
-        api.dispatch(pending, { runs: n });
+        var payload = { runs: n };
+        if (w.kind) { payload.wicket = true; payload.wicketKind = w.kind; payload.outBatter = w.out; }
+        api.dispatch(pending, payload);
       }
+      function wicketBtn(label, kind, outVal, active) {
+        var attrs = {
+          'data-extra-wicket': kind || 'none',
+          style: 'flex:1;min-width:0;height:36px;border-radius:12px;border:1.5px solid ' + (active ? '#d64f43' : '#e4e9e5') + ';background:' + (active ? '#fdeceb' : '#fff') + ';display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:' + (active ? 700 : 600) + ';color:' + (active ? '#d64f43' : '#46554d') + ';cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+          onclick: function () { var w = pendingWicketFor(pending); w.kind = kind; if (outVal) w.out = outVal; SE.render(); },
+        };
+        if (outVal) attrs['data-extra-out'] = outVal;
+        return h('div', attrs, label);
+      }
+      var wPending = pending ? pendingWicketFor(pending) : null;
+      var wicketRow = pending ? h('div', { style: 'flex:none;display:flex;flex-direction:column;gap:7px' },
+        h('div', { style: 'display:flex;gap:7px' },
+          wicketBtn('No wicket', null, null, !wPending.kind),
+          pending === 'wide' ? wicketBtn('Stumped', 'stumped', null, wPending.kind === 'stumped') : null,
+          wicketBtn('Run out', 'runOut', wPending.kind === 'runOut' ? wPending.out : 'striker', wPending.kind === 'runOut')
+        ),
+        wPending.kind === 'runOut' ? h('div', { style: 'display:flex;gap:7px' },
+          wicketBtn('Striker out', 'runOut', 'striker', wPending.out === 'striker'),
+          wicketBtn('Non-striker out', 'runOut', 'nonStriker', wPending.out === 'nonStriker')
+        ) : null
+      ) : null;
       function pendingCell(n) {
         var total = deliveryTotal(n, pending);
         var sub = pending === 'wide' ? (n === 4 ? 'BOUNDARY · ' : '') + total + ' WD'
@@ -389,6 +460,7 @@
             onclick: function () { setPending(null); },
           }, 'Cancel')
         ),
+        wicketRow,
         h('div', { style: 'flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:7px' },
           EXTRA_RUNS[pending].map(pendingCell))
       ) : null;
@@ -427,7 +499,7 @@
       );
 
       var bottomRow = h('div', { style: 'flex:none;display:flex;gap:7px;padding:8px 13px 0' },
-        h('div', { style: 'width:64px;height:44px;border-radius:14px;background:#eef1ee;display:flex;align-items:center;justify-content:center;font-size:16px;color:#46554d;cursor:pointer', onclick: function () { delete pendingExtra[match.id]; api.undo(); } }, '↩'),
+        h('div', { style: 'width:64px;height:44px;border-radius:14px;background:#eef1ee;display:flex;align-items:center;justify-content:center;font-size:16px;color:#46554d;cursor:pointer', onclick: function () { delete pendingExtra[match.id]; delete pendingWicket[match.id]; api.undo(); } }, '↩'),
         h('div', { style: 'flex:1;height:44px;border-radius:14px;background:#12936a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 10px 18px -10px rgba(18,147,106,.7);cursor:pointer', onclick: function () { api.dispatch('endInnings'); } }, 'End innings ⋯')
       );
 

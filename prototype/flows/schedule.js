@@ -153,7 +153,7 @@
             h('div', { style: 'font-size:13px;font-weight:700' }, g.title),
             h('div', { class: 'mono', style: 'font-size:11px;color:#6b7a72' }, g.when || 'time TBD — sits in Upcoming')
           ),
-          h('span', { style: 'background:#e7f4ee;color:#12936a;border-radius:99px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer', onclick: function () { SE.nav('#/setup/' + g.sport); } }, 'Start'),
+          h('span', { style: 'background:#e7f4ee;color:#12936a;border-radius:99px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer', onclick: function () { SE.nav('#/setup/' + g.sport + '/' + i); } }, 'Start'),
           h('span', { style: 'font-size:12px;color:#9aa8a0;cursor:pointer;padding:4px', onclick: function () { SE.store.update(function (st) { st.scheduled.splice(i, 1); }); } }, '✕')
         );
       })

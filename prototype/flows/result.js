@@ -37,9 +37,18 @@
     var shareLabel = h('span', null, 'Share card ↗');
     function share() {
       var text = t0 + ' vs ' + t1 + ' — ' + result.summary;
-      function flash() { shareLabel.textContent = 'Copied ✓'; setTimeout(function () { shareLabel.textContent = 'Share card ↗'; }, 1400); }
-      try { navigator.clipboard.writeText(text).then(flash, flash); }
-      catch (e) { flash(); }
+      var flashTimer = null;
+      function flash(msg) {
+        shareLabel.textContent = msg;
+        if (flashTimer) clearTimeout(flashTimer);
+        flashTimer = setTimeout(function () { shareLabel.textContent = 'Share card ↗'; }, 1400);
+      }
+      function copied() { flash('Copied ✓'); }
+      function failed() { flash('Copy failed ✕'); }
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') { failed(); return; }
+        navigator.clipboard.writeText(text).then(copied, failed);
+      } catch (e) { failed(); }
     }
 
     root.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;background:#f4f6f3;color:#14201a' },
@@ -149,6 +158,23 @@
       onclick: function () { SE.nav('#/setup/' + m.sport); }
     }, 'Edit setup ›');
 
+    // A scheduled rematch carries the (possibly swapped) team order and a copy of
+    // the match config, so Start on the Upcoming/Home entry seeds setup from them
+    // instead of reopening generic setup with sample teams and defaultConfig.
+    function scheduleRematch(match, teams, when) {
+      var config = match.config ? JSON.parse(JSON.stringify(match.config)) : {};
+      var storedTeams = teams.map(function (t) { return { name: t.name }; });
+      SE.store.update(function (st) {
+        st.scheduled.push({
+          sport: match.sport,
+          title: storedTeams[0].name + ' vs ' + storedTeams[1].name,
+          when: when,
+          teams: storedTeams,
+          config: config,
+        });
+      });
+    }
+
     var rec = h2h(names[0], names[1]);
     var wa = rec[names[0]] || 0, wb = rec[names[1]] || 0;
     var h2hNote = !(wa + wb) ? 'First meeting — head-to-head starts here'
@@ -186,7 +212,7 @@
           style: 'background:#12936a;color:#fff;border-radius:16px;padding:14px 0;text-align:center;font-size:15px;font-weight:700;box-shadow:0 12px 22px -12px rgba(18,147,106,.7);cursor:pointer',
           onclick: function () {
             var teams = swapped ? [{ name: names[1] }, { name: names[0] }] : [{ name: names[0] }, { name: names[1] }];
-            var id = SE.newMatch(m.sport, teams, m.config);
+            var id = SE.newMatch(m.sport, teams, m.config ? JSON.parse(JSON.stringify(m.config)) : {});
             SE.nav('#/score/' + id);
           }
         }, 'Play now'),
@@ -197,7 +223,7 @@
               var when = prompt('When? e.g. Sun 4 PM', '');
               if (when == null) return;
               var teams = swapped ? [{ name: names[1] }, { name: names[0] }] : [{ name: names[0] }, { name: names[1] }];
-              SE.store.update(function (st) { st.scheduled.push({ sport: m.sport, title: teams[0].name + ' vs ' + teams[1].name, when: when }); });
+              scheduleRematch(m, teams, when);
               SE.nav('#/schedule');
             }
           }, 'Schedule'),
@@ -205,7 +231,7 @@
             style: 'flex:1;background:#f4f6f3;border-radius:14px;padding:11px 0;text-align:center;font-size:12px;font-weight:700;color:#6b7a72;cursor:pointer',
             onclick: function () {
               var teams = swapped ? [{ name: names[1] }, { name: names[0] }] : [{ name: names[0] }, { name: names[1] }];
-              SE.store.update(function (st) { st.scheduled.push({ sport: m.sport, title: teams[0].name + ' vs ' + teams[1].name, when: '' }); });
+              scheduleRematch(m, teams, '');
               SE.nav('#/schedule');
             }
           }, 'Later, no time')
