@@ -1107,7 +1107,7 @@ export default function MonoCricketLiveScore() {
           </div>
         )}
         {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        <BoardHeader title={presetLabel || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={[presetLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
           isLive={live.isLive} onFinish={() => saveMatch()} />
         <BoardOptionsSheet id="cricket-tournament-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}

@@ -51,7 +51,7 @@ export default function CricketScoringPad({
 
   if (pendingExtraLabel && onPendingExtraRuns) {
     return (
-      <section className="big5 cricket-aggregate-pad" aria-labelledby={labelId}>
+      <section className="big5" aria-labelledby={labelId}>
         <div className="big5-caption">
           <h2 id={labelId}>Runs off the {pendingExtraLabel} (off the bat or byes)</h2>
           {freeHit && <span className="ck-freehit" data-testid="freehit-badge">FREE HIT</span>}
@@ -76,7 +76,7 @@ export default function CricketScoringPad({
 
   return (
     <>
-      <section className="big5 cricket-aggregate-pad" aria-labelledby={labelId}>
+      <section className="big5" aria-labelledby={labelId}>
         <div className="big5-caption">
           <h2 id={labelId}>Score this ball</h2>
           {freeHit && <span className="ck-freehit" data-testid="freehit-badge">FREE HIT</span>}
