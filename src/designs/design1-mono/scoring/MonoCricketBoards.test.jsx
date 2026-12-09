@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { cricketFinishSeed } from '../../../test/cricketFinishFixtures';
 import { deriveTeamColours } from '../../../lib/teamColour';
+import { loadSportTournaments } from '../../../utils/storage';
 import Limited from './MonoCricketLiveScore';
 import Test from './MonoCricketTestLiveScore';
 
@@ -80,5 +81,44 @@ describe('aggregate cricket boards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByRole('menuitem', { name: 'Declare innings' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'End as draw' })).toBeInTheDocument();
+  });
+
+  it('stores O(1) ballLogLength instead of cloning full ballLog per snapshot and advances caption on a wide after an over boundary', async () => {
+    let now = 1000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+      now += 250;
+      return now;
+    });
+    try {
+      mount(false, match => {
+        match.draftState.innings = 1;
+        match.draftState.battingTeam = 1;
+        match.draftState.scores.team1 = { runs: 0, balls: 0, wickets: 0 };
+        match.draftState.scores.team2 = { runs: 0, balls: 0, wickets: 0 };
+        match.draftState.history = [];
+        match.draftState.ballLog = [];
+      });
+      await screen.findByText('Alpha batting');
+      for (let i = 0; i < 6; i++) {
+        fireEvent.click(screen.getByRole('button', { name: '0 runs' }));
+      }
+      expect(document.querySelector('.ck-over-caption strong')).toHaveTextContent('Over 1');
+
+      // Wide after 6 legal balls belongs to Over 2.
+      fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'None' }));
+      expect(document.querySelector('.ck-over-caption strong')).toHaveTextContent('Over 2');
+      expect(document.querySelector('.ck-over-caption small')).toHaveTextContent('1 run');
+
+      const stored = loadSportTournaments('se_cricket')[0].matches[0].draftState;
+      expect(stored.history.length).toBeGreaterThan(0);
+      for (const snap of stored.history) {
+        expect(snap.ballLog).toBeUndefined();
+        expect(typeof snap.ballLogLength).toBe('number');
+      }
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

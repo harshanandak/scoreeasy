@@ -1,5 +1,5 @@
 import { CricketAggregateHero, CricketOpposition, CricketOverStrip } from './MonoCricketGuidedScorer';
-import { summariseOver } from '../../../utils/cricketOverSummary';
+import { resolveOverNumber, summariseOver } from '../../../utils/cricketOverSummary';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import CricketScoringPad from './CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
@@ -289,13 +289,14 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     return 'Scores level';
   };
 
-  // Save snapshot
+  // Save snapshot (store O(1) ballLogLength instead of cloning the full ballLog
+  // into every snapshot, avoiding O(N^2) draft growth in long Test matches).
   const saveSnapshot = () => {
     setHistory(prev => [...prev, {
       innings: structuredClone(innings),
       currentInningsIndex,
       followOnEnforced,
-      ballLog: structuredClone(ballLog),
+      ballLogLength: ballLog.length,
     }].slice(-100));
     setHasChanges(true);
   };
@@ -468,6 +469,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     setCurrentInningsIndex(last.currentInningsIndex);
     setFollowOnEnforced(last.followOnEnforced);
     if (Array.isArray(last.ballLog)) setBallLog(last.ballLog);
+    else if (typeof last.ballLogLength === 'number') setBallLog(prev => prev.slice(0, last.ballLogLength));
     else setBallLog(prev => prev.slice(0, -1));
     setHistory(prev => prev.slice(0, -1));
   };
@@ -678,13 +680,15 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       savedAt: new Date().toISOString(),
     };
     if (isQuickMatch) {
-      saveQuickMatch({ ...match, draftState, status: 'in-progress' });
+      const ok = saveQuickMatch({ ...match, draftState, status: 'in-progress' });
+      if (!ok) setSaveWarning('Save failed - storage may be full. Export your data.');
     } else if (tournament) {
       const storageKey = sportConfig?.storageKey || 'se_cricket';
       const updatedTournament = updateMatchInTournament(tournament, matchId, m => ({
         ...m, draftState, status: 'in-progress',
       }));
-      saveSportTournament(storageKey, updatedTournament);
+      const ok = saveSportTournament(storageKey, updatedTournament);
+      if (!ok) setSaveWarning('Save failed - storage may be full. Export your data.');
     }
   }, [innings, currentInningsIndex, followOnEnforced, terminalSnapshot, scoringStarted, ballLog]);
 
@@ -857,9 +861,6 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     ? getTeamTotal(oppositionId) - (getTeamTotal(currentInning.teamId) - currentInning.runs) + 1
     : null;
   const overSummary = summariseOver(ballLog.filter((e) => e.inningsIndex === currentInningsIndex));
-  const displayOverNumber = currentInning.balls > 0 && currentInning.balls % 6 === 0
-    ? currentInning.balls / 6
-    : Math.floor(currentInning.balls / 6) + 1;
 
   return (
     <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={currentInning.teamId === team2Id ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
@@ -932,7 +933,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
             score={oppositionScore}
             overs={oppositionOvers} />
           <p className="cricket-untracked">Score only · no player names</p>
-          <CricketOverStrip overNumber={displayOverNumber} runs={overSummary.runs} pips={overSummary.pips}
+          <CricketOverStrip overNumber={resolveOverNumber(currentInning.balls, overSummary)} runs={overSummary.runs} pips={overSummary.pips}
             emptySlots={Math.max(0, 6 - overSummary.legalInOver)} />
         </section>
 

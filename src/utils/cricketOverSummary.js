@@ -54,3 +54,18 @@ export function summariseOver(deliveries, ballsPerOver = 6) {
     lastEntry: deliveries.length > 0 ? deliveries[deliveries.length - 1] : null,
   };
 }
+
+// Truthful over number for a live innings even when a legacy/resumed draft has
+// only a trailing slice of ballLog: at an exact over boundary, show the just-
+// completed over only while the strip holds those 6 legal balls (never after a
+// wide/no-ball has already started the next over).
+export function resolveOverNumber(totalLegalBalls, overSummary, ballsPerOver = 6) {
+  if (
+    totalLegalBalls > 0 &&
+    totalLegalBalls % ballsPerOver === 0 &&
+    overSummary.legalInOver === ballsPerOver
+  ) {
+    return totalLegalBalls / ballsPerOver;
+  }
+  return Math.floor(totalLegalBalls / ballsPerOver) + 1;
+}

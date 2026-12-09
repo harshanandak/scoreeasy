@@ -1,5 +1,5 @@
 import { CricketAggregateHero, CricketOpposition, CricketOverStrip } from './MonoCricketGuidedScorer';
-import { summariseOver } from '../../../utils/cricketOverSummary';
+import { resolveOverNumber, summariseOver } from '../../../utils/cricketOverSummary';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isLimitedOversMatchDecided } from '../../../utils/cricketCalculations';
 import CricketScoringPad from './CricketScoringPad.jsx';
@@ -310,7 +310,8 @@ export default function MonoCricketLiveScore() {
     : 1;
   const powerplayPhase = format && showOvers ? getPowerplayPhase(format, currentOver) : null;
 
-  // Save history snapshot
+  // Save history snapshot (store O(1) ballLogLength + last entry instead of
+  // cloning the full ballLog into every snapshot, avoiding O(N^2) draft growth).
   const saveSnapshot = () => {
     setHistory(prev => [...prev, {
       timestamp: Date.now(),
@@ -318,7 +319,8 @@ export default function MonoCricketLiveScore() {
       battingTeam,
       innings,
       freeHit,
-      ballLog: structuredClone(ballLog),
+      ballLogLength: ballLog.length,
+      ballLogLast: ballLog.length ? { ...ballLog[ballLog.length - 1] } : null,
     }].slice(-100));
     setHasChanges(true);
   };
@@ -533,8 +535,17 @@ export default function MonoCricketLiveScore() {
     setInnings(last.innings);
     setFreeHit(last.freeHit || false);
     setPendingExtra(null);
-    if (Array.isArray(last.ballLog)) setBallLog(last.ballLog);
-    else setBallLog(prev => prev.slice(0, -1));
+    if (Array.isArray(last.ballLog)) {
+      setBallLog(last.ballLog);
+    } else if (typeof last.ballLogLength === 'number') {
+      setBallLog(prev => {
+        const sliced = prev.slice(0, last.ballLogLength);
+        if (last.ballLogLast && sliced.length > 0) sliced[sliced.length - 1] = last.ballLogLast;
+        return sliced;
+      });
+    } else {
+      setBallLog(prev => prev.slice(0, -1));
+    }
     setHistory(prev => prev.slice(0, -1));
   };
 
@@ -546,7 +557,8 @@ export default function MonoCricketLiveScore() {
       superOver: structuredClone(superOver),
       superOverPendingExtra,
       superOverPhase,
-      ballLog: structuredClone(superOverBallLog),
+      ballLogLength: superOverBallLog.length,
+      ballLogLast: superOverBallLog.length ? { ...superOverBallLog[superOverBallLog.length - 1] } : null,
     }].slice(-100));
   };
 
@@ -561,8 +573,17 @@ export default function MonoCricketLiveScore() {
     setSuperOver(last.superOver);
     setSuperOverPendingExtra(last.superOverPendingExtra || null);
     setSuperOverPhase(last.superOverPhase);
-    if (Array.isArray(last.ballLog)) setSuperOverBallLog(last.ballLog);
-    else setSuperOverBallLog(prev => prev.slice(0, -1));
+    if (Array.isArray(last.ballLog)) {
+      setSuperOverBallLog(last.ballLog);
+    } else if (typeof last.ballLogLength === 'number') {
+      setSuperOverBallLog(prev => {
+        const sliced = prev.slice(0, last.ballLogLength);
+        if (last.ballLogLast && sliced.length > 0) sliced[sliced.length - 1] = last.ballLogLast;
+        return sliced;
+      });
+    } else {
+      setSuperOverBallLog(prev => prev.slice(0, -1));
+    }
     setSuperOverHistory(prev => prev.slice(0, -1));
   };
 
@@ -1091,9 +1112,6 @@ export default function MonoCricketLiveScore() {
     : <><b>{currentScore.balls}</b>{format.maxBalls ? <> / {format.maxBalls} balls</> : <> balls</>}</>;
 
   const overSummary = summariseOver(ballLog.filter((e) => e.innings === innings && e.battingTeam === battingTeam));
-  const displayOverNumber = currentScore.balls > 0 && currentScore.balls % 6 === 0
-    ? currentScore.balls / 6
-    : Math.floor(currentScore.balls / 6) + 1;
   const runsNeeded = target !== null ? Math.max(0, target + 1 - currentScore.runs) : null;
   const ballsLeft = target !== null && totalBalls !== Infinity
     ? Math.max(0, totalBalls - currentScore.balls)
@@ -1179,7 +1197,7 @@ export default function MonoCricketLiveScore() {
           <CricketOpposition name={otherName} score={innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : null}
             overs={innings === 2 ? (showOvers ? `${ballsToOvers(otherScore.balls)} ov` : `${otherScore.balls} balls`) : null} />
           <p className="cricket-untracked">Score only · no player names</p>
-          <CricketOverStrip overNumber={displayOverNumber} runs={overSummary.runs} pips={overSummary.pips}
+          <CricketOverStrip overNumber={resolveOverNumber(currentScore.balls, overSummary)} runs={overSummary.runs} pips={overSummary.pips}
             emptySlots={Math.max(0, 6 - overSummary.legalInOver)} ballsLabel={!showOvers} />
         </section>
 
