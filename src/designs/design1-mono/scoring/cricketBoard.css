@@ -244,7 +244,7 @@
   flex: 1 1 auto;
   display: grid;
   grid-template-rows: auto minmax(128px, 236px) auto;
-  align-content: start;
+  align-content: end;
   gap: 8px;
   padding-top: 4px;
 }
