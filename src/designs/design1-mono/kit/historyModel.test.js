@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayScore, groupByMonth, latestMonthSummary, monthLabel, quickMatchScore, sportCounts, UNDATED, winnerSide } from './historyModel';
+import { displayScore, groupByMonth, latestMonthSummary, monthLabel, quickMatchScore, resolveEntryWinner, sportCounts, UNDATED, winnerSide } from './historyModel';
 
 const at = (y, m, d) => new Date(y, m - 1, d, 12).toISOString();
 const NOW = new Date(2026, 9, 23, 12).getTime();
@@ -61,6 +61,24 @@ describe('historyModel', () => {
     expect(winnerSide({ team1: 'A', team2: 'B', winner: 'tie' })).toBeNull();
     expect(winnerSide({ team1: 'A', team2: 'B', winner: 'C' })).toBeNull();
     expect(winnerSide({ team1: 'Same', team2: 'Same', winner: 'Same' })).toBeNull();
+  });
+
+  it('resolves one winner for every source: tokens normalize, names pass, score fills a missing winner', () => {
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'draw' })).toBe('Draw');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'TIE' })).toBe('Tie');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'B' })).toBe('B');
+    // No stored winner (older or account records): the score decides, never a blank.
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', score: '25 - 22' })).toBe('A');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', score: '164/6 vs 158/9' })).toBe('A');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', score: '2 - 2' })).toBe('Draw');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', score1: 1, score2: 3 })).toBe('B');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B' })).toBeNull();
+    // A stored winner always beats the score, and abandoned entries have none.
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'B', score: '25 - 22' })).toBe('B');
+    expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'A', score: '25 - 22', resultType: 'abandoned' })).toBeNull();
+    // The bold side follows the same resolver, so rows and details agree.
+    expect(winnerSide({ team1: 'A', team2: 'B', score: '25 - 22' })).toBe('a');
+    expect(winnerSide({ team1: 'A', team2: 'B', score: '2 - 2' })).toBeNull();
   });
 });
 

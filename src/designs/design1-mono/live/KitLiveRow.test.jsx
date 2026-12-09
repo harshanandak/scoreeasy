@@ -28,7 +28,7 @@ function renderRow(item = base, now = NOW) {
 describe('KitLiveRow', () => {
   it('renders the badge, team colour dots, score column, shared status pill and detail line', () => {
     renderRow();
-    const row = screen.getByRole('link', { name: 'Watch live: Reds versus Blues' });
+    const row = screen.getByRole('link', { name: 'Watch live: Reds versus Blues, Reds 1 set 18, Blues 1 set 16' });
     expect(row).toHaveClass('kit-live-row');
     expect(row).toHaveAttribute('href', '/live/TOK1');
     expect(row.querySelector('.kit-badge')).toBeInTheDocument();
@@ -45,6 +45,17 @@ describe('KitLiveRow', () => {
     const colours = deriveTeamColours('#ff0000', '#0000ff');
     expect(row.style.getPropertyValue('--team-a-core')).toBe(colours.A.core);
     expect(row.style.getPropertyValue('--team-b-core')).toBe(colours.B.core);
+  });
+
+  it("puts each side's sets and points into the accessible name; sports without sets keep bare numbers", () => {
+    renderRow({ ...base, sport: 'football', scorecardKind: 'goals', setsA: 1, setsB: 2, pointsA: 3, pointsB: 2 });
+    expect(screen.getByRole('link', { name: 'Watch live: Reds versus Blues, Reds 3, Blues 2' })).toBeInTheDocument();
+  });
+
+  it('omits missing scores from the accessible name instead of inventing zeros', () => {
+    renderRow({ ...base, pointsA: undefined, setsA: undefined });
+    const row = screen.getByRole('link', { name: 'Watch live: Reds versus Blues, Reds, Blues 1 set 16' });
+    expect(row).toBeInTheDocument();
   });
 
   it.each([[90000, 'Live', '.kit-live-status'], [90001, 'Paused', '.kit-live-paused']])(

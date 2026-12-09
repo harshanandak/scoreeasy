@@ -1,6 +1,16 @@
 // Day labels shared by Kit list rows (Home's Recent, History).
 const DAY_MS = 864e5;
 
+/** "18.05.26" (DD.MM.YY), or "--" when the value has no date. The one short-date shape Kit list/detail screens share. */
+export function formatShortDate(value) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '--';
+  const day = parsed.getDate().toString().padStart(2, '0');
+  const month = (parsed.getMonth() + 1).toString().padStart(2, '0');
+  const year = parsed.getFullYear().toString().slice(-2);
+  return `${day}.${month}.${year}`;
+}
+
 /** "Today", "Yesterday", a weekday inside the week, else "12 Oct". */
 export function relativeDay(time, now = Date.now()) {
   if (time === null) return '';

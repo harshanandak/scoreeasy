@@ -40,6 +40,17 @@ function TeamLine({ item, side }) {
     </div>
   );
 }
+
+function teamScoreLabel(item, side) {
+  const name = item[`team${side}`]?.name;
+  const points = item[`points${side}`];
+  const units = item[`sets${side}`];
+  const parts = [name];
+  if (hasUnitScore(item) && finite(units)) parts.push(unitCountLabel(item.sport, units));
+  if (finite(points)) parts.push(String(points));
+  return parts.filter(Boolean).join(' ');
+}
+
 TeamLine.propTypes = { item: PropTypes.object.isRequired, side: PropTypes.oneOf(['A', 'B']).isRequired };
 
 export default function KitLiveRow({ item, now }) {
@@ -54,8 +65,12 @@ export default function KitLiveRow({ item, now }) {
   const detail = [sportName, item.periodLabel, age].filter(Boolean);
   const names = [item.teamA?.name, item.teamB?.name].filter(Boolean);
   const matchName = names.length === 2 ? `${names[0]} versus ${names[1]}` : names[0] || 'match';
+  // The link's aria-label replaces its contents for screen readers, so the score that is
+  // visible on screen is spelled out here too — sets and points included.
+  const scoreLabel = ['A', 'B'].map((side) => teamScoreLabel(item, side)).filter(Boolean).join(', ');
+  const accessibleName = scoreLabel ? `Watch live: ${matchName}, ${scoreLabel}` : `Watch live: ${matchName}`;
   return (
-    <Link className="kit-live-row" to={`/live/${item.token}`} style={teamColourVars(colours)} aria-label={`Watch live: ${matchName}`}>
+    <Link className="kit-live-row" to={`/live/${item.token}`} style={teamColourVars(colours)} aria-label={accessibleName}>
       <SportBadge sportId={item.sport} />
       <div className="kit-live-teams">
         {['A', 'B'].map((side) => <TeamLine key={side} item={item} side={side} />)}

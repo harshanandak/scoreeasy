@@ -35,8 +35,8 @@ import MonoSheet from './components/MonoSheet';
 import { deriveTeamColours, normaliseHex, teamColourVars } from '../../lib/teamColour';
 import { sportIdentity, sportIdentityVars } from '../../lib/sportIdentity';
 import { Chevron, EmptyHistoryArt, FilterChip, GoArrow, KitSection, KitTop, KitWash, SportBadge } from './kit/KitParts';
-import { displayScore, groupByMonth, latestMonthSummary, quickMatchScore, sportCounts, winnerSide } from './kit/historyModel';
-import { relativeDay } from './kit/dates';
+import { displayScore, groupByMonth, latestMonthSummary, quickMatchScore, resolveEntryWinner, sportCounts, winnerSide } from './kit/historyModel';
+import { formatShortDate, relativeDay } from './kit/dates';
 import { cricketScoreLine } from '../../utils/cricketScoreFormat';
 import './kit/history.css';
 import InProgressMatches from './components/InProgressMatches';
@@ -60,15 +60,6 @@ const RESULT_LABELS = {
 function toTimestamp(value) {
   const parsed = Date.parse(value || '');
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function formatDate(value) {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '--';
-  const day = parsed.getDate().toString().padStart(2, '0');
-  const month = (parsed.getMonth() + 1).toString().padStart(2, '0');
-  const year = parsed.getFullYear().toString().slice(-2);
-  return `${day}.${month}.${year}`;
 }
 
 function formatElapsed(secs) {
@@ -490,7 +481,9 @@ export function HistoryContent({ ownerId = null, userId = null, cloudMatches = [
   }, [history]);
 
   const allEntries = useMemo(() => {
-    return mergeAccountHistory([...quickEntries, ...tournamentEntries, ...legacyEntries], cloudMatches, ownerId, userId);
+    return mergeAccountHistory([...quickEntries, ...tournamentEntries, ...legacyEntries], cloudMatches, ownerId, userId)
+      // One resolver for every source, so the row, the details and search never disagree on (or lose) the winner.
+      .map((entry) => ({ ...entry, winner: resolveEntryWinner(entry) }));
   }, [quickEntries, tournamentEntries, legacyEntries, cloudMatches, ownerId, userId]);
 
   // Sport chips: the sports already played, most played first, then every other registered sport
@@ -660,7 +653,7 @@ export function HistoryContent({ ownerId = null, userId = null, cloudMatches = [
   const typeOptions = [
     { value: 'all', label: 'All', count: totalCount },
     { value: 'quick', label: 'Quick', count: quickCount },
-    { value: 'tournament', label: 'Tournaments', count: tournamentCount },
+    { value: 'tournament', label: 'Tournament matches', count: tournamentCount },
   ];
   const resultOptions = [
     { value: RESULT_ALL, label: 'All' },
@@ -1021,7 +1014,7 @@ function MatchDetails({ entry, confirmingDelete, onRematch, onShare, shareCard, 
     entry.sportName,
     entry.source === 'quick' ? 'Quick match' : entry.source === 'account' ? 'Account match' : 'Tournament',
     entry.isLegacy ? entry.participants : entry.tournamentName,
-    formatDate(entry.date),
+    formatShortDate(entry.date),
     entry.elapsedSeconds > 0 ? formatElapsed(entry.elapsedSeconds) : null,
   ].filter(Boolean).join(' · ');
 

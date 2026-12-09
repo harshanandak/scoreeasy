@@ -285,6 +285,31 @@ describe('MonoHistory', () => {
     expect(draw.getAttribute('aria-label')).not.toMatch(/won/i);
   });
 
+  it('shows the shared short date in match details', async () => {
+    seedQuickMatch();
+
+    renderHistory();
+
+    fireEvent.click(await screen.findByRole('button', { name: row('Team A', 'Team B') }));
+    const sheet = screen.getByRole('dialog', { name: 'Match details' });
+    // The one shared formatter (kit/dates): DD.MM.YY.
+    expect(within(sheet).getByText(/18\.05\.26/)).toBeInTheDocument();
+  });
+
+  it('reads the winner off the score when a record stored none, so row and details agree', async () => {
+    seedQuickMatch([{
+      id: 'no-winner', sport: 'volleyball', team1: 'Royals', team2: 'Strikers',
+      score1: 25, score2: 22, completedAt: '2026-05-18T12:00:00.000Z',
+    }]);
+
+    renderHistory();
+
+    const listRow = await screen.findByRole('button', { name: /Royals 25–22 Strikers, Royals won/ });
+    expect([...listRow.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['Royals']);
+    fireEvent.click(listRow);
+    expect(within(screen.getByRole('dialog', { name: 'Match details' })).getByText('Royals won')).toBeInTheDocument();
+  });
+
   it('closes match details without changing anything', async () => {
     seedQuickMatch();
 
@@ -564,7 +589,7 @@ describe('MonoHistory', () => {
     const types = screen.getByRole('group', { name: 'Match type' });
     expect(within(types).getByRole('button', { name: 'All 1' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(types).getByRole('button', { name: 'Quick 1' })).toBeInTheDocument();
-    expect(within(types).getByRole('button', { name: 'Tournaments 0' })).toBeInTheDocument();
+    expect(within(types).getByRole('button', { name: 'Tournament matches 0' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: row('Draft A', 'Draft B') })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: row('Ghost A', 'Ghost B') })).not.toBeInTheDocument();
 
