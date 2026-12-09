@@ -23,7 +23,7 @@ function Flash({ flag }) {
 }
 Flash.propTypes = { flag: PropTypes.object.isRequired };
 
-export default function KabaddiScoreStrip({ view, names, clock, halfWord, scoring, flags, flashId, momentTeam, onClock }) {
+export default function KabaddiScoreStrip({ view, names, clock, halfWord, scoring, flags, flashId, onClock }) {
   const raider = scoring ? view.raidingTeam : null;
   const secs = view.raidMs === null ? null : Math.ceil(view.raidMs / 1000);
   const frac = view.raidMs === null ? 0 : Math.max(0, Math.min(1, view.raidMs / view.raidTotalMs));
@@ -37,7 +37,7 @@ export default function KabaddiScoreStrip({ view, names, clock, halfWord, scorin
           const flag = flags[team];
           const on = view.mat[team].on;
           return (
-            <section key={team} className={`k5-team k5-team-${side(team)}${momentTeam === team ? ' k5-moment' : ''}`}
+            <section key={team} className={`k5-team k5-team-${side(team)}`}
               aria-label={`${names[team]} ${view.totals[team]}${raider === team ? ', raiding' : ''}, ${on} of ${view.seats} on the mat`}>
               {raider === team && <i className="k5-watermark" aria-hidden="true" />}
               <span className="k5-name">
@@ -93,6 +93,5 @@ KabaddiScoreStrip.propTypes = {
   scoring: PropTypes.bool,
   flags: PropTypes.arrayOf(PropTypes.object).isRequired,
   flashId: PropTypes.string,
-  momentTeam: PropTypes.number,
   onClock: PropTypes.func.isRequired,
 };

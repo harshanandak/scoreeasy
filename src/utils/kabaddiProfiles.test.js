@@ -156,6 +156,26 @@ describe('saved club state migration', () => {
     expect(future).toEqual({ version: 99 });
   });
 
+  it('freezes the legacy-club rule mapping independently of the current Standard preset', async () => {
+    const legacy = await import('./kabaddiLegacyEngine');
+    const old = legacy.startHalf(legacy.createKabaddiState({ halfMs: 900000, intervalMs: 120000 }));
+    // Pinned literally (#232 round-1 follow-up): if the Standard preset changes and the
+    // migration derives from it, this fails instead of silently changing saved v1 semantics.
+    expect(migrateKabaddiState(old).rules).toEqual({
+      schemaVersion: 2, rulesVersion: 'rectangular-v2', presetId: 'legacy-club', presetRevision: 1,
+      source: 'Exact club-rectangular-v1 semantics',
+      strategy: 'rectangularOuts', initialPlayers: 7, squadLimit: null,
+      end: { kind: 'timed', halves: 2, halfMs: 900000, intervalMs: 120000 },
+      raidLimitMs: 30000, expiry: 'refereeRuling',
+      bonus: { enabled: true, minDefenders: 6, eligibility: 'raidStart', beforeContact: true, points: 1, revives: false },
+      superTackle: { maxDefenders: 3, moment: 'raidStart', outcomes: 'anyRaiderOut', extraPoints: 1 },
+      doOrDie: { emptyRaids: 2, onFailure: 'raiderOut', carryAcrossHalf: true },
+      outs: { mode: 'fifo', revival: 'onePerOpponentOut', allOutPoints: 2, restore: 'allOrdinary' },
+      lobby: 'refereeManaged', boundary: 'refereeManaged', tie: 'draw', technical: 'refereeManaged',
+      management: 'refereeManaged', court: null,
+    });
+  });
+
   it('retains retry identity and undo across active drafts, half time and reopened results', async () => {
     const legacy = await import('./kabaddiLegacyEngine');
     let old = legacy.startHalf(legacy.createKabaddiState());

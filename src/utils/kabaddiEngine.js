@@ -2,19 +2,19 @@
 import { deriveTeamColours, PRESETS } from '../lib/teamColour.js';
 import { resolveKabaddiRules, validateKabaddiRules } from './kabaddiRules.js';
 import { assertState as assertLegacyState } from './kabaddiLegacyEngine.js';
+import {
+  KABADDI_CATEGORIES as CATEGORIES, KABADDI_PHASES as PHASES, KABADDI_PLAYING_PHASES as PLAYING,
+  KABADDI_OUTCOMES as OUTCOMES, kabaddiCheck as check, cloneJson as clone, kabaddiInteger as integer,
+  isKabaddiTeam as teamId, slotsForTeam as slotsFor, canonicalJson as canonical,
+  snapshotGame as snapshot, copyGameState as copyState, requireRefereeReason as requireReason,
+  newRaidEffects as newEffects, awardPoints as award, dismissalOrderFor, remainingClockTime, teamTotalFor,
+} from './kabaddiShared.js';
 
 const VERSION = 2;
 const RULES_VERSION = 'rectangular-v2';
-const CATEGORIES = ['touch', 'bonus', 'tackleBase', 'superTackleExtra', 'allOut', 'technical', 'defenderOut'];
-const PHASES = ['ready', 'playing', 'paused', 'halfPending', 'halfTime', 'fullPending', 'finishReview', 'finished'];
-const PLAYING = ['playing', 'halfPending', 'fullPending'];
-const OUTCOMES = ['touch', 'bonus', 'tackled', 'selfOut', 'empty', 'defenderOut', 'mixed', 'technical'];
 const EVENT_KEYS = ['id', 'expectedRevision', 'raidId', 'type', 'count', 'bonusAwarded', 'bonusBeforeContact', 'outsInOrder', 'reason', 'dismissals', 'technicalAwards', 'to', 'offender', 'turnEffect', 'atMs', 'physicalTackle'];
-const clone = (value) => JSON.parse(JSON.stringify(value));
-const check = (condition, message) => { if (!condition) throw new Error(`Kabaddi: ${message}`); };
-const integer = (value, min = 0) => Number.isSafeInteger(value) && value >= min;
-const teamId = (value) => value === 0 || value === 1;
-const slotsFor = (team, count) => Array.from({ length: count }, (_, i) => `${team === 0 ? 'A' : 'B'}${i + 1}`);
+
+export const remainingTime = remainingClockTime;
 const halfLimit = state => state.rules.end.kind === 'timed' ? state.rules.end.halfMs : null;
 const bonusEligible = (state, defenders) => state.rules.bonus.enabled && defenders >= state.rules.bonus.minDefenders;
 const superEligible = (state, defenders) => Boolean(state.rules.superTackle && defenders <= state.rules.superTackle.maxDefenders);
@@ -49,7 +49,7 @@ export function createKabaddiState(options = {}) {
 
 /** Sum categories; there is no independent display score to drift. */
 export function teamTotal(team) {
-  return CATEGORIES.reduce((sum, category) => sum + team.score[category], 0);
+  return teamTotalFor(team);
 }
 
 /** Validate restored drafts before any mutation. Cards/numbered players require a later rules version. */
@@ -104,26 +104,6 @@ export function assertState(state) {
   }
 }
 
-function snapshot(state) {
-  const { events, revision, ...game } = state;
-  return clone(game);
-}
-
-function copyState(state) {
-  // Keep the immutable journal by reference; never recursively clone match history.
-  return { ...snapshot(state), events: state.events, revision: state.revision };
-}
-
-// Code-unit order, not locale order: the canonical form must be identical on every device.
-const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort(byCodeUnit).map((key) => [key, canonical(value[key])]));
-  check(value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value), 'event must contain JSON values only');
-  return value;
-}
-
 function append(state, after, entry, before = snapshot(state)) {
   const next = { ...after, revision: state.revision + 1, events: [...state.events, { ...entry, before, after: snapshot(after) }] };
   assertState(next);
@@ -141,16 +121,6 @@ export function isDoOrDie(state, team = state.nextRaidTeam) {
 }
 export function isSuperTackleOn(state) {
   return state.activeRaid?.superEligibleAtStart ?? superEligible(state, state.mat[1 - state.nextRaidTeam].length);
-}
-
-/** atMs is caller-supplied monotonic time. Reading expiry never resolves a raid. */
-export function remainingTime(state, atMs, which = 'half') {
-  check(Number.isFinite(atMs), 'atMs must be finite');
-  check(['half', 'raid'].includes(which), 'unknown clock');
-  const clock = which === 'raid' ? state.activeRaid?.raidClock : state.clock;
-  if (!clock) return null;
-  check(!clock.running || atMs >= clock.anchorMonotonicMs, 'clock cannot run backwards');
-  return Math.max(0, clock.remainingAtAnchorMs - (clock.running ? Math.floor(atMs - clock.anchorMonotonicMs) : 0));
 }
 
 function frozenClock(state, atMs, which = 'half') {
@@ -329,27 +299,6 @@ function validateInput(event) {
   canonical(event);
 }
 
-function requireReason(reason) { check(typeof reason === 'string' && reason.trim(), 'referee reason is required'); }
-
-function dismissalOrder(state, event, defender) {
-  check(integer(event.count, 1) && event.count <= state.rules.initialPlayers, 'touch/out count must be an integer from 1 to 7');
-  check(event.count <= state.mat[defender].length, 'count exceeds active defenders');
-  const order = event.outsInOrder ?? state.mat[defender].slice(0, event.count);
-  check(Array.isArray(order) && order.length === event.count, 'dismissal order must match count');
-  check(new Set(order).size === order.length, 'duplicate dismissal');
-  check(order.every((slot) => state.mat[defender].includes(slot)), 'dismissed defender must be active');
-  return order;
-}
-
-function newEffects() { return { awards: [], lost: [[], []], revived: [[], []], allOut: [], ordered: [] }; }
-
-function award(state, effects, team, category, points) {
-  state.teams[team].score[category] += points;
-  const effect = { kind: 'award', team, category, points };
-  effects.awards.push(effect);
-  effects.ordered.push(effect);
-}
-
 function dismiss(state, effects, eventId, team, slotId, category) {
   check(state.mat[team].includes(slotId), 'dismissed slot must be active');
   const recipient = 1 - team;
@@ -440,7 +389,7 @@ export function applyRaid(state, event) {
   } else {
     if (event.type === 'touch' || event.type === 'defenderOut') {
       if (event.type === 'defenderOut') requireReason(event.reason);
-      for (const slot of dismissalOrder(current, event, defender)) dismiss(current, effects, event.id, defender, slot, event.type === 'touch' ? 'touch' : 'defenderOut');
+      for (const slot of dismissalOrderFor(current, event, defender, current.rules.initialPlayers)) dismiss(current, effects, event.id, defender, slot, event.type === 'touch' ? 'touch' : 'defenderOut');
     } else if (event.type === 'tackled' || event.type === 'selfOut' || (event.type === 'empty' && raid.doOrDieAtStart)) {
       if (event.type === 'selfOut') requireReason(event.reason);
       if (event.type === 'empty') outcome = 'doOrDieFailure';
@@ -557,6 +506,27 @@ export function reopen(state) {
   return append(state, { ...copyState(state), phase: 'finishReview' }, { id: `reopen-${state.revision + 1}`, type: 'reopen' });
 }
 
+/**
+ * The frozen rectangular-v2 mapping of a club-rectangular-v1 snapshot. Deliberately NOT
+ * derived from the current Standard preset: editing Standard must never silently change
+ * what a saved v1 snapshot means. Every field below is the v1 club semantics, pinned.
+ */
+function legacyClubRules(old) {
+  return {
+    schemaVersion: 2, rulesVersion: 'rectangular-v2', presetId: 'legacy-club', presetRevision: 1,
+    source: 'Exact club-rectangular-v1 semantics',
+    strategy: 'rectangularOuts', initialPlayers: 7, squadLimit: null,
+    end: { kind: 'timed', halves: 2, halfMs: old.halfMs, intervalMs: old.intervalMs },
+    raidLimitMs: 30000, expiry: 'refereeRuling',
+    bonus: { enabled: true, minDefenders: 6, eligibility: 'raidStart', beforeContact: true, points: 1, revives: false },
+    superTackle: { maxDefenders: 3, moment: 'raidStart', outcomes: 'anyRaiderOut', extraPoints: 1 },
+    doOrDie: { emptyRaids: 2, onFailure: 'raiderOut', carryAcrossHalf: true },
+    outs: { mode: 'fifo', revival: 'onePerOpponentOut', allOutPoints: 2, restore: 'allOrdinary' },
+    lobby: 'refereeManaged', boundary: 'refereeManaged', tie: 'draw', technical: 'refereeManaged',
+    management: 'refereeManaged', court: null,
+  };
+}
+
 /** Transactional reader: the supplied durable original is never changed. Save its backup before replacing. */
 export function migrateKabaddiState(saved) {
   if (saved?.version === VERSION) { assertState(saved); return saved; }
@@ -570,7 +540,7 @@ export function migrateKabaddiState(saved) {
     next.version = VERSION;
     next.schemaVersion = VERSION;
     next.rulesVersion = RULES_VERSION;
-    next.rules = resolveKabaddiRules('legacy-club', { ...resolveKabaddiRules('standard'), end: { kind: 'timed', halves: 2, halfMs: old.halfMs, intervalMs: old.intervalMs }, source: 'Exact club-rectangular-v1 semantics' });
+    next.rules = resolveKabaddiRules('legacy-club', legacyClubRules(old));
     next.raidsByTeam = [...counts];
     if (next.activeRaid) {
       next.activeRaid.startedAtMs = next.activeRaid.raidClock.startedAtMs;
