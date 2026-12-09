@@ -90,7 +90,7 @@
 .cricket-board .ck-hero-top { justify-content: space-between; }
 .cricket-board .ck-hero-score { font: 800 clamp(3.4rem, 8svh, 4rem)/0.94 var(--se-font-num); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .cricket-board .ck-hero-score .wk { font-size: 0.6em; }
-.cricket-board .ck-hero-ov { font: 750 0.82rem/1 var(--se-font-sans); white-space: nowrap; }
+.cricket-board .ck-hero-ov { font: 750 0.82rem/1 var(--se-font-sans); letter-spacing: 0; white-space: nowrap; }
 .cricket-board .ck-hero-ov b { font: 800 1.3rem/1 var(--se-font-num); font-variant-numeric: tabular-nums; }
 .cricket-board .ck-hero-score .ck-hero-ov { margin-inline-start: 9px; }
 .cricket-board .ck-hero-chase {
