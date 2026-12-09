@@ -100,7 +100,7 @@ export default function TeamGoalsBoard({
           <span className="sb-progress-label">{quarter || status || 'Match clock'}</span>
           <strong className="sb-progress-value" aria-label={clockLabel}>{isTimeUp ? "Time's up!" : quarter ? `${clock.padStart(5, '0')} left` : clock}</strong>
         </>} />
-      <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} live={live} onDiscard={onDiscard}>
+      <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} live={live} onDiscard={onDiscard} rulesSummary={subtitle}>
         {periodControlsInOptions && periodControls && <BoardSheetGroup>
           {cloneElement(periodControls, { onPeriodEnded: () => setOptionsOpen(false) })}
         </BoardSheetGroup>}

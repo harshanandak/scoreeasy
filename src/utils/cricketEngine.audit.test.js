@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyDelivery, applyRetire, canBowl, changeBowler, createInnings, deriveInnings,
+  applyDelivery, applyRetire, atBowlerQuota, bowledOverNumbers, bowlerQuotaUsed, canBowl, changeBowler, createInnings, deriveInnings,
   editDelivery, makeDelivery, retiredBatters, undo,
 } from './cricketEngine';
 import { guidedCompletionReason, guidedRulesForMatch } from './cricketRules';
@@ -114,6 +114,29 @@ describe('cricket engine audit', () => {
     expect(canBowl(innings, 'b1', capped)).toBe(false);
     expect(canBowl(innings, 'b2', capped)).toBe(false);
     expect(canBowl(innings, 'b3', capped)).toBe(true);
+  });
+
+  it('quota helpers agree with canBowl on split overs (#301)', () => {
+    const capped = { ...rules, maxOversPerBowler: 1, houseRules: { consecutiveOverAllowed: true } };
+    let innings = play(createInnings(), {}, capped);
+    innings = changeBowler(innings, 'b2');
+    for (let ball = 0; ball < 5; ball += 1) innings = play(innings, {}, capped);
+    // Both split-over bowlers have used their one over, though neither bowled
+    // a full legal over; the unused bowler has used none.
+    expect(bowledOverNumbers(innings, 'b1', capped)).toEqual(new Set([0]));
+    expect(bowlerQuotaUsed(innings, 'b1', capped)).toBe(1);
+    expect(bowlerQuotaUsed(innings, 'b2', capped)).toBe(1);
+    expect(bowlerQuotaUsed(innings, 'b3', capped)).toBe(0);
+    expect(atBowlerQuota(innings, 'b1', capped)).toBe(true);
+    expect(atBowlerQuota(innings, 'b2', capped)).toBe(true);
+    expect(atBowlerQuota(innings, 'b3', capped)).toBe(false);
+    // Mid-over, the current bowler has not yet spent the over in progress.
+    let mid = play(createInnings(), {}, capped);
+    expect(bowlerQuotaUsed(mid, 'b1', capped)).toBe(0);
+    expect(atBowlerQuota(mid, 'b1', capped)).toBe(false);
+    expect(canBowl(mid, 'b1', capped)).toBe(true);
+    // No quota configured: never at quota.
+    expect(atBowlerQuota(innings, 'b1', rules)).toBe(false);
   });
 
   it('keeps byes from an overthrow off the bowler and preserves a maiden', () => {

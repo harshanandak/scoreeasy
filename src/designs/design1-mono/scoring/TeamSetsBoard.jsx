@@ -97,6 +97,7 @@ export default function TeamSetsBoard({
         onClose={() => setOptionsOpen(false)}
         live={live}
         onDiscard={onDiscard}
+        rulesSummary={subtitle}
       >
         {setHistory.length > 0 && (
           <div className="tsb-sets" aria-label={`Completed ${setUnit.toLowerCase()}s`}>

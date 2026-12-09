@@ -157,3 +157,14 @@ it('traps Tab inside the share sheet', async () => {
   fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
   expect(document.activeElement).toBe(last);
 });
+
+it('returns focus to the Share trigger on close even though iOS taps never focus it (#315)', async () => {
+  const trigger = screen.getByRole('button', { name: 'Share score card' });
+  // iOS Safari does not focus a tapped <button>, so activeElement is body here.
+  expect(document.activeElement).toBe(document.body);
+  fireEvent.click(trigger);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save PNG' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Share score card' })).toBeNull());
+  expect(document.activeElement).toBe(trigger);
+});

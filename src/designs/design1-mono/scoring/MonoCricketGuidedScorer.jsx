@@ -15,6 +15,8 @@ import {
   retiredBatters,
   changeBowler,
   canBowl,
+  atBowlerQuota,
+  bowlerQuotaUsed,
   deriveInnings,
   deriveChase,
   oversString,
@@ -285,11 +287,9 @@ export default function MonoCricketGuidedScorer({
       const ok = canBowl(innings, p.id, fmt);
       let reason = '';
       if (!ok) {
-        const balls = innings.deliveries.reduce(
-          (n, d) => n + (isLegalDelivery(d) && d.bowler === p.id ? 1 : 0), 0);
-        const overs = Math.floor(balls / bpo);
-        reason = fmt.maxOversPerBowler != null && overs >= fmt.maxOversPerBowler
-          ? 'quota' : 'consec.';
+        // Same split-over quota counting canBowl uses, so a bowler blocked by
+        // quota never misreports as a consecutive-over block.
+        reason = atBowlerQuota(innings, p.id, fmt) ? 'quota' : 'consec.';
       }
       return { id: p.id, name: p.name, disabled: !ok, reason };
     });
@@ -472,12 +472,13 @@ export default function MonoCricketGuidedScorer({
     if (d.wicket) pshipBalls = 0;
   }
 
-  // Bowler over-quota: legal balls by the current bowler → completed overs vs cap.
+  // Bowler over-quota: completed legal overs AND split-over quota usage (the
+  // same counting canBowl uses), shown against the cap.
   const bowlerBalls = innings.deliveries.reduce(
     (n, d) => n + (isLegalDelivery(d) && d.bowler === innings.bowler ? 1 : 0), 0);
-  const bowlerOvers = Math.floor(bowlerBalls / bpo);
+  const bowlerOvers = Math.max(Math.floor(bowlerBalls / bpo), bowlerQuotaUsed(innings, innings.bowler, fmt));
   const overCap = fmt.maxOversPerBowler; // null => no quota, no warning
-  const atQuota = overCap != null && bowlerOvers >= overCap;
+  const atQuota = atBowlerQuota(innings, innings.bowler, fmt);
 
   const hasTarget = innings.target != null;
   // Overs remaining in the innings (only meaningful when NOT chasing — the hero

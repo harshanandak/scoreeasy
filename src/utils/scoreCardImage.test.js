@@ -139,4 +139,24 @@ describe('score card PNG', () => {
     expect(scoreCardFilename({ team1: { name: 'தமிழ் / XI' }, team2: { name: '../?' } }))
       .toBe('தமிழ்-xi-vs-team-2-scoreeasy.png');
   });
+
+  it('shrinks an over-wide score past the old floor so the name keeps a legible width (#315)', async () => {
+    const score = '211/3 & 187/9 & 96/2dddd';
+    await renderScoreCardImage({ model: { ...model,
+      team1: { name: 'Northfield Wanderers', score, unit: null },
+      team2: { name: 'South', score: '1', unit: null },
+    } });
+    const widthOf = ({ text, font }) => String(text).length * (Number(/(\d+)px/.exec(font)?.[1]) || 0) / 2;
+    const scoreDraw = record.texts.find(({ text }) => text === score);
+    expect(scoreDraw).toBeDefined();
+    // The old loop stopped at 56px and left the name almost no room.
+    expect(Number(/(\d+)px/.exec(scoreDraw.font)?.[1])).toBeLessThan(56);
+    const scoreLeft = scoreDraw.x - widthOf(scoreDraw);
+    const nameLines = record.texts.filter(({ text }) =>
+      ['Northfield Wanderers', 'Northfield', 'Wanderers'].includes(text));
+    expect(nameLines.length).toBeGreaterThan(0);
+    for (const line of nameLines) {
+      expect(line.x + widthOf(line)).toBeLessThanOrEqual(scoreLeft - 36);
+    }
+  });
 });

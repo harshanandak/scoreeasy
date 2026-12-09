@@ -913,7 +913,8 @@ export default function MonoCricketLiveScore() {
         <BoardHeader title={presetLabel || 'Cricket'} sportColour={sportIdentity('cricket')?.core}
           subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
           isLive={live.isLive} onFinish={() => saveMatch()} />
-        <BoardOptionsSheet id="cricket-tournament-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}>
+        <BoardOptionsSheet id="cricket-tournament-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}
+          rulesSummary={[presetLabel || 'Cricket', (format?.overs ?? formatPreset?.overs) ? `${format?.overs ?? formatPreset?.overs} overs per innings` : null].filter(Boolean).join(' · ')}>
         {/* Live broadcast control (consent / LIVE indicator / share) */}
         <LiveBroadcastBar
           broadcast={live}

@@ -10,6 +10,7 @@ import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './Boa
 // their own (TeamSetsBoard.test.jsx); this pins what the shell promises any of them.
 
 const shellCss = readFileSync(`${import.meta.dirname}/boardShell.css`, 'utf8');
+const cricketCss = readFileSync(`${import.meta.dirname}/cricketBoard.css`, 'utf8');
 const watchCss = readFileSync(`${import.meta.dirname}/../live/watchMatch.css`, 'utf8');
 
 describe('BoardHeader', () => {
@@ -83,6 +84,31 @@ describe('BoardOptionsSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the configured match rules read-only inside the sheet (#303)', () => {
+    render(
+      <BoardOptionsSheet id="opts" open onClose={vi.fn()} rulesSummary="25 points to win · Win by 2 · Draws allowed">
+        <BoardSheetGroup><button type="button" className="sb-row">Swap sides</button></BoardSheetGroup>
+      </BoardOptionsSheet>,
+    );
+    const rules = screen.getByRole('group', { name: 'Match rules' });
+    expect(rules).toHaveTextContent('Match rules');
+    expect(rules).toHaveTextContent('25 points to win · Win by 2 · Draws allowed');
+    // Read-only: no control inside the summary, and it sits above the board content.
+    expect(rules.querySelectorAll('button, a, input, select')).toHaveLength(0);
+    const sheet = screen.getByRole('dialog', { name: 'Match options' });
+    expect(sheet.textContent.indexOf('25 points to win')).toBeLessThan(sheet.textContent.indexOf('Swap sides'));
+  });
+
+  it('omits the rules summary when the board passes none', () => {
+    render(
+      <BoardOptionsSheet id="opts" open onClose={vi.fn()}>
+        <BoardSheetGroup><button type="button" className="sb-row">Swap sides</button></BoardSheetGroup>
+      </BoardOptionsSheet>,
+    );
+    expect(screen.queryByRole('group', { name: 'Match rules' })).toBeNull();
+    expect(screen.queryByText('Match rules')).toBeNull();
+  });
 });
 
 describe('boardShell.css', () => {
@@ -96,10 +122,10 @@ describe('boardShell.css', () => {
     expect(shellCss).not.toMatch(/\.sb-(finish|sheet-close)\s*\{[^}]*min-height/);
   });
 
-  it('applies Craft to both scoring roots and keeps spectator options in the shared MonoSheet', () => {
+  it('applies Craft to team boards in the shell and to Cricket in cricketBoard.css (#302)', () => {
     const { container } = render(<>
       <div className="sb" data-team-board=""><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
-      <div className="sb crb"><button className="se-ctl" disabled /><button className="se-go" /></div>
+      <div className="cricket-board"><div className="sb crb"><button className="se-ctl" /><button className="se-go" /></div></div>
       <SpectatorOptions buttonRef={createRef()} token="preview" tv={false} onSwitchView={vi.fn()} />
     </>);
     const [teamUndo, teamLocked, teamForward, cricketUndo, cricketForward] = container.querySelectorAll('.sb button');
@@ -109,25 +135,40 @@ describe('boardShell.css', () => {
     expect(spectatorSheet).toHaveClass('mono-sheet');
     expect(spectatorSheet.closest('.sb')).toBeNull();
 
-    const washes = [];
-    const lifts = [];
-    const hairlines = [];
-    const reducedPresses = [];
-    parse(shellCss).walkRules((rule) => {
-      rule.walkDecls((declaration) => {
-        if (declaration.prop === 'background' && declaration.value.includes('radial-gradient(')) washes.push(rule.selector);
-        if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair), var(--sb-lift)') lifts.push(rule.selector);
-        if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair)') hairlines.push(rule.selector);
-        if (declaration.prop === 'transform' && declaration.value === 'none' && rule.parent.params === '(prefers-reduced-motion: reduce)') {
-          reducedPresses.push(rule.selector.replace(':active', ''));
-        }
+    // The shell no longer carries .crb branches, and the bar icon rule is
+    // progress-only, so legacy Cricket/Kabaddi bars keep their native icons.
+    expect(shellCss).not.toContain('.crb');
+    expect(shellCss).not.toMatch(/\.sb-bar svg/);
+    expect(shellCss).toContain('.sb-bar-progress svg');
+
+    const collect = (css) => {
+      const washes = []; const lifts = []; const hairlines = []; const reducedPresses = [];
+      parse(css).walkRules((rule) => {
+        rule.walkDecls((declaration) => {
+          if (declaration.prop === 'background' && declaration.value.includes('radial-gradient(')) washes.push(rule.selector);
+          if (declaration.prop === 'box-shadow' && /inset 0 0 0 1px var\(--sb-hair\), var\(--s[be]-lift\)/.test(declaration.value)) lifts.push(rule.selector);
+          if (declaration.prop === 'box-shadow' && declaration.value === 'inset 0 0 0 1px var(--sb-hair)') hairlines.push(rule.selector);
+          if (declaration.prop === 'transform' && declaration.value === 'none' && rule.parent.params === '(prefers-reduced-motion: reduce)') {
+            reducedPresses.push(rule.selector.replace(':active', ''));
+          }
+        });
       });
-    });
+      return { washes, lifts, hairlines, reducedPresses };
+    };
+    const shell = collect(shellCss);
+    const cricket = collect(cricketCss);
     const matches = (rules, elements) => elements.map(element => rules.some(selector => element.matches(selector)));
-    expect(matches(washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorSheet])).toEqual([true, true, false]);
-    expect(matches(lifts, [teamForward, cricketForward, spectatorMenu])).toEqual([true, true, false]);
-    expect(matches(hairlines, [teamUndo, teamLocked, cricketUndo, teamForward])).toEqual([true, true, true, false]);
-    expect(matches(reducedPresses, [teamForward, cricketForward, spectatorMenu])).toEqual([true, true, false]);
+    // Wash: shell paints team boards; cricketBoard.css paints the .crb root.
+    expect(matches(shell.washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorSheet])).toEqual([true, false, false]);
+    expect(matches(cricket.washes, [cricketUndo.closest('.sb'), teamUndo.closest('.sb')])).toEqual([true, false]);
+    // Lift: team controls from the shell, cricket .se-go from cricketBoard.css.
+    expect(matches(shell.lifts, [teamForward, spectatorMenu])).toEqual([true, false]);
+    expect(matches(cricket.lifts, [cricketForward, teamForward])).toEqual([true, false]);
+    // Disabled hairline: shell for team boards; cricket .se-ctl uses its own edge rule.
+    expect(matches(shell.hairlines, [teamUndo, teamLocked, cricketUndo, teamForward])).toEqual([true, true, false, false]);
+    // Reduced-motion press: shell for team boards, cricketBoard.css for cricket keys.
+    expect(matches(shell.reducedPresses, [teamForward, cricketForward, spectatorMenu])).toEqual([true, false, false]);
+    expect(matches(cricket.reducedPresses, [cricketUndo, teamForward])).toEqual([true, false]);
     expect(watchCss).toMatch(/:is\(\.watch-heading, \.kw-top, \.tv-controls\) \.sb-more, \.watch-load\s*\{[^}]*border:\s*1px[^}]*box-shadow:\s*var\(--se-lift\)/s);
     expect(watchCss).toMatch(/:is\(\.watch-heading, \.kw-top, \.tv-controls\) \.sb-more:active:not\(:disabled\), \.watch-load:active:not\(:disabled\)\s*\{[^}]*box-shadow:\s*none/s);
   });
