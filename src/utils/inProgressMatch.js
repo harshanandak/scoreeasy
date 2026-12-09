@@ -91,9 +91,13 @@ export function inProgressProblem(match) {
     return match.draftKey === getTennisQuickDraftKey(match.entryPath.split('/').pop()) ? null : 'missing-draft';
   }
   if (match.kind === 'quick' && match.draftKey) {
-    // A resume link carries the draft's own id: it must reload the draft this entry came from.
-    const resume = new URLSearchParams(match.entryPath.split('?')[1] || '').get('resume');
-    if (resume !== null && getQuickMatchDraftKey(match.sport, resume) !== match.draftKey) return 'missing-draft';
+    // A live/resume link carries the draft's own id: it must reload the draft this entry came from.
+    // Canonical entry paths are /<sport>/quick/live/<id>; the legacy ?resume=<id> spelling still parses.
+    const resume = new URLSearchParams(match.entryPath.split('?')[1] || '').get('resume')
+      || /^\/[^/]+\/quick\/live\/([^/?#]+)\/?$/.exec(match.entryPath)?.[1] || null;
+    let resumeId = resume;
+    try { resumeId = resume === null ? null : decodeURIComponent(resume); } catch { resumeId = resume; }
+    if (resumeId !== null && getQuickMatchDraftKey(match.sport, resumeId) !== match.draftKey) return 'missing-draft';
   }
   return null;
 }

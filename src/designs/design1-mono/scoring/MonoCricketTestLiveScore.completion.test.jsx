@@ -71,7 +71,7 @@ describe.each(modes)('%s terminal Test snapshot', (mode) => {
   it('keeps the terminal wicket and winner together when keyboard Undo arrives within 300 ms', () => {
     seed(mode, 9);
     mount(mode);
-    fireEvent.click(screen.getByRole('button', { name: 'OUT' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wicket' }));
     act(() => {
       vi.advanceTimersByTime(299);
       fireEvent.keyDown(globalThis, { key: 'u' });
@@ -86,7 +86,7 @@ describe.each(modes)('%s terminal Test snapshot', (mode) => {
     expect(live.undo).not.toHaveBeenCalled();
     expect(live.finalize).toHaveBeenCalledOnce();
     expect(live.point.mock.calls.at(-1)[0].snapshot.periodLabel).toContain('0/10');
-    expect(screen.queryByRole('button', { name: 'OUT' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wicket' })).not.toBeInTheDocument();
   });
 
   it('restores a failed winning save as locked pending completion and retries the preserved innings', () => {

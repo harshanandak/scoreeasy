@@ -170,5 +170,9 @@ describe('cricket Test 3rd-innings boundary (scoreeasy-m39)', () => {
     await screen.findByText('4th Innings');
     expect(screen.getByText('312/10 & 184/6d')).toBeInTheDocument();
     expect(screen.getByText('Target 257')).toBeInTheDocument();
+    // Issue #110: the chase states runs needed + wickets left, and OUT carries
+    // its accessible name (the keyboard handler itself is covered below).
+    expect(screen.getByText('Need 212 runs to win · 8 wickets left')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wicket' })).toBeInTheDocument();
   });
 });

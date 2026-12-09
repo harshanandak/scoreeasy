@@ -2,7 +2,7 @@ import { matchStorageKey } from '../../utils/accountStorage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DEFAULT_TEAM_COLOURS, deriveTeamColours } from '../../lib/teamColour';
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import MonoQuickMatch from './MonoQuickMatch';
 import * as sportRegistry from '../../models/sportRegistry';
 import { closeOpenSheet, findTeamColourGroup, findTeamNameInput, goToSetupStep, teamColourGroup, teamNameInput } from '../../test/teamColour';
@@ -13,13 +13,20 @@ vi.mock('convex/react', () => ({
   useQuery: () => [],
 }));
 
+// Mirrors production QuickLiveScorerRoute: tennis keeps its own scorer
+// (placeholder here), every other sport resumes MonoQuickMatch at the live URL.
+function QuickLiveRoute() {
+  const { sport } = useParams();
+  return sport === 'tennis' ? <p>Real tennis scorer</p> : <MonoQuickMatch />;
+}
+
 function renderQuickMatch(initialEntry = '/volleyball/quick') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/:sport/quick" element={<MonoQuickMatch />} />
         <Route path="/:sport/quick/test-match/:matchId" element={<p>Cricket Test Match scorer</p>} />
-        <Route path="/:sport/quick/live/:matchId" element={<p>Real tennis scorer</p>} />
+        <Route path="/:sport/quick/live/:matchId" element={<QuickLiveRoute />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -237,6 +244,7 @@ describe('MonoQuickMatch setup clarity', () => {
         <Routes>
           <Route path="/app" element={<p>Dashboard</p>} />
           <Route path="/:sport/quick" element={<MonoQuickMatch />} />
+          <Route path="/:sport/quick/live/:matchId" element={<MonoQuickMatch />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -257,6 +265,7 @@ describe('MonoQuickMatch setup clarity', () => {
       <MemoryRouter initialEntries={['/volleyball/quick']}>
         <Routes>
           <Route path="/:sport/quick" element={<MonoQuickMatch />} />
+          <Route path="/:sport/quick/live/:matchId" element={<MonoQuickMatch />} />
         </Routes>
       </MemoryRouter>,
     );
