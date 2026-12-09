@@ -2727,6 +2727,7 @@ export default function MonoQuickMatch() {
           {renderEndMatchDialog({ className: 'sb-confirm', summary })}
           {renderDiscardDialog({ className: 'sb-confirm', summary })}
           <KabaddiLive key={liveMatchIdRef.current} initialMatch={kabaddiMatch} colourStyle={teamColourStyle}
+            isLive={Boolean(live?.isLive)}
             title={`${team1Name} v ${team2Name}`} subtitle={kabaddiRulesLine(kabaddiMatch.state.rules)}
             onSave={commitKabaddi} onFinish={requestEndMatch} onDiscard={requestDiscardQuickMatch}
             notice={<ScoringNotice message={saveWarning || (kabaddiMatch.legacyScore ? 'Earlier score retained. Player history starts with raid tracking.' : '')} />}

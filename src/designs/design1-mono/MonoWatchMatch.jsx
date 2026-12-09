@@ -86,14 +86,16 @@ function formatClock(at) {
   return `${hh}:${mm}`;
 }
 
-export function PinnedScorebug({ snapshot, meta, now, options }) {
+export function PinnedScorebug({ snapshot, meta, now, options, connectionStatus = 'online' }) {
   const sport = getSportById(snapshot.sport);
   const { periodClock: clock, periodLabel, status } = snapshot;
   const final = status === 'final';
   const paused = status === 'paused' || (clock
     ? clock.startedAt == null || clock.phase !== 'playing'
     : now - snapshot.lastEventAt > STALE_MS);
-  const statusWord = isAbandoned(snapshot) ? 'Abandoned' : final ? 'Final' : paused ? 'Paused' : 'Live';
+  // A dropped connection outranks Live/Paused, as on TV (#317); a terminal Final/Abandoned stays.
+  const connectionWord = connectionStatus === 'offline' ? 'Offline' : connectionStatus === 'reconnecting' ? 'Reconnecting' : null;
+  const statusWord = isAbandoned(snapshot) ? 'Abandoned' : final ? 'Final' : connectionWord ?? (paused ? 'Paused' : 'Live');
   const badge = statusWord.toUpperCase();
   const unit = ['badminton', 'tabletennis'].includes(snapshot.sport) ? 'games' : 'sets';
   let period = periodLabel || (sport.engine === 'sets' ? `${snapshot.setsA}–${snapshot.setsB} ${unit}` : '');
@@ -119,7 +121,7 @@ export function PinnedScorebug({ snapshot, meta, now, options }) {
     </header>
   );
 }
-PinnedScorebug.propTypes = { snapshot: PropTypes.object.isRequired, meta: PropTypes.object, now: PropTypes.number.isRequired, options: PropTypes.node };
+PinnedScorebug.propTypes = { snapshot: PropTypes.object.isRequired, meta: PropTypes.object, now: PropTypes.number.isRequired, options: PropTypes.node, connectionStatus: PropTypes.oneOf(['online', 'reconnecting', 'offline']) };
 
 /**
  * The Feed: list of public events (timestamp + description + score-after),
@@ -512,7 +514,7 @@ function WatchMatchPage({ onRetry }) {
       return names;
     });
     return <div className="watch-kabaddi" style={sportIdentityVars(snapshot.sport)}>
-      <KabaddiWatch match={match} now={viewerNow} roster={roster} options={options}
+      <KabaddiWatch match={match} now={viewerNow} roster={roster} options={options} connectionStatus={connectionStatus}
         navigation={navigation} connection={<ConnectionBanner status={connectionStatus} />} />
       {canLoadMore && <div className="kw-load"><p>Showing loaded raids. Score and point totals include the whole match.</p><button type="button" className="se-ctl" onClick={() => loadMore(50)}>Load earlier raids</button></div>}
       <footer className="watch-footer"><ReportMatch token={token} /></footer>
@@ -525,7 +527,7 @@ function WatchMatchPage({ onRetry }) {
       <div className="watch-pinned watch-wash">
         {navigation}
         <ConnectionBanner status={connectionStatus} />
-        <PinnedScorebug snapshot={snapshot} meta={meta} now={viewerNow} options={options} />
+        <PinnedScorebug snapshot={snapshot} meta={meta} now={viewerNow} options={options} connectionStatus={connectionStatus} />
       </div>
       {snapshot.sport === 'cricket' && (
         <div className="watch-cricket-facts">

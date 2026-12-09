@@ -5,6 +5,7 @@ import { createKabaddiMatch } from '../../utils/kabaddiQuickMatch';
 import { resolveKabaddiRules } from '../../utils/kabaddiRules';
 import { clearData, listDataKeys, loadData, loadQuickMatch, saveData, saveQuickMatch } from '../../utils/storage';
 import { loadQuickMatchDrafts } from '../../utils/appEntry';
+import { beginLiveRaid, createBoardMatch, landRaid, markDefender } from '../../utils/kabaddiBoardModel';
 
 const ctx = vi.hoisted(() => ({ search: '' }));
 vi.mock('convex/react', () => ({ useMutation: () => vi.fn(), useQuery: () => undefined, useConvex: () => ({ query: async () => null }) }));
@@ -77,6 +78,25 @@ describe('kabaddi scorer review regressions with durable storage', () => {
     act(() => vi.advanceTimersByTime(HALF_MS - 1000));
     finish();
     expect(loadQuickMatch(ID)).toMatchObject({ resultType: 'abandoned', winner: null, score1: 1, score2: 0 });
+  });
+
+  it('preserves "All out" in the Last raid slot after refresh (#305)', () => {
+    const at0 = Date.now();
+    let m = createBoardMatch({ halfMs: 1200000, names });
+    m = { ...m, state: startHalf(m.state, { atMs: at0 }) };
+    const tap = (match, slots) => slots.reduce((acc, slot) => markDefender(acc, slot, 'touched'), match);
+    m = landRaid(tap(beginLiveRaid(m, { atMs: at0 + 1000 }), ['B1', 'B2', 'B3', 'B4']), 'safe', { atMs: at0 + 8000 });
+    m = landRaid(beginLiveRaid(m, { atMs: at0 + 9000 }), 'safe', { atMs: at0 + 12000 }); // Strikers raid, empty
+    m = beginLiveRaid(m, { atMs: at0 + 13000 });
+    m = landRaid(tap(m, ['B5', 'B6', 'B7']), 'safe', { atMs: at0 + 16000 });
+    expect(m.state.events.at(-1).effects.allOut).toEqual([1]);
+    store(m);
+    const first = render(<MonoQuickMatch />);
+    first.unmount(); // refresh: ephemeral moment state is gone, only the record remains
+    render(<MonoQuickMatch />);
+    const slot = document.querySelector('.kl-lastraid');
+    expect(slot).not.toBeNull();
+    expect(slot.querySelector('b').textContent).toBe('All out');
   });
 
   it('keeps an unresolved active raid at zero on the existing abandoned path', () => {

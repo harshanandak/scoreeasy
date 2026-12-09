@@ -36,7 +36,7 @@ function baseFor(state, atMs) {
 
 /**
  * The engine ruling for what the scorer has picked, or null while it is incomplete.
- * pick = { kind: 'touch'|'empty'|'tackled'|null, bonus, count, outs: [slotId], raider: slotId|null }
+ * pick = { kind: 'touch'|'empty'|'tackled'|'raiderOut'|null, bonus, count, outs: [slotId], raider: slotId|null }
  */
 export function rulingFor(pick) {
   const bonus = pick.bonus ? { bonusAwarded: true, bonusBeforeContact: true } : {};
@@ -46,6 +46,8 @@ export function rulingFor(pick) {
     return { type: 'touch', count, ...(pick.outs?.length ? { outsInOrder: pick.outs } : {}), ...bonus };
   }
   if (pick.kind === 'tackled') return { type: 'tackled', ...bonus };
+  // The engine's own "raider stepped out of the court" ruling; every ruling shape lives here.
+  if (pick.kind === 'raiderOut') return { type: 'selfOut', reason: 'Raider stepped out', ...bonus };
   if (pick.kind === 'empty' || (!pick.kind && pick.bonus)) return pick.bonus ? { type: 'bonus', bonusBeforeContact: true } : { type: 'empty' };
   return null;
 }

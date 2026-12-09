@@ -726,7 +726,34 @@ describe('MonoWatchMatch', () => {
     mocks.meta = META;
     mocks.connection = { isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 12 };
     renderAt();
-    expect(screen.getByText(/offline/i)).toBeInTheDocument();
+    // Target the banner by role (as the reconnecting test above): the scorebug pill
+    // now also reads Offline (#317), so a bare text query would match both.
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveAttribute('aria-live', 'polite');
+    expect(banner.textContent).toMatch(/offline/i);
+  });
+
+  it.each([
+    [{ isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 2 }, 'Reconnecting'],
+    [{ isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 12 }, 'Offline'],
+  ])('shows the %s pill in the phone scorebug instead of green Live when the connection drops (#317)', (connection, word) => {
+    mocks.snapshot = VOLLEY_SNAPSHOT;
+    mocks.meta = META;
+    mocks.connection = connection;
+    renderAt();
+    const bug = screen.getByRole('banner', { name: 'Match scorebug' });
+    expect(within(bug).getByText(word)).toBeInTheDocument();
+    expect(within(bug).queryByText('Live')).not.toBeInTheDocument();
+  });
+
+  it('keeps Final in the phone pill when the connection drops on a finished match (#317)', () => {
+    mocks.snapshot = { ...VOLLEY_SNAPSHOT, status: 'final' };
+    mocks.meta = META;
+    mocks.connection = { isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 12 };
+    renderAt();
+    const bug = screen.getByRole('banner', { name: 'Match scorebug' });
+    expect(within(bug).getByText('Final')).toBeInTheDocument();
+    expect(within(bug).queryByText('Offline')).not.toBeInTheDocument();
   });
 
   it('gives the view tabs a >=44px touch target', () => {

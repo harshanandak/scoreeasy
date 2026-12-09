@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { teamTotal } from './kabaddiEngine.js';
 import {
   beginLiveRaid, boardView, callDeadline, cancelLiveRaid, createBoardMatch, draftOf, landRaid, lastMark, liveRaids, markDefender, namedOutMap, previewDraft,
-  raiderLost, raidFlags, readback, reopenRaid, rulingForDraft, startHalf, toggleBonus, undoMark,
+  raiderLost, raidFlags, readback, reopenRaid, rulingFor, rulingForDraft, startHalf, toggleBonus, tryRuling, undoMark,
 } from './kabaddiBoardModel.js';
 
 const NOW = 1_000_000;
@@ -186,6 +186,17 @@ describe('cancel and reopen', () => {
   it('reopen refuses when something else happened after that raid', () => {
     const landed = landRaid(live(), 'safe', { atMs: NOW + 5000 });
     expect(reopenRaid(landed, { raidId: 'not-the-latest', startedAtMs: NOW, draft: { marks: [], bonus: false } })).toBeNull();
+  });
+});
+
+describe('rulingFor', () => {
+  it('raider stepped out is the engine selfOut ruling (#306), bonus only when asked', () => {
+    expect(rulingFor({ kind: 'raiderOut' })).toEqual({ type: 'selfOut', reason: 'Raider stepped out' });
+    expect(rulingFor({ kind: 'raiderOut', bonus: true })).toEqual({
+      type: 'selfOut', reason: 'Raider stepped out', bonusAwarded: true, bonusBeforeContact: true,
+    });
+    const entry = tryRuling(live().state, rulingFor({ kind: 'raiderOut' }), { atMs: NOW + 5000 });
+    expect(entry.outcome).toBe('selfOut');
   });
 });
 

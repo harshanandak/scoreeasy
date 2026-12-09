@@ -25,8 +25,6 @@ const mmss = (ms) => {
 };
 const teamKey = (team) => (team === 0 ? 'a' : 'b');
 const BONUS = { bonusAwarded: true, bonusBeforeContact: true };
-// The engine's own "raider stepped out of the court" ruling; rulingFor has no key for it.
-const raiderOutRuling = (bonus) => ({ type: 'selfOut', reason: 'Raider stepped out', ...(bonus ? BONUS : {}) });
 
 const pointsFor = (entry, team) => entry.effects.awards.filter((a) => a.team === team).reduce((sum, a) => sum + a.points, 0);
 
@@ -40,6 +38,10 @@ function effectLine(entry, names) {
 /** The few words for a recorded raid in the Last raid slot. */
 function outcomeWord(entry) {
   if (entry.type === 'technical') return 'Technical point';
+  // An all-out ends the raid whatever the tap was, and the engine record persists it:
+  // check it before the outcome switch so a refresh keeps "All out" instead of
+  // falling back to "Back safe" once the ephemeral moment state is gone (#305).
+  if (entry.effects?.allOut?.length) return 'All out';
   const super_ = entry.effects.awards.some((a) => a.category === 'superTackleExtra');
   switch (entry.outcome) {
     case 'touch': return 'Back safe';
@@ -61,7 +63,7 @@ const steppedRuling = (detail, picks) => ({
   ...(detail.ruling.bonusAwarded ? BONUS : {}),
 });
 
-export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle, now = Date.now, onSave, onFinish, onDiscard, notice, broadcast }) {
+export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle, isLive, now = Date.now, onSave, onFinish, onDiscard, notice, broadcast }) {
   const [match, setMatch] = useState(initialMatch);
   const [bonusOn, setBonusOn] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -96,7 +98,7 @@ export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle
     count: (n) => rulingFor({ kind: 'touch', count: n, bonus: bonusActive }),
     empty: rulingFor({ kind: 'empty', bonus: bonusActive }),
     tackled: rulingFor({ kind: 'tackled', bonus: bonusActive }),
-    raiderOut: raiderOutRuling(bonusActive),
+    raiderOut: rulingFor({ kind: 'raiderOut', bonus: bonusActive }),
   };
   const attempt = (ruling) => (scoring ? tryRuling(state, ruling, { atMs: at }) : null);
   const onMat = view.mat[defending].on;
@@ -221,7 +223,7 @@ export default function KabaddiLive({ initialMatch, colourStyle, title, subtitle
     <KabaddiLiveBoard
       title={title} subtitle={subtitle} colourStyle={colourStyle}
       view={view} names={names} clock={mmss(view.remainingMs)} halfWord={halfWord} scoring={scoring}
-      flags={flags} flashId={flash} momentTeam={moment && moment.id === latest?.id ? moment.team : undefined}
+      flags={flags} flashId={flash} isLive={Boolean(isLive)}
       raiding={raiding} defending={defending} expanded={expanded} onMat={onMat}
       bonus={{ on: bonusActive, ok: bonusOk }} countKeys={countKeys} endKeys={endKeys}
       step2={step2} recorded={recorded}
@@ -253,13 +255,14 @@ KabaddiLive.propTypes = {
   onSave: PropTypes.func,
   onFinish: PropTypes.func.isRequired,
   onDiscard: PropTypes.func.isRequired,
+  isLive: PropTypes.bool,
   notice: PropTypes.node,
   broadcast: PropTypes.node,
 };
 
 /** Presentation only: every label, number and enabled state arrives as a prop. */
 export function KabaddiLiveBoard({
-  title, subtitle, colourStyle, view, names, clock, halfWord, scoring, flags, flashId, momentTeam, raiding, defending, expanded, onMat, bonus, countKeys, endKeys,
+  title, subtitle, colourStyle, view, names, clock, halfWord, scoring, flags, flashId, isLive, raiding, defending, expanded, onMat, bonus, countKeys, endKeys,
   step2, recorded, lastRaid, technicals, canUndo: undoable, undoHint: hint, onBonus, onExpand, onRecord, onPick, onMode, onDone, onTechnical, onUndo, onClock,
   onStartHalf, onFinish, onDiscard, onTimeUp, notice, broadcast,
 }) {
@@ -348,10 +351,10 @@ export function KabaddiLiveBoard({
 
   return (
     <div className="sb kb ko kl" style={style} data-team-board="">
-      <BoardHeader title={title} subtitle={subtitle} sportId="kabaddi" sportColour="var(--sport-core)" onFinish={onFinish} />
+      <BoardHeader title={title} subtitle={subtitle} sportId="kabaddi" sportColour="var(--sport-core)" isLive={isLive} onFinish={onFinish} />
       {notice}
       <KabaddiScoreStrip view={view} names={names} clock={clock} halfWord={halfWord} scoring={scoring} flags={flags} flashId={flashId}
-        momentTeam={momentTeam} onClock={onClock} />
+        onClock={onClock} />
 
       <div className="ko-pad">{pad}</div>
 
@@ -402,7 +405,7 @@ KabaddiLiveBoard.propTypes = {
   scoring: PropTypes.bool,
   flags: PropTypes.arrayOf(PropTypes.object).isRequired,
   flashId: PropTypes.string,
-  momentTeam: PropTypes.number,
+  isLive: PropTypes.bool,
   raiding: PropTypes.number.isRequired,
   defending: PropTypes.number.isRequired,
   expanded: PropTypes.bool,

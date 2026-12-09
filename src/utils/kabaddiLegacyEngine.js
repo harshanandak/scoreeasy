@@ -1,18 +1,18 @@
 ﻿// Pure count-only Club standard rules. No storage, wall-clock reads or UI wiring.
 import { deriveTeamColours, PRESETS } from '../lib/teamColour.js';
+import {
+  KABADDI_CATEGORIES as CATEGORIES, KABADDI_PHASES as PHASES, KABADDI_PLAYING_PHASES as PLAYING,
+  KABADDI_OUTCOMES as OUTCOMES, kabaddiCheck as check, cloneJson as clone, kabaddiInteger as integer,
+  isKabaddiTeam as teamId, slotsForTeam as slotsFor, canonicalJson as canonical,
+  snapshotGame as snapshot, copyGameState as copyState, requireRefereeReason as requireReason,
+  newRaidEffects as newEffects, awardPoints as award, dismissalOrderFor, remainingClockTime, teamTotalFor,
+} from './kabaddiShared.js';
 
 const VERSION = 1;
 const RULES_VERSION = 'club-rectangular-v1';
-const CATEGORIES = ['touch', 'bonus', 'tackleBase', 'superTackleExtra', 'allOut', 'technical', 'defenderOut'];
-const PHASES = ['ready', 'playing', 'paused', 'halfPending', 'halfTime', 'fullPending', 'finishReview', 'finished'];
-const PLAYING = ['playing', 'halfPending', 'fullPending'];
-const OUTCOMES = ['touch', 'bonus', 'tackled', 'selfOut', 'empty', 'defenderOut', 'mixed', 'technical'];
 const EVENT_KEYS = ['id', 'expectedRevision', 'raidId', 'type', 'count', 'bonusAwarded', 'bonusBeforeContact', 'outsInOrder', 'reason', 'dismissals', 'technicalAwards', 'to', 'offender', 'turnEffect', 'atMs'];
-const clone = (value) => JSON.parse(JSON.stringify(value));
-const check = (condition, message) => { if (!condition) throw new Error(`Kabaddi: ${message}`); };
-const integer = (value, min = 0) => Number.isSafeInteger(value) && value >= min;
-const teamId = (value) => value === 0 || value === 1;
-const slotsFor = (team) => Array.from({ length: 7 }, (_, i) => `${team === 0 ? 'A' : 'B'}${i + 1}`);
+
+export const remainingTime = remainingClockTime;
 
 function rulesFor(halfMs, intervalMs) {
   return {
@@ -47,7 +47,7 @@ export function createKabaddiState(options = {}) {
 
 /** Sum categories; there is no independent display score to drift. */
 export function teamTotal(team) {
-  return CATEGORIES.reduce((sum, category) => sum + team.score[category], 0);
+  return teamTotalFor(team);
 }
 
 /** Validate restored drafts before any mutation. Cards/numbered players require a later rules version. */
@@ -88,26 +88,6 @@ export function assertState(state) {
   }
 }
 
-function snapshot(state) {
-  const { events, revision, ...game } = state;
-  return clone(game);
-}
-
-function copyState(state) {
-  // Keep the immutable journal by reference; never recursively clone match history.
-  return { ...snapshot(state), events: state.events, revision: state.revision };
-}
-
-// Code-unit order, not locale order: the canonical form must be identical on every device.
-const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort(byCodeUnit).map((key) => [key, canonical(value[key])]));
-  check(value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value), 'event must contain JSON values only');
-  return value;
-}
-
 function append(state, after, entry, before = snapshot(state)) {
   const next = { ...after, revision: state.revision + 1, events: [...state.events, { ...entry, before, after: snapshot(after) }] };
   assertState(next);
@@ -125,16 +105,6 @@ export function isDoOrDie(state, team = state.nextRaidTeam) {
 }
 export function isSuperTackleOn(state) {
   return state.activeRaid?.superEligibleAtStart ?? state.mat[1 - state.nextRaidTeam].length <= 3;
-}
-
-/** atMs is caller-supplied monotonic time. Reading expiry never resolves a raid. */
-export function remainingTime(state, atMs, which = 'half') {
-  check(Number.isFinite(atMs), 'atMs must be finite');
-  check(['half', 'raid'].includes(which), 'unknown clock');
-  const clock = which === 'raid' ? state.activeRaid?.raidClock : state.clock;
-  if (!clock) return null;
-  check(!clock.running || atMs >= clock.anchorMonotonicMs, 'clock cannot run backwards');
-  return Math.max(0, clock.remainingAtAnchorMs - (clock.running ? Math.floor(atMs - clock.anchorMonotonicMs) : 0));
 }
 
 function frozenClock(state, atMs, which = 'half') {
@@ -259,27 +229,6 @@ function validateInput(event) {
   canonical(event);
 }
 
-function requireReason(reason) { check(typeof reason === 'string' && reason.trim(), 'referee reason is required'); }
-
-function dismissalOrder(state, event, defender) {
-  check(integer(event.count, 1) && event.count <= 7, 'touch/out count must be an integer from 1 to 7');
-  check(event.count <= state.mat[defender].length, 'count exceeds active defenders');
-  const order = event.outsInOrder ?? state.mat[defender].slice(0, event.count);
-  check(Array.isArray(order) && order.length === event.count, 'dismissal order must match count');
-  check(new Set(order).size === order.length, 'duplicate dismissal');
-  check(order.every((slot) => state.mat[defender].includes(slot)), 'dismissed defender must be active');
-  return order;
-}
-
-function newEffects() { return { awards: [], lost: [[], []], revived: [[], []], allOut: [], ordered: [] }; }
-
-function award(state, effects, team, category, points) {
-  state.teams[team].score[category] += points;
-  const effect = { kind: 'award', team, category, points };
-  effects.awards.push(effect);
-  effects.ordered.push(effect);
-}
-
 function dismiss(state, effects, eventId, team, slotId, category) {
   check(state.mat[team].includes(slotId), 'dismissed slot must be active');
   const recipient = 1 - team;
@@ -367,7 +316,7 @@ export function applyRaid(state, event) {
   } else {
     if (event.type === 'touch' || event.type === 'defenderOut') {
       if (event.type === 'defenderOut') requireReason(event.reason);
-      for (const slot of dismissalOrder(current, event, defender)) dismiss(current, effects, event.id, defender, slot, event.type === 'touch' ? 'touch' : 'defenderOut');
+      for (const slot of dismissalOrderFor(current, event, defender, 7)) dismiss(current, effects, event.id, defender, slot, event.type === 'touch' ? 'touch' : 'defenderOut');
     } else if (event.type === 'tackled' || event.type === 'selfOut' || (event.type === 'empty' && raid.doOrDieAtStart)) {
       if (event.type === 'selfOut') requireReason(event.reason);
       if (event.type === 'empty') outcome = 'doOrDieFailure';

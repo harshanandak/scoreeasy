@@ -67,19 +67,19 @@ function kabaddiMatch(meta) {
   return kabaddiWatchMatch({ pointsA: 0, pointsB: 0, kabaddi }, meta, []);
 }
 
-function PhoneEvidence({ sport, state }) {
+function PhoneEvidence({ sport, state, connectionStatus }) {
   const meta = META[sport];
   const snapshot = snapshotFor(sport, state);
   const options = <SpectatorOptions buttonRef={{ current: null }} token="EVIDENCE" teamA={meta.teamA.name} teamB={meta.teamB.name} tv={false} onSwitchView={() => {}} />;
   if (sport === 'kabaddi') {
     return <div className="watch-kabaddi" style={sportIdentityVars(sport)}>
-      <KabaddiWatch match={kabaddiMatch(meta)} now={NOW} options={options} navigation={navigation()} />
+      <KabaddiWatch match={kabaddiMatch(meta)} now={NOW} options={options} navigation={navigation()} connectionStatus={connectionStatus} />
     </div>;
   }
   return <div className="kit-screen watch-page" style={sportIdentityVars(sport)}>
     <div className="watch-pinned watch-wash">
       {navigation()}
-      <PinnedScorebug snapshot={snapshot} meta={meta} now={NOW} options={options} />
+      <PinnedScorebug snapshot={snapshot} meta={meta} now={NOW} options={options} connectionStatus={connectionStatus} />
     </div>
     {sport === 'cricket' && <div className="watch-cricket-facts"><BroadcastTeams snapshot={snapshot} meta={meta} cricketMode="facts" /></div>}
     <div className="kit-seg watch-tabs" role="tablist" aria-label="Match views">
@@ -98,6 +98,7 @@ export default function WatchEvidence() {
   const snapshot = snapshotFor(sport, state);
   const options = <SpectatorOptions buttonRef={{ current: null }} token="EVIDENCE" teamA={meta.teamA.name} teamB={meta.teamB.name} tv={tv} onSwitchView={() => {}} />;
   const match = useMemo(() => (sport === 'kabaddi' ? kabaddiMatch(meta) : null), [sport]);
-  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} now={NOW} options={options} connectionStatus={params.get('connection') || 'online'} />;
-  return <PhoneEvidence sport={sport} state={state} />;
+  const connectionStatus = params.get('connection') || 'online';
+  if (tv) return <TvScoreboard snapshot={snapshot} meta={meta} match={match} now={NOW} options={options} connectionStatus={connectionStatus} />;
+  return <PhoneEvidence sport={sport} state={state} connectionStatus={connectionStatus} />;
 }

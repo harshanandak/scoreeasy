@@ -34,8 +34,10 @@ function resultOf(live) {
 
 /* ------------------------------------------------------------------ top: header, score strip */
 
-function Header({ live, options }) {
-  const status = live.resultType === 'abandoned' ? 'No result' : isEnded(live.phase) ? 'Final' : live.phase === 'halfTime' || live.phase === 'paused' ? 'Paused' : 'Live';
+function Header({ live, options, connectionStatus = 'online' }) {
+  // A dropped connection outranks Live/Paused, as on TV (#317); a terminal Final/No result stays.
+  const connectionWord = connectionStatus === 'offline' ? 'Offline' : connectionStatus === 'reconnecting' ? 'Reconnecting' : null;
+  const status = live.resultType === 'abandoned' ? 'No result' : isEnded(live.phase) ? 'Final' : connectionWord ?? (live.phase === 'halfTime' || live.phase === 'paused' ? 'Paused' : 'Live');
   return (
     <header className="kw-top">
       <SportBadge sportId="kabaddi" />
@@ -48,7 +50,7 @@ function Header({ live, options }) {
     </header>
   );
 }
-Header.propTypes = { live: PropTypes.object.isRequired, options: PropTypes.node };
+Header.propTypes = { live: PropTypes.object.isRequired, options: PropTypes.node, connectionStatus: PropTypes.oneOf(['online', 'reconnecting', 'offline']) };
 
 function ScoreStrip({ live, result, roster, outs }) {
   const mid = result ? [result.line === 'Abandoned \u00b7 no result' ? 'No result' : 'Full time', 'FT'] : live.phase === 'halfTime' ? ['Half time', 'HT'] : [live.rules.end.kind === 'target' ? `First to ${live.rules.end.points}` : live.rules.end.kind === 'raids' ? `${live.rules.end.raidsPerTeam} raids each` : halfName(live.half), live.halfLeftMs === null ? `Raid ${live.nextRaidNumber}` : clockText(live.halfLeftMs)];
@@ -203,7 +205,7 @@ Result.propTypes = {
  * pins the court to a moment ('idle' | 'raid' | 'result'); a real page leaves it unset and the court
  * follows the raids as they arrive.
  */
-export default function KabaddiWatch({ match, now, roster, options, navigation, connection, initialTab = 'live', showOut = false, courtStage }) {
+export default function KabaddiWatch({ match, now, roster, options, navigation, connection, connectionStatus = 'online', initialTab = 'live', showOut = false, courtStage }) {
   const [tab, setTab] = useState(initialTab);
   const vars = useMemo(() => {
     const [A, B] = match.state.teams.map((t) => t.colours);
@@ -242,7 +244,7 @@ export default function KabaddiWatch({ match, now, roster, options, navigation, 
       <div className="watch-pinned watch-wash kw-pinned">
         {navigation}
         {connection}
-        <Header live={live} options={options} />
+        <Header live={live} options={options} connectionStatus={connectionStatus} />
         <ScoreStrip live={live} result={result} roster={roster} outs={outs} />
       </div>
       <div className="kit-seg kw-tabs watch-tabs" role="tablist" aria-label="Match views" style={{ '--kit-seg-cols': tabs.length }}>
@@ -261,6 +263,7 @@ KabaddiWatch.propTypes = {
   options: PropTypes.node,
   navigation: PropTypes.node,
   connection: PropTypes.node,
+  connectionStatus: PropTypes.oneOf(['online', 'reconnecting', 'offline']),
   roster: PropTypes.array,
   initialTab: PropTypes.oneOf(['live', 'raids', 'stats']),
   showOut: PropTypes.bool,
