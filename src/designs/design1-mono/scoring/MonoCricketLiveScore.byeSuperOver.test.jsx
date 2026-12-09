@@ -61,8 +61,8 @@ beforeEach(() => {
 
 async function renderScorer() {
   const utils = render(<MonoCricketLiveScore />);
-  await screen.findByRole('button', { name: 'Wide (+1)' });
-  const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent;
+  await screen.findByRole('button', { name: 'Extras' });
+  const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent.match(/^\d+\/\d+/)?.[0];
   const overs = () => utils.container.querySelector('.mono-scorer-main-score')?.textContent;
   return { ...utils, runs, overs };
 }
@@ -72,22 +72,24 @@ describe('tournament cricket bye/leg-bye (#107)', () => {
     const { runs, overs } = await renderScorer();
     expect(runs()).toBe('0/0');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bye (+1)' }));
     expect(runs()).toBe('1/0');
-    expect(overs()).toContain('0.1 ov');
+    expect(overs()).toContain('0.1 / 5 ov');
 
     // Undo (bottom bar) restores the pre-bye snapshot.
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(runs()).toBe('0/0');
-    expect(overs()).toContain('0 ov');
+    expect(overs()).toContain('0 / 5 ov');
   });
 
   it('records a leg-bye the same way, without arming a free hit', async () => {
     const { runs, overs } = await renderScorer();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Leg-bye (+1)' }));
     expect(runs()).toBe('1/0');
-    expect(overs()).toContain('0.1 ov');
+    expect(overs()).toContain('0.1 / 5 ov');
     expect(overs()).not.toContain('FREE HIT');
   });
 });
@@ -125,8 +127,8 @@ describe('Super Over undo (#107)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(runs()).toBe('1/0');
-    // Button disappears once the trail is exhausted.
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    // Kit BoardBar keeps Undo visible but disabled once the trail is exhausted.
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 });
 

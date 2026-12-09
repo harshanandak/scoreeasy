@@ -229,7 +229,7 @@ describe('MonoQuickMatch hardening (#106)', () => {
       </StrictMode>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'OUT' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wicket' }));
 
     // Innings 1 ending shows the break with the chase target; it never finalizes.
     const breakDialog = screen.getByRole('dialog', { name: 'Innings break' });
@@ -261,7 +261,7 @@ describe('MonoQuickMatch hardening (#106)', () => {
     );
 
     // OUT all-out ends innings 2 -> finish, persisted exactly once (no double-fire).
-    fireEvent.click(screen.getByRole('button', { name: 'OUT' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wicket' }));
 
     expect(storageMock.saveQuickMatch).toHaveBeenCalledTimes(1);
     expect(live.finalize).toHaveBeenCalledTimes(1);

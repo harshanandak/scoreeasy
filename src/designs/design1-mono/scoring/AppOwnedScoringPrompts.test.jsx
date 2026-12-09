@@ -270,6 +270,16 @@ describe('app-owned scoring prompts', () => {
         expect(shellCss).toContain('var(--se-safe-bottom)');
         continue;
       }
+      if (componentFile === 'MonoGoalsLiveScore.jsx') {
+        // Kit Craft: every tournament goals mode renders the shared board;
+        // the thumb bar lives in TeamGoalsBoard (BoardBar + options sheet).
+        expect(source, componentFile).toContain('<TeamGoalsBoard');
+        expect(source, componentFile).toContain('colourStyle={colourStyle}');
+        const boardSource = readFileSync(`${import.meta.dirname}/TeamGoalsBoard.jsx`, 'utf8');
+        expect(boardSource).toContain('<BoardBar');
+        expect(boardSource).toContain('tgb-score');
+        continue;
+      }
       expect(source, componentFile).toContain('mono-scorer-screen');
       expect(source, componentFile).toContain('mono-scorer-score-value');
       // Cricket now uses the shared thumb bar, including its Undo action and
@@ -284,10 +294,8 @@ describe('app-owned scoring prompts', () => {
       }
     }
 
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-grid');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-button');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-keypad');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-key');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('<CricketScoringPad');
+    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('<CricketScoringPad');
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain('className="max-w-2xl mx-auto text-center"');
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toMatch(/if \(followOnPrompt\)[\s\S]*className="min-h-screen px-6 py-10"/);
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toMatch(/if \(matchComplete && matchResult\)[\s\S]*className="min-h-screen px-6 py-10"/);
@@ -296,31 +304,35 @@ describe('app-owned scoring prompts', () => {
     expect(sourceByComponent['MonoCricketLiveScore.jsx']).not.toContain("background: '#fffbeb'");
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain("background: '#fffbeb'");
     // The quick-match, Test and tournament limited-overs cricket scorers all
-    // use the line-divided keypad (mono-cricket-*); only the wide/no-ball
-    // runs-off-the-delivery resolution rows keep the run-button grid.
-    expect(quickMatchSource).toContain('mono-cricket-keypad');
-    expect(quickMatchSource).toContain('mono-cricket-key-six');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-keypad');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-key-six');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-button-accent');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-key-six');
-    expect(quickMatchSource).toContain('mono-cricket-out-line');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-out-line');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-out-line');
+    // use the shared finalized Kit Craft keypad (CricketScoringPad: big5
+    // 3x2 tiles, Wicket + Extras sheet); the old mono-cricket-* keypad is gone.
+    expect(quickMatchSource).toContain('<CricketScoringPad');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('<CricketScoringPad');
+    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('<CricketScoringPad');
+    expect(quickMatchSource).not.toContain('mono-cricket-keypad');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).not.toContain('mono-cricket-keypad');
+    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain('mono-cricket-keypad');
+    const padSource = readFileSync(`${import.meta.dirname}/CricketScoringPad.jsx`, 'utf8');
+    expect(padSource).toContain('big5-grid');
+    expect(padSource).toContain('ck-boundary');
+    expect(padSource).toContain('ck-wicket');
+    expect(padSource).not.toContain('mono-cricket-key');
     expect(quickMatchSource).not.toContain('autoFocus');
 
-    // Goals scorer (football / basketball / kabaddi):
-    // - quick-button sports show an informational score DISPLAY, not a disabled
-    //   <button> control (I-049): the display half carries mono-arena-half-display
-    //   and its score aria-label, and is no longer a disabled button.
+    // Goals scorer (football / basketball / hockey / kabaddi): every mode
+    // renders the shared Kit Craft TeamGoalsBoard. Quick-button sports use
+    // the board's inline action row / basketball points picker, and scoring
+    // locks through the board's scoringLocked prop instead of ad-hoc
+    // disabled/opacity hacks on the old arena buttons.
     const goalsSource = sourceByComponent['MonoGoalsLiveScore.jsx'];
-    expect(goalsSource).toContain('mono-arena-half-display');
-    expect(goalsSource).toContain('score: ${leftScore}');
+    expect(goalsSource).toContain('<TeamGoalsBoard');
+    expect(goalsSource).toContain('onCorrect={correctScore}');
+    expect(goalsSource).not.toContain('mono-arena-half-display');
     expect(goalsSource).not.toMatch(/disabled=\{quickButtons \? true/);
-    // - the quick-value buttons share one finished, uniform affordance class
-    //   (I-051, I-052) instead of the old ad-hoc sizing + inline opacity hack.
-    expect(goalsSource).toContain('mono-btn mono-arena-action');
-    expect(goalsSource).not.toContain('mono-btn text-sm py-2');
+    const goalsBoardSource = readFileSync(`${import.meta.dirname}/TeamGoalsBoard.jsx`, 'utf8');
+    expect(goalsBoardSource).toContain('tgb-actions');
+    expect(goalsBoardSource).toContain('Choose points for');
+    expect(goalsBoardSource).not.toContain('mono-btn text-sm py-2');
     expect(goalsSource).not.toMatch(/opacity: isTimeUp \|\| scoringPrompt\.isInteractionLocked \? 0\.4/);
   });
 

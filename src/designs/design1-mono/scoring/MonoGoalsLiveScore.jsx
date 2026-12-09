@@ -83,7 +83,6 @@ export default function MonoGoalsLiveScore() {
   const colourStyle = useTeamColours(colorA, colorB, sport);
   const [hasChanges, setHasChanges] = useState(false);
   const [sidesSwapped, setSidesSwapped] = useState(false);
-  const [scoreAnimKey, setScoreAnimKey] = useState({ left: 0, right: 0 });
   const [saveWarning, setSaveWarning] = useState('');
   const [overtimePeriod, setOvertimePeriod] = useState(0);
   const completion = useMatchCompletion();
@@ -275,7 +274,6 @@ export default function MonoGoalsLiveScore() {
     }].slice(-100));
 
     setHasChanges(true);
-    setScoreAnimKey(prev => ({ ...prev, [team === 1 ? 'left' : 'right']: (prev[team === 1 ? 'left' : 'right'] || 0) + 1 }));
 
     // Calculate new scores
     const newScore1 = team === 1 ? score1Ref.current + value : score1Ref.current;
@@ -475,7 +473,6 @@ export default function MonoGoalsLiveScore() {
 
   const team1Name = getTeamName(match.team1Id);
   const team2Name = getTeamName(match.team2Id);
-  const quickButtons = sportConfig.config.quickButtons;
 
   const liveDescriptor = {
     snapshot: buildLiveSnapshot(),
@@ -489,13 +486,8 @@ export default function MonoGoalsLiveScore() {
   // Side swap helpers
   const leftTeam = sidesSwapped ? 2 : 1;
   const rightTeam = sidesSwapped ? 1 : 2;
-  const leftName = sidesSwapped ? team2Name : team1Name;
-  const rightName = sidesSwapped ? team1Name : team2Name;
   const leftScore = sidesSwapped ? score2 : score1;
   const rightScore = sidesSwapped ? score1 : score2;
-  // Score colour follows the lead: ahead = green, tied = brown (both), trailing = ink.
-  const teamAccent = (mine, other) =>
-    mine > other ? 'var(--primary)' : mine === other ? 'var(--se-color-warning)' : 'var(--se-color-ink)';
 
   // Timed mode helpers
   const isTimedMode = effectiveFormat?.mode === 'timed';
@@ -533,9 +525,9 @@ export default function MonoGoalsLiveScore() {
       setPeriodState(next);
       live.point({ team: 'A', value: 0, type: 'correction', at: Date.now(), snapshot: buildLiveSnapshot(score1, score2, next) });
     };
-    const halves = [leftTeam, rightTeam].map(team => ({ key: team === 1 ? 'a' : 'b', team, name: team === 1 ? team1Name : team2Name, score: team === 1 ? score1 : score2 }));
+    const halves = [leftTeam, rightTeam].map(team => ({ key: team === 1 ? 'a' : 'b', team, name: team === 1 ? team1Name : team2Name, score: team === 1 ? score1 : score2, correctionDisabled: (team === 1 ? score1 : score2) <= 0 }));
     return <>
-      <h1 className="sr-only">{sportConfig.name} match scorer</h1>
+      <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
       {scoringPrompt.renderPrompt(confirmPendingPrompt)}
       <TeamGoalsBoard sportConfig={sportConfig} title={`${team1Name} v ${team2Name}`} subtitle={periodState.source || effectiveFormat.periods?.source}
         colourStyle={colourStyle} halves={halves} clock={periodTime.formatted} clockLabel="Time remaining"
@@ -546,7 +538,7 @@ export default function MonoGoalsLiveScore() {
         onCorrect={team => {
           const next = applyPeriodAction(periodState, { type: 'score', team: team === 1 ? 'A' : 'B', value: -1, at: Date.now() });
           const totals = periodTotals(next); setPeriodState(next); setScore1(totals.A); setScore2(totals.B);
-          live.point({ team: 'A', value: 0, type: 'correction', at: Date.now(), snapshot: buildLiveSnapshot(totals.A, totals.B, next) });
+          live.point({ team: team === 1 ? 'A' : 'B', value: -1, type: 'correction', at: Date.now(), snapshot: buildLiveSnapshot(totals.A, totals.B, next) });
         }} onFinish={saveMatch} onDiscard={handleDiscard}
         notice={saveWarning ? <p role="alert">{saveWarning}</p> : null}
         periodControls={<GoalsPeriodControls state={periodState} remaining={periodTime.remaining} onAction={periodAction} onFinish={saveMatch} locked={scoringPrompt.isInteractionLocked} tied={score1 === score2} />}
@@ -554,259 +546,47 @@ export default function MonoGoalsLiveScore() {
         live={<LiveBroadcastBar broadcast={live} descriptor={liveDescriptor} enabled={liveEnabled} onEnableChange={setLiveEnabled} />} />
     </>;
   }
-
-  return (
-    <div className="mono-scorer-screen mono-arena-screen">
-      <div className="mono-scorer-shell">
-        <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
-        {saveWarning && (
-          <div className="mono-alert mono-alert-danger mb-4">
-            {saveWarning}
-          </div>
-        )}
-        {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        {/* Top bar */}
-        <div className="mono-scorer-topbar">
-          <span className="text-sm font-swiss" style={{ color: 'var(--se-color-ink-muted)' }}>
-            {sportConfig?.name || 'Match'}
-          </span>
-          <div className="mono-scorer-topbar-actions">
-            {isTimedMode ? (
-              <span className={`mono-badge ${isTimeUp ? 'mono-badge-paused' : 'mono-badge-live'}`} style={{ color: isTimeUp ? 'var(--destructive)' : undefined }}>
-                {overtimePeriod > 0
-                  ? `OT ${overtimePeriod}`
-                  : footballClockState
-                  ? `${footballClockState.label}${footballClockState.phase === 'full-time' ? '' : ` - ${formatCountdown(footballClockState.remainingSeconds)}`}`
-                  : isTimeUp ? "Time's up!" : formatCountdown(remainingSeconds)}
-              </span>
-            ) : (
-              <span className="mono-badge mono-badge-live">
-                {overtimePeriod > 0 ? `OT ${overtimePeriod}` : effectiveFormat?.mode === 'points' ? `First to ${effectiveFormat.target}` : 'Live Scoring'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Live broadcast control (consent / LIVE indicator / share) */}
-        <LiveBroadcastBar
-          broadcast={live}
-          descriptor={liveDescriptor}
-          enabled={liveEnabled}
-          onEnableChange={setLiveEnabled}
-        />
-
-        {/* ARIA live region for score announcements */}
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="sr-only"
-        >
-          {leftName}: {leftScore}. {rightName}: {rightScore}.
-        </div>
-
-        {/* Score halves — same arena layout as the quick scorer. With quick
-            buttons (e.g. basketball +1/+2/+3) the half is a display and the buttons
-            sit below; otherwise the half itself taps to add a point. */}
-        <div className="mono-arena-grid">
-          {/* Left team */}
-          <div className="mono-arena-col">
-            {quickButtons ? (
-              /* With quick buttons the half is a live SCORE DISPLAY (the buttons
-                 below do the scoring), so render an informational element — not a
-                 disabled <button>, which reads as a dead control (I-049). */
-              <div
-                role="img"
-                data-leading={leftScore > rightScore ? 'true' : 'false'}
-                aria-label={`${leftName} score: ${leftScore}`}
-                className="mono-arena-half mono-arena-half-display"
-                style={{ '--score-accent': teamAccent(leftScore, rightScore) }}
-              >
-                <span className="mono-arena-overline" style={{ color: teamAccent(leftScore, rightScore) }}>
-                  {leftName}
-                </span>
-                <span
-                  key={scoreAnimKey[sidesSwapped ? 'right' : 'left'] || 0}
-                  className="mono-arena-num mono-score mono-score-animate mono-scorer-score-value"
-                  style={{ color: teamAccent(leftScore, rightScore) }}
-                >
-                  {leftScore}
-                </span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => addScore(leftTeam, 1)}
-                disabled={isTimeUp || scoringPrompt.isInteractionLocked}
-                data-leading={leftScore > rightScore ? 'true' : 'false'}
-                aria-label={`Add 1 point to ${leftName}`}
-                className="mono-arena-half"
-                style={{ '--score-accent': teamAccent(leftScore, rightScore), touchAction: 'manipulation' }}
-              >
-                <span className="mono-arena-overline" style={{ color: teamAccent(leftScore, rightScore) }}>
-                  {leftName}
-                </span>
-                <span
-                  key={scoreAnimKey[sidesSwapped ? 'right' : 'left'] || 0}
-                  className="mono-arena-num mono-score mono-score-animate mono-scorer-score-value"
-                  style={{ color: teamAccent(leftScore, rightScore) }}
-                >
-                  {leftScore}
-                </span>
-                <span className="mono-arena-hint">Tap +1</span>
-              </button>
-            )}
-            {quickButtons && (
-              <div className="flex flex-col gap-2 w-full px-4" style={{ marginTop: 8 }}>
-                {quickButtons.map((btn, idx) => (
-                  <button
-                    key={`left-btn-${btn.label}-${idx}`}
-                    onClick={() => addScore(leftTeam, btn.value)}
-                    className="mono-btn mono-arena-action"
-                    style={{ touchAction: 'manipulation' }}
-                    disabled={isTimeUp || scoringPrompt.isInteractionLocked}
-                    aria-label={`Add ${btn.value} ${btn.value === 1 ? 'point' : 'points'} to ${leftName}`}
-                  >
-                    {btn.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="mt-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => correctScore(leftTeam)}
-                disabled={leftScore <= 0 || scoringPrompt.isInteractionLocked}
-                className="mono-correct"
-                aria-label={`Subtract one from ${leftName}`}
-              >
-                &minus;1
-              </button>
-            </div>
-          </div>
-
-          {/* Right team */}
-          <div className="mono-arena-col">
-            {quickButtons ? (
-              /* Informational score display (see left half, I-049). */
-              <div
-                role="img"
-                data-leading={rightScore > leftScore ? 'true' : 'false'}
-                aria-label={`${rightName} score: ${rightScore}`}
-                className="mono-arena-half mono-arena-half-display"
-                style={{ '--score-accent': teamAccent(rightScore, leftScore) }}
-              >
-                <span className="mono-arena-overline" style={{ color: teamAccent(rightScore, leftScore) }}>
-                  {rightName}
-                </span>
-                <span
-                  key={scoreAnimKey[sidesSwapped ? 'left' : 'right'] || 0}
-                  className="mono-arena-num mono-score mono-score-animate mono-scorer-score-value"
-                  style={{ color: teamAccent(rightScore, leftScore) }}
-                >
-                  {rightScore}
-                </span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => addScore(rightTeam, 1)}
-                disabled={isTimeUp || scoringPrompt.isInteractionLocked}
-                data-leading={rightScore > leftScore ? 'true' : 'false'}
-                aria-label={`Add 1 point to ${rightName}`}
-                className="mono-arena-half"
-                style={{ '--score-accent': teamAccent(rightScore, leftScore), touchAction: 'manipulation' }}
-              >
-                <span className="mono-arena-overline" style={{ color: teamAccent(rightScore, leftScore) }}>
-                  {rightName}
-                </span>
-                <span
-                  key={scoreAnimKey[sidesSwapped ? 'left' : 'right'] || 0}
-                  className="mono-arena-num mono-score mono-score-animate mono-scorer-score-value"
-                  style={{ color: teamAccent(rightScore, leftScore) }}
-                >
-                  {rightScore}
-                </span>
-                <span className="mono-arena-hint">Tap +1</span>
-              </button>
-            )}
-            {quickButtons && (
-              <div className="flex flex-col gap-2 w-full px-4" style={{ marginTop: 8 }}>
-                {quickButtons.map((btn, idx) => (
-                  <button
-                    key={`right-btn-${btn.label}-${idx}`}
-                    onClick={() => addScore(rightTeam, btn.value)}
-                    className="mono-btn mono-arena-action"
-                    style={{ touchAction: 'manipulation' }}
-                    disabled={isTimeUp || scoringPrompt.isInteractionLocked}
-                    aria-label={`Add ${btn.value} ${btn.value === 1 ? 'point' : 'points'} to ${rightName}`}
-                  >
-                    {btn.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="mt-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => correctScore(rightTeam)}
-                disabled={rightScore <= 0 || scoringPrompt.isInteractionLocked}
-                className="mono-correct"
-                aria-label={`Subtract one from ${rightName}`}
-              >
-                &minus;1
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Info */}
-        <p className="text-xs text-center mb-2" style={{ color: 'var(--se-color-ink-faint)' }}>
-          {isTimedMode ? `${Math.floor(timeLimit / 60)} min match` :
-           effectiveFormat?.mode === 'points' ? `First to ${effectiveFormat.target}` : 'Free play'}
-          {' · '}
-          {sportConfig.config.drawAllowed ? 'Draws allowed' : 'No draws'}
-        </p>
-        {!isTouchDevice && (
-          <p className="text-xs text-center mb-6" style={{ color: 'var(--se-color-ink-faint)' }}>
-            Keyboard: Q = {leftName} &middot; P = {rightName} &middot; U = Undo
-          </p>
-        )}
-
-        {/* Unified bottom bar — same thin line-divided row as every scorer.
-            Saving is automatic; Save commits & returns, Discard reverts this match. */}
-        <div className="mono-control-strip mono-scorer-control-strip pt-4">
-          <div className="mono-quick-action-row">
-            <button
-              onClick={undo}
-              disabled={history.length === 0 || scoringPrompt.isInteractionLocked}
-              className="mono-btn"
-              style={{ opacity: history.length === 0 || scoringPrompt.isInteractionLocked ? 0.4 : 1, touchAction: 'manipulation' }}
-            >
-              Undo
-            </button>
-            <button
-              onClick={() => { setSidesSwapped(s => !s); }}
-              disabled={scoringPrompt.isInteractionLocked}
-              className="mono-btn"
-              style={{ opacity: scoringPrompt.isInteractionLocked ? 0.45 : 1, touchAction: 'manipulation' }}
-            >
-              Swap
-            </button>
-            <button onClick={handleDiscard} className="mono-btn">
-              Discard
-            </button>
-            <button
-              onClick={saveMatch}
-              disabled={scoringPrompt.isInteractionLocked}
-              className="mono-btn"
-              style={{ color: 'var(--primary)', opacity: scoringPrompt.isInteractionLocked ? 0.45 : 1, touchAction: 'manipulation' }}
-            >
-              Finish
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  const goalsHalves = [leftTeam, rightTeam].map(team => ({
+    key: team === 1 ? 'a' : 'b', team,
+    name: team === 1 ? team1Name : team2Name,
+    score: team === 1 ? score1 : score2,
+    correctionDisabled: (team === 1 ? score1 : score2) <= 0,
+  }));
+  const formatElapsed = (seconds) => {
+    const total = Math.max(0, Math.floor(seconds || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : formatCountdown(total);
+  };
+  const isPointsMode = effectiveFormat?.mode === 'points';
+  const pointsTarget = isPointsMode ? effectiveFormat?.target : null;
+  const rulesLine = `${isTimedMode && timeLimit ? `${Math.floor(timeLimit / 60)} min match \u00b7 ` : ''}${pointsTarget ? `First to ${pointsTarget} \u00b7 ` : ''}${sportConfig.config.drawAllowed ? 'Draws allowed' : 'No draws'}`;
+  const clockText = isTimedMode
+    ? formatCountdown(remainingSeconds ?? 0)
+    : formatElapsed(timer.elapsed);
+  const clockStatus = isTimedMode
+    ? (overtimePeriod > 0 ? `Overtime ${overtimePeriod}` : footballClockState?.label || '')
+    : pointsTarget
+      ? `First to ${pointsTarget}`
+      : '';
+  const lastHistory = history.at(-1);
+  return <>
+    <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
+    {scoringPrompt.renderPrompt(confirmPendingPrompt)}
+    <TeamGoalsBoard sportConfig={sportConfig} title={`${team1Name} v ${team2Name}`} subtitle={rulesLine}
+      colourStyle={colourStyle} halves={goalsHalves}
+      clock={clockText} clockLabel={isTimedMode ? 'Time remaining' : 'Time elapsed'}
+      status={clockStatus} isTimeUp={isTimeUp}
+      scoringLocked={isTimeUp || scoringPrompt.isInteractionLocked}
+      lastLine={isTimeUp ? 'Full Time \u00b7 Finish to save result' : `Score ${leftScore}\u2013${rightScore}`}
+      actionCount={history.length}
+      canUndo={history.length > 0 && !scoringPrompt.isInteractionLocked}
+      undoHint={lastHistory ? `back to ${goalsHalves.map(h => h.team === 1 ? lastHistory.score1 : lastHistory.score2).join('\u2013')}` : ''}
+      isLive={Boolean(live.isLive)} onScore={addScore} onUndo={undo}
+      onSwap={() => setSidesSwapped(v => !v)} onCorrect={correctScore}
+      onFinish={saveMatch} onDiscard={handleDiscard}
+      notice={saveWarning ? <p role="alert">{saveWarning}</p> : null}
+      live={<LiveBroadcastBar broadcast={live} descriptor={liveDescriptor} enabled={liveEnabled} onEnableChange={setLiveEnabled} />} />
+  </>;
 }

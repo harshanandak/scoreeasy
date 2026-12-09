@@ -135,6 +135,7 @@ export const SPORT_REGISTRY: SportRegistry = {
     icon: '🏸',
     engine: 'sets',
     teamColour: true,
+    teamColourTournament: true,
     desc: 'Rally points, best of 3',
     storageKey: 'se_badminton',
     config: {
@@ -162,6 +163,7 @@ export const SPORT_REGISTRY: SportRegistry = {
   tabletennis: {
     id: 'tabletennis',
     teamColour: true,
+    teamColourTournament: true,
     identityColour: '#0d9488', // Table teal
     name: 'Table Tennis',
     icon: '🏓',

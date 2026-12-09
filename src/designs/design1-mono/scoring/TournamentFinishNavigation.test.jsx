@@ -110,9 +110,8 @@ describe('tournament completion lands on the result route', () => {
       draftState: { scoringStarted: true, score1: 1, score2: 0, history: [{ score1: 0, score2: 0 }] },
     });
     render(<ScoringCompletionContext.Provider value={h.complete}><MonoGoalsLiveScore /></ScoringCompletionContext.Provider>);
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard match' }));
     const dialog = screen.getByRole('dialog', { name: 'Discard changes?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     act(() => {

@@ -24,6 +24,7 @@ import {
   hasWide,
   hasNoBall,
 } from '../../../utils/cricketEngine.js';
+import CricketScoringPad from './CricketScoringPad.jsx';
 import WicketSheet from './WicketSheet.jsx';
 import BattingCard from '../scorecard/BattingCard';
 import BowlingCard from '../scorecard/BowlingCard';
@@ -31,15 +32,15 @@ import PlayerPickerSheet from './PlayerPickerSheet.jsx';
 import MonoSheet from '../components/MonoSheet.jsx';
 import { BoardHeader } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
-import { sportIdentity } from '../../../lib/sportIdentity';
+import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import { getPowerplayPhase } from '../../../utils/cricketCalculations';
 import { resolveGuidedRules, guidedCompletionReason } from '../../../utils/cricketRules';
 import './cricketBoard.css';
 
-const RUN_KEYS = [[0, 'Dot'], [1, 'Single'], [2, 'Run 2'], [3, 'Run 3'], [4, 'Four'], [6, 'Six']];
-const EXTRA_KEYS = [['wide', 'Wide'], ['no-ball', 'No-ball'], ['bye', 'Bye'], ['leg-bye', 'Leg-bye']];
+const GUIDED_RUN_LABELS = { 0: 'Dot', 1: 'Single', 2: 'Run 2', 3: 'Run 3', 4: 'Four', 6: 'Six' };
+const GUIDED_EXTRA_TYPES = { wide: 'wide', noBall: 'no-ball', bye: 'bye', legBye: 'leg-bye' };
 
-export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, inlineOvers, scoreClassName }) {
+export function CricketHero({ team, inning, runs, wickets, overs, tags, children, animationKey, inlineOvers, scoreClassName }) {
   return (
     <section className="cricket-hero mono-scorer-main-score" aria-label="Batting innings">
       <div className="cricket-who">
@@ -54,7 +55,6 @@ export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, ch
           </span>
           {!inlineOvers && <span className="ck-hero-ov">{overs}</span>}
         </div>
-        <span className="ck-hero-crr">{rate}</span>
       </div>
       {children}
     </section>
@@ -65,7 +65,51 @@ export function CricketOpposition({ name, score, overs }) {
   return (
     <div className="cricket-opposition">
       <span>{name}</span>
-      <span><strong>{score ?? 'Yet to bat'}</strong>{overs && <small>{overs}</small>}</span>
+      <span>{score ? <><strong>{score}</strong>{overs && <small>{overs}</small>}</> : <span className="cricket-yet">Yet to bat</span>}</span>
+    </div>
+  );
+}
+
+// Finalized Kit Craft aggregate hero (final-cricket.png), shared by the
+// limited-overs tournament, Super Over and Test scorers so they render the
+// same crb hero as quick match: score + overs figure, optional chase bar.
+export function CricketAggregateHero({ team, inning, runs, wickets, overs, tags, children, animationKey, scoreClassName }) {
+  return (
+    <section className="cricket-hero cricket-aggregate-hero mono-scorer-main-score" aria-label="Batting innings">
+      <div className="cricket-who">
+        <p><span>{team} batting</span>{inning && <span> · Innings {inning}</span>}</p>
+        {tags}
+      </div>
+      <div className="ck-hero-top">
+        <div className="ck-hero-figure">
+          <span key={animationKey} className={`ck-hero-score mono-score ${scoreClassName || ''}${animationKey == null ? '' : ' mono-score-animate'}`} data-testid="hero-score">
+            <span>{runs}</span><span className="wk">/{wickets}</span>
+            <span className="ck-hero-ov"> {overs}</span>
+          </span>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// "This over" strip inside .cricket-facts: caption + N runs, ball pips and
+// the remaining empty legal-ball slots (derived by summariseOver).
+export function CricketOverStrip({ overNumber, runs, pips, emptySlots, ballsLabel = false }) {
+  return (
+    <div className="ck-over-row">
+      <div className="ck-over-caption"><strong>{ballsLabel ? 'Recent balls' : `Over ${overNumber}`}</strong><small>{runs} {runs === 1 ? 'run' : 'runs'}</small></div>
+      <div className="mono-over-strip" role="group" aria-label="Over deliveries">
+        {pips.map((p, i) => (
+          <span key={`${i}-${p.label}`}
+            className={`mono-over-pip${p.kind === 'four' ? ' mono-over-pip-four' : p.kind === 'six' ? ' mono-over-pip-six' : p.kind === 'wicket' ? ' mono-over-pip-wicket' : ''}`}>
+            {p.label}
+          </span>
+        ))}
+        {Array.from({ length: emptySlots }).map((_, i) => (
+          <span key={`e${i}`} className="mono-over-pip mono-over-pip-empty" aria-hidden="true" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -495,19 +539,19 @@ export default function MonoCricketGuidedScorer({
   const lastBall = latestBall(innings.deliveries);
 
   return (
-    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={colourStyle} inert={completion.isCompleting ? '' : undefined}>
+    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }} inert={completion.isCompleting ? '' : undefined}>
       <style>{STYLES}</style>
       {confirmEarlyFinish && <AppScoringConfirmDialog title="End match?" message={EARLY_FINISH_MESSAGE} confirmLabel="End match" cancelLabel="Keep scoring" onCancel={() => setConfirmEarlyFinish(false)} onConfirm={() => endMatch(true)} />}
       <div className="mono-scorer-shell sb crb">
         <h1 className="sr-only">Cricket match scorer</h1>
 
-        <BoardHeader title={fmt.name || 'Cricket'} sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={[fmt.name || 'Cricket', battingTeamName && oppositionName ? `${battingTeamName} v ${oppositionName}` : ''].filter(Boolean).join(' · ')} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Over ${der.overs.includes('.') ? der.overs : `${der.overs}.0`}${hasTarget ? ` · Chasing ${innings.target}` : oversLeft != null ? ` · ${oversLeft} ov left` : ''}`}
           onFinish={endMatch} />
 
         <CricketHero team={battingTeamName} inning={hasTarget ? 2 : 1} runs={der.runs} wickets={der.wkts}
           scoreClassName="mono-scorer-score-value"
-          overs={`(${der.overs})`} rate={`CRR ${chase.CRR.toFixed(2)}`}
+          overs={fmt.oversPerInnings ? <><b>{der.overs}</b> / {fmt.oversPerInnings} ov</> : <><b>{der.overs}</b> ov</>}
           tags={powerplay && <span className="cricket-moment">{powerplay.label}</span>}>
           {hasTarget ? (
             <div className="ck-hero-chase" data-testid="chase-need">
@@ -589,32 +633,18 @@ export default function MonoCricketGuidedScorer({
             </div>
           </section>
 
-            <section className="big5" aria-labelledby="cricket-score-label">
-              <div className="big5-caption">
-                <h2 id="cricket-score-label">Score this ball</h2>
-                {innings.freeHit && <span className="ck-freehit" data-testid="freehit-badge">FREE HIT</span>}
-              </div>
-              <div className="big5-grid" role="group" aria-label="Runs">
-                {RUN_KEYS.map(([runs, label]) => (
-                  <button key={runs} type="button" className={`big5-key${runs === 4 || runs === 6 ? ' ck-boundary' : ''}`}
-                    aria-label={label} onClick={() => scoreRuns(runs)}>{runs}</button>
-                ))}
-              </div>
-              <div className="ck-action-grid">
-                <button
-                  type="button"
-                  className="se-ctl ck-wicket"
-                  aria-label="Wicket"
-                  aria-haspopup="dialog"
-                  aria-expanded={wicketOpen}
-                  onClick={() => setWicketOpen(true)}
-                >
-                  Wicket
-                </button>
-                <button type="button" className="se-ctl" aria-haspopup="dialog" aria-expanded={extrasOpen}
-                  onClick={() => setExtrasOpen(true)}>Extras</button>
-              </div>
-            </section>
+            <CricketScoringPad
+              onRuns={scoreRuns}
+              onWicket={() => setWicketOpen(true)}
+              onExtra={(key) => scoreExtra(GUIDED_EXTRA_TYPES[key])}
+              freeHit={innings.freeHit}
+              runLabel={(runs) => GUIDED_RUN_LABELS[runs]}
+              moreRuns={[5, 7]}
+              wicketHasPopup
+              wicketExpanded={wicketOpen}
+              extrasOpen={extrasOpen}
+              onExtrasOpenChange={setExtrasOpen}
+            />
           </>
         )}
         <div className="ck-utility" role="group" aria-label="Scoring utilities">
@@ -639,23 +669,6 @@ export default function MonoCricketGuidedScorer({
         </div>
         <span className="sr-only" id={undoHintId}>{undoHint}</span>
       </div>
-
-      <MonoSheet open={extrasOpen} onClose={() => setExtrasOpen(false)} title="Extras">
-        <div className="ck-extras-sheet">
-          <div className="ck-action-grid" role="group" aria-label="Extras">
-            {EXTRA_KEYS.map(([type, label]) => (
-              <button key={type} type="button" className="se-ctl" aria-label={label}
-                onClick={() => { setExtrasOpen(false); scoreExtra(type); }}>{label} +1</button>
-            ))}
-          </div>
-          <div className="ck-action-grid" role="group" aria-label="Other runs">
-            {[5, 7].map((runs) => (
-              <button key={runs} type="button" className="se-ctl" aria-label={`Run ${runs}`}
-                onClick={() => { setExtrasOpen(false); scoreRuns(runs); }}>{runs} runs</button>
-            ))}
-          </div>
-        </div>
-      </MonoSheet>
 
       {/* ⋯More bottom-sheet — reuses MonoSheet for dialog role, Escape + focus trap */}
       <MonoSheet

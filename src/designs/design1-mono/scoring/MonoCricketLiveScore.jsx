@@ -1,9 +1,11 @@
-import { CricketHero, CricketOpposition } from './MonoCricketGuidedScorer';
+import { CricketAggregateHero, CricketOpposition, CricketOverStrip } from './MonoCricketGuidedScorer';
+import { resolveOverNumber, summariseOver } from '../../../utils/cricketOverSummary';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isLimitedOversMatchDecided } from '../../../utils/cricketCalculations';
+import CricketScoringPad from './CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
-import { sportIdentity } from '../../../lib/sportIdentity';
+import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import './cricketBoard.css';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
@@ -16,7 +18,7 @@ import { migrateCricketFormat } from '../../../utils/formatMigration';
 import { getSportById } from '../../../models/sportRegistry';
 import { updateMatchInTournament } from '../../../utils/knockoutManager';
 import { useTournamentMatchSync } from '../../../hooks/useTournamentMatchSync';
-import { CRICKET_RUN_VALUES, isCricketRunKey } from '../../../utils/cricketRunControls';
+import { isCricketRunKey } from '../../../utils/cricketRunControls';
 import { useAppScoringPrompt } from '../components/AppScoringPrompt';
 import RouteRecoveryActions from '../components/RouteRecoveryActions';
 import { triggerConfetti } from '../utils/confetti';
@@ -32,6 +34,54 @@ const triggerHaptic = (pattern) => {
     navigator.vibrate(pattern);
   }
 };
+
+// Legacy drafts saved history snapshots but no per-ball log. Rebuild an
+// approximate ball log from snapshot transitions (snapshot i is the state
+// BEFORE ball i+1) so the this-over strip is truthful after a reload;
+// deliveries scored from now on append exact entries.
+function deriveBallLog(history, scores, battingTeam, innings) {
+  const entries = [];
+  const states = [...(history || []).map((h) => ({ scores: h.scores, battingTeam: h.battingTeam, innings: h.innings })),
+    { scores, battingTeam, innings }];
+  for (let i = 0; i < (history || []).length; i++) {
+    const before = states[i];
+    const after = states[i + 1];
+    const key = `team${before.battingTeam}`;
+    const b = before.scores?.[key];
+    const a = after.scores?.[key];
+    if (!b || !a) continue;
+    const dRuns = a.runs - b.runs;
+    const dBalls = a.balls - b.balls;
+    const dWkts = (a.wickets || 0) - (b.wickets || 0);
+    const base = { innings: before.innings, battingTeam: before.battingTeam };
+    if (dWkts > 0) entries.push({ type: 'wicket', value: 0, ...base });
+    else if (dBalls === 0 && dRuns > 0) entries.push({ type: 'extra', extraType: 'wide', value: dRuns, ...base });
+    else if (dBalls > 0) entries.push({ type: 'runs', value: dRuns, ...base });
+  }
+  return entries;
+}
+
+function deriveSuperOverBallLog(history, superOver) {
+  const entries = [];
+  const states = [...(history || []).map((h) => ({ superOver: h.superOver, phase: h.superOverPhase })),
+    { superOver, phase: null }];
+  for (let i = 0; i < (history || []).length; i++) {
+    const before = states[i];
+    const after = states[i + 1];
+    const key = before.phase === 'team2_batting' ? 'team2' : 'team1';
+    const b = before.superOver?.[key];
+    const a = after.superOver?.[key];
+    if (!b || !a) continue;
+    const dRuns = a.runs - b.runs;
+    const dBalls = a.balls - b.balls;
+    const dWkts = (a.wickets || 0) - (b.wickets || 0);
+    const base = { phase: `team${key === 'team1' ? 1 : 2}_batting` };
+    if (dWkts > 0) entries.push({ type: 'wicket', value: 0, ...base });
+    else if (dBalls === 0 && dRuns > 0) entries.push({ type: 'extra', extraType: 'wide', value: dRuns, ...base });
+    else if (dBalls > 0) entries.push({ type: 'runs', value: dRuns, ...base });
+  }
+  return entries;
+}
 
 export default function MonoCricketLiveScore() {
   const navigate = useNavigate();
@@ -65,6 +115,9 @@ export default function MonoCricketLiveScore() {
     team2: { runs: 0, balls: 0, wickets: 0, allOut: false },
   });
   const [history, setHistory] = useState([]);
+  // Per-ball log for the this-over strip; persisted in the draft and carried
+  // inside each history snapshot so Undo restores the exact strip.
+  const [ballLog, setBallLog] = useState([]);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const colorA = match?.team1Color || tournament?.teams?.find(t => t.id === match?.team1Id)?.color;
   const colorB = match?.team2Color || tournament?.teams?.find(t => t.id === match?.team2Id)?.color;
@@ -95,6 +148,7 @@ export default function MonoCricketLiveScore() {
   // Undo trail for Super Over balls (issue #107): snapshot taken before each
   // Super Over tap, mirroring the main innings history.
   const [superOverHistory, setSuperOverHistory] = useState([]);
+  const [superOverBallLog, setSuperOverBallLog] = useState([]);
   const [saveWarning, setSaveWarning] = useState('');
   const completion = useMatchCompletion();
   useWakeLock(Boolean(match && match.status !== 'completed' && !completion.isCompleting));
@@ -185,6 +239,9 @@ export default function MonoCricketLiveScore() {
       setBattingTeam(foundMatch.draftState.battingTeam);
       setInnings(foundMatch.draftState.innings);
       setHistory(foundMatch.draftState.history || []);
+      setBallLog(Array.isArray(foundMatch.draftState.ballLog)
+        ? foundMatch.draftState.ballLog
+        : deriveBallLog(foundMatch.draftState.history || [], foundMatch.draftState.scores, foundMatch.draftState.battingTeam, foundMatch.draftState.innings));
       setFreeHit(foundMatch.draftState.freeHit || false);
       setPendingExtra(foundMatch.draftState.pendingExtra || null);
       setTrialBallUsed(foundMatch.draftState.trialBallUsed || false);
@@ -192,6 +249,9 @@ export default function MonoCricketLiveScore() {
       if (foundMatch.draftState.superOver) setSuperOver(foundMatch.draftState.superOver);
       setSuperOverPendingExtra(foundMatch.draftState.superOverPendingExtra || null);
       setSuperOverHistory(foundMatch.draftState.superOverHistory || []);
+      setSuperOverBallLog(Array.isArray(foundMatch.draftState.superOverBallLog)
+        ? foundMatch.draftState.superOverBallLog
+        : deriveSuperOverBallLog(foundMatch.draftState.superOverHistory || [], foundMatch.draftState.superOver || { team1: { runs: 0, balls: 0, wickets: 0 }, team2: { runs: 0, balls: 0, wickets: 0 } }));
     }
   }, [id, matchId, sport]);
 
@@ -209,8 +269,9 @@ export default function MonoCricketLiveScore() {
   const totalBalls = format ? getTotalBalls(format) : Infinity;
   const maxWickets = format ? getMaxWickets(format) : 10;
   const showOvers = !format || format.trackOvers !== false;
-  const formatPreset = format?.preset ? getCricketFormat(format.preset) : null;
+  const formatPreset = format?.preset ? (getCricketFormat(format.preset) || getCricketFormat(String(format.preset).toUpperCase())) : null;
   const presetLabel = formatPreset?.name || (format?.preset === 'custom' ? 'Custom' : '');
+  const formatLabel = formatPreset?.name || (format?.overs === 20 ? 'T20' : format?.overs === 50 ? 'ODI' : format?.overs === 10 ? 'T10' : format?.overs ? `${format.overs} ov` : '');
   const hasLoadedMatch = Boolean(tournament && match && format);
   const getTeamName = (teamId) => tournament?.teams?.find(t => t.id === teamId)?.name || 'Unknown';
   const team1Name = hasLoadedMatch ? getTeamName(match.team1Id) : 'Team A';
@@ -249,7 +310,8 @@ export default function MonoCricketLiveScore() {
     : 1;
   const powerplayPhase = format && showOvers ? getPowerplayPhase(format, currentOver) : null;
 
-  // Save history snapshot
+  // Save history snapshot (store O(1) ballLogLength + last entry instead of
+  // cloning the full ballLog into every snapshot, avoiding O(N^2) draft growth).
   const saveSnapshot = () => {
     setHistory(prev => [...prev, {
       timestamp: Date.now(),
@@ -257,8 +319,14 @@ export default function MonoCricketLiveScore() {
       battingTeam,
       innings,
       freeHit,
+      ballLogLength: ballLog.length,
+      ballLogLast: ballLog.length ? { ...ballLog[ballLog.length - 1] } : null,
     }].slice(-100));
     setHasChanges(true);
+  };
+
+  const recordBall = (entry) => {
+    setBallLog(prev => [...prev, entry]);
   };
 
   // Add runs
@@ -276,6 +344,7 @@ export default function MonoCricketLiveScore() {
     }
 
     saveSnapshot();
+    recordBall({ type: 'runs', value: runs, innings, battingTeam });
     setScoreAnimKey(k => k + 1);
 
     // Clear free hit after this delivery
@@ -321,6 +390,7 @@ export default function MonoCricketLiveScore() {
 
     triggerHaptic([80, 80, 80]);
     saveSnapshot();
+    recordBall({ type: 'wicket', value: 0, innings, battingTeam });
     setScoreAnimKey(k => k + 1);
 
     // Clear free hit after this delivery
@@ -363,6 +433,7 @@ export default function MonoCricketLiveScore() {
 
     triggerHaptic(30);
     saveSnapshot();
+    recordBall({ type: 'extra', extraType: type, value: 1, innings, battingTeam });
     setScoreAnimKey(k => k + 1);
 
     // Mark this extra for broadcast; an extra adds 1 run on the ball.
@@ -403,6 +474,10 @@ export default function MonoCricketLiveScore() {
     if (extraRuns > 0) {
       triggerHaptic(extraRuns === 4 || extraRuns === 6 ? [50, 50, 50] : 50);
       saveSnapshot();
+      // Runs off a wide/no-ball belong to that delivery's pip, not a new ball.
+      setBallLog(prev => (prev.length
+        ? [...prev.slice(0, -1), { ...prev[prev.length - 1], value: (prev[prev.length - 1].value || 1) + extraRuns }]
+        : prev));
       setScoreAnimKey(k => k + 1);
       const key = `team${battingTeam}`;
       // Mirror the runs off this wide/no-ball to spectators — without this the
@@ -429,6 +504,7 @@ export default function MonoCricketLiveScore() {
 
     triggerHaptic(30);
     saveSnapshot();
+    recordBall({ type: 'extra', extraType: type, value: 1, innings, battingTeam });
     setScoreAnimKey(k => k + 1);
     if (freeHit) setFreeHit(false);
     enqueueBroadcast({ kind: 'point', team: battingTeam === 1 ? 'A' : 'B', value: 1, at: Date.now() });
@@ -459,6 +535,17 @@ export default function MonoCricketLiveScore() {
     setInnings(last.innings);
     setFreeHit(last.freeHit || false);
     setPendingExtra(null);
+    if (Array.isArray(last.ballLog)) {
+      setBallLog(last.ballLog);
+    } else if (typeof last.ballLogLength === 'number') {
+      setBallLog(prev => {
+        const sliced = prev.slice(0, last.ballLogLength);
+        if (last.ballLogLast && sliced.length > 0) sliced[sliced.length - 1] = last.ballLogLast;
+        return sliced;
+      });
+    } else {
+      setBallLog(prev => prev.slice(0, -1));
+    }
     setHistory(prev => prev.slice(0, -1));
   };
 
@@ -470,7 +557,13 @@ export default function MonoCricketLiveScore() {
       superOver: structuredClone(superOver),
       superOverPendingExtra,
       superOverPhase,
+      ballLogLength: superOverBallLog.length,
+      ballLogLast: superOverBallLog.length ? { ...superOverBallLog[superOverBallLog.length - 1] } : null,
     }].slice(-100));
+  };
+
+  const recordSuperOverBall = (entry) => {
+    setSuperOverBallLog(prev => [...prev, entry]);
   };
 
   const undoSuperOver = () => {
@@ -480,6 +573,17 @@ export default function MonoCricketLiveScore() {
     setSuperOver(last.superOver);
     setSuperOverPendingExtra(last.superOverPendingExtra || null);
     setSuperOverPhase(last.superOverPhase);
+    if (Array.isArray(last.ballLog)) {
+      setSuperOverBallLog(last.ballLog);
+    } else if (typeof last.ballLogLength === 'number') {
+      setSuperOverBallLog(prev => {
+        const sliced = prev.slice(0, last.ballLogLength);
+        if (last.ballLogLast && sliced.length > 0) sliced[sliced.length - 1] = last.ballLogLast;
+        return sliced;
+      });
+    } else {
+      setSuperOverBallLog(prev => prev.slice(0, -1));
+    }
     setSuperOverHistory(prev => prev.slice(0, -1));
   };
 
@@ -491,6 +595,7 @@ export default function MonoCricketLiveScore() {
 
     triggerHaptic(runs === 4 || runs === 6 ? [50, 50, 50] : 50);
     saveSuperOverSnapshot();
+    recordSuperOverBall({ type: 'runs', value: runs, phase: superOverPhase });
     const key = superOverPhase === 'team1_batting' ? 'team1' : 'team2';
     setSuperOver(prev => {
       const team = { ...prev[key] };
@@ -509,6 +614,7 @@ export default function MonoCricketLiveScore() {
 
     triggerHaptic([80, 80, 80]);
     saveSuperOverSnapshot();
+    recordSuperOverBall({ type: 'wicket', value: 0, phase: superOverPhase });
     const key = superOverPhase === 'team1_batting' ? 'team1' : 'team2';
     setSuperOver(prev => {
       const team = { ...prev[key] };
@@ -527,6 +633,7 @@ export default function MonoCricketLiveScore() {
 
     triggerHaptic(30);
     saveSuperOverSnapshot();
+    recordSuperOverBall({ type: 'extra', extraType: type || 'wide', value: 1, phase: superOverPhase });
     const key = superOverPhase === 'team1_batting' ? 'team1' : 'team2';
     setSuperOver(prev => ({
       ...prev,
@@ -543,6 +650,9 @@ export default function MonoCricketLiveScore() {
     if (extraRuns > 0) {
       triggerHaptic(extraRuns === 4 || extraRuns === 6 ? [50, 50, 50] : 50);
       saveSuperOverSnapshot();
+      setSuperOverBallLog(prev => (prev.length
+        ? [...prev.slice(0, -1), { ...prev[prev.length - 1], value: (prev[prev.length - 1].value || 1) + extraRuns }]
+        : prev));
       const key = superOverPhase === 'team1_batting' ? 'team1' : 'team2';
       setSuperOver(prev => ({
         ...prev,
@@ -566,12 +676,14 @@ export default function MonoCricketLiveScore() {
         battingTeam,
         innings,
         history: structuredClone(history.slice(-50)),
+        ballLog: structuredClone(ballLog),
         freeHit,
         pendingExtra,
         trialBallUsed,
         superOverPhase,
         superOver: structuredClone(superOver),
         superOverPendingExtra,
+        superOverBallLog: structuredClone(superOverBallLog),
         superOverHistory: structuredClone(superOverHistory.slice(-50)),
         savedAt: new Date().toISOString(),
       },
@@ -730,12 +842,14 @@ export default function MonoCricketLiveScore() {
         battingTeam,
         innings,
         history: structuredClone(history.slice(-50)),
+        ballLog: structuredClone(ballLog),
         freeHit,
         pendingExtra,
         trialBallUsed,
         superOverPhase,
         superOver: structuredClone(superOver),
         superOverPendingExtra,
+        superOverBallLog: structuredClone(superOverBallLog),
         superOverHistory: structuredClone(superOverHistory.slice(-50)),
         savedAt: new Date().toISOString(),
       },
@@ -744,7 +858,7 @@ export default function MonoCricketLiveScore() {
     if (!ok) {
       setSaveWarning('Save failed - storage may be full. Export your data.');
     }
-  }, [scores, battingTeam, innings, history, freeHit, pendingExtra, trialBallUsed, scoringStarted, superOverPhase, superOver, superOverPendingExtra, superOverHistory]);
+  }, [scores, battingTeam, innings, history, ballLog, freeHit, pendingExtra, trialBallUsed, scoringStarted, superOverPhase, superOver, superOverPendingExtra, superOverHistory, superOverBallLog]);
 
   // Broadcast the latest ball/undo AFTER its state commits (§87d snapshot). A ball
   // may end an innings (the innings switch is applied in a later effect pass), so
@@ -860,85 +974,84 @@ export default function MonoCricketLiveScore() {
   if (superOverPhase === 'team1_batting' || superOverPhase === 'team2_batting') {
     const soTeam = superOverPhase === 'team1_batting' ? 'team1' : 'team2';
     const soName = superOverPhase === 'team1_batting' ? team1Name : team2Name;
+    const soOtherName = superOverPhase === 'team1_batting' ? team2Name : team1Name;
+    const soOther = superOverPhase === 'team1_batting' ? superOver.team2 : superOver.team1;
     const soScore = superOver[soTeam];
     const soTarget = superOverPhase === 'team2_batting' ? superOver.team1.runs : null;
     const soDone = soScore.balls >= 6 || soScore.wickets >= 2;
+    const soOverSummary = summariseOver(superOverBallLog.filter((e) => e.phase === superOverPhase));
+    const soRunsNeeded = soTarget !== null ? Math.max(0, soTarget + 1 - soScore.runs) : null;
+    const soBallsLeft = soTarget !== null ? Math.max(0, 6 - soScore.balls) : null;
 
     return (
-      <div className="mono-scorer-screen">
-        <div className="mono-scorer-shell">
+      <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={superOverPhase === 'team2_batting' ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
+        <div className="mono-scorer-shell sb crb">
+          <h1 className="sr-only">Super Over scorer</h1>
           {saveWarning && (
             <div className="mono-alert mono-alert-danger mb-4">
               {saveWarning}
             </div>
           )}
-          <div className="mono-scorer-topbar">
-            <span className="text-sm" style={{ color: 'var(--se-color-ink-muted)' }}>Super Over</span>
-            <span className="mono-badge mono-badge-live">{soName} batting</span>
-          </div>
+          {scoringPrompt.renderPrompt(confirmPendingPrompt)}
+          <BoardHeader title={`Super Over · ${team1Name} v ${team2Name}`} sportId="cricket"
+            subtitle={`Super Over \u00b7 ${soName} batting`}
+            isLive={live.isLive} onFinish={() => saveMatch()} />
+          <BoardOptionsSheet id="cricket-super-over-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}
+            rulesSummary="Super Over · 6 balls · 2 wickets">
+            <LiveBroadcastBar
+              broadcast={live}
+              descriptor={{
+                snapshot: liveSnapshot,
+                clientMatchId: liveClientMatchId,
+                sport: sport || 'cricket',
+                scorecardKind: 'cricket',
+                teamA: { name: team1Name, color: colorA },
+                teamB: { name: team2Name, color: colorB },
+              }}
+              enabled={liveEnabled}
+              onEnableChange={setLiveEnabled}
+            />
+          </BoardOptionsSheet>
 
-          <div className="mono-scorer-main-score">
-            <p className="text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--se-color-ink-muted)' }}>{soName}</p>
-            <p className="mono-scorer-score-value font-bold font-mono mono-score mb-2" style={{ color: 'var(--se-color-ink)' }}>
-              {soScore.runs}<span style={{ color: 'var(--se-color-ink-faint)', fontSize: '0.5em' }}>/{soScore.wickets}</span>
-            </p>
-            <p className="text-sm font-mono" style={{ color: 'var(--se-color-ink-muted)' }}>
-              {soScore.balls}/6 balls · {2 - soScore.wickets} wickets left
-            </p>
+          <CricketAggregateHero team={soName} runs={soScore.runs} wickets={soScore.wickets}
+            scoreClassName="mono-scorer-score-value"
+            overs={<><b>{soScore.balls}/6</b> balls</>}>
             {soTarget !== null && (
-              <p className="text-sm mt-2" style={{ color: 'var(--primary)' }}>
-                Target: {soTarget + 1} · Need {Math.max(0, soTarget + 1 - soScore.runs)} from {6 - soScore.balls} balls
-              </p>
+              <div className="ck-hero-chase" data-testid="chase-need">
+                <span>NEED <b className="need">{soRunsNeeded}</b> OFF <b>{soBallsLeft}</b></span>
+                {soBallsLeft > 0 && (
+                  <span>RRR <b>{calculateRunRate(soRunsNeeded, soBallsLeft).toFixed(2)}</b></span>
+                )}
+                <span className="ck-target">Target {soTarget + 1}</span>
+              </div>
             )}
-          </div>
+          </CricketAggregateHero>
+
+          <section className="cricket-facts" aria-label="Innings facts">
+            <CricketOpposition name={soOtherName}
+              score={superOverPhase === 'team2_batting' ? `${soOther.runs}/${soOther.wickets}` : null}
+              overs={superOverPhase === 'team2_batting' ? `${soOther.balls}/6 balls` : null} />
+            <p className="cricket-untracked">Score only · no player names</p>
+            <CricketOverStrip overNumber={1} runs={soOverSummary.runs} pips={soOverSummary.pips}
+              emptySlots={Math.max(0, 6 - soOverSummary.legalInOver)} />
+          </section>
 
           {!soDone && (
-            superOverPendingExtra ? (
-              /* scoreeasy-awy: runs off the wide/no-ball — no legal ball is bowled */
-              <div className="mb-4">
-                <p className="text-sm text-center mb-2" style={{ color: 'var(--se-color-ink-muted)' }}>
-                  Runs off the {superOverPendingExtra === 'noBall' ? 'no ball' : 'wide'} (off the bat or byes)
-                </p>
-                <div className="mono-scorer-run-grid">
-                  {CRICKET_RUN_VALUES.map(r => (
-                    <button key={r} onClick={() => addSuperOverExtraRuns(r)}
-                      className={`mono-btn mono-scorer-run-button${r === 4 || r === 6 ? ' mono-scorer-run-button-accent' : ''}`}
-                      style={{ touchAction: 'manipulation' }}>
-                      {r === 0 ? 'None' : `+${r}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-            <div className="mono-cricket-keypad">
-              <div className="mono-cricket-keys">
-                {CRICKET_RUN_VALUES.filter((v) => v !== 5).map(r => (
-                  <button key={r} onClick={() => addSuperOverRuns(r)}
-                    className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                    style={{ touchAction: 'manipulation' }}>
-                    <span>{r}</span>
-                    {(r === 4 || r === 6) && <small aria-hidden="true">{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                  </button>
-                ))}
-              </div>
-              <div className="mono-cricket-keys mono-cricket-keys-sec">
-                <button onClick={() => addSuperOverRuns(5)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>5</button>
-                <button onClick={() => addSuperOverExtra('wide')} aria-label="Wide (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>WD</button>
-                <button onClick={() => addSuperOverExtra('noBall')} aria-label="No Ball (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>NB</button>
-              </div>
-              <button onClick={addSuperOverWicket} className="mono-btn mono-btn-danger w-full mt-3"
-                style={{ padding: '14px', fontSize: '0.9375rem', touchAction: 'manipulation' }}>
-                Wicket
-              </button>
-            </div>
-            )
+            <CricketScoringPad
+              onRuns={addSuperOverRuns}
+              onWicket={addSuperOverWicket}
+              onExtra={(key) => addSuperOverExtra(key)}
+              disabled={completion.locked}
+              extras={['wide', 'noBall']}
+              moreRuns={[5]}
+              pendingExtraLabel={superOverPendingExtra ? (superOverPendingExtra === 'noBall' ? 'no ball' : 'wide') : null}
+              onPendingExtraRuns={addSuperOverExtraRuns}
+            />
           )}
-          {superOverHistory.length > 0 && (
-            <button onClick={undoSuperOver} className="mono-btn w-full mt-3"
-              style={{ padding: '14px', fontSize: '0.9375rem', touchAction: 'manipulation' }}>
-              Undo
-            </button>
-          )}
+          <BoardBar undoLabel="Undo" canUndo={superOverHistory.length > 0 && !completion.locked}
+            undoHint="Previous ball"
+            progress={<><span className="sb-progress-label">Super Over</span><strong className="sb-progress-value">{soOverSummary.lastEntry ? `Last ball ${soOverSummary.lastEntry.type === 'wicket' ? 'W' : soOverSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[soOverSummary.lastEntry.extraType] || 'Ex') : soOverSummary.lastEntry.value}` : 'Super Over'}</strong></>}
+            onUndo={undoSuperOver} sheetId="cricket-super-over-options" sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)} />
         </div>
       </div>
     );
@@ -995,11 +1108,17 @@ export default function MonoCricketLiveScore() {
 
   // Format display for overs/balls
   const oversDisplay = showOvers
-    ? `${ballsToOvers(currentScore.balls)} ov${format.overs ? ' / ' + format.overs : ''}`
-    : `${currentScore.balls} balls${format.maxBalls ? ' / ' + format.maxBalls : ''}`;
+    ? <><b>{ballsToOvers(currentScore.balls)}</b>{format.overs ? <> / {format.overs} ov</> : <> ov</>}</>
+    : <><b>{currentScore.balls}</b>{format.maxBalls ? <> / {format.maxBalls} balls</> : <> balls</>}</>;
+
+  const overSummary = summariseOver(ballLog.filter((e) => e.innings === innings && e.battingTeam === battingTeam));
+  const runsNeeded = target !== null ? Math.max(0, target + 1 - currentScore.runs) : null;
+  const ballsLeft = target !== null && totalBalls !== Infinity
+    ? Math.max(0, totalBalls - currentScore.balls)
+    : null;
 
   return (
-    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={colourStyle}>
+    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
       <div className="mono-scorer-shell sb crb">
         <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
         {saveWarning && (
@@ -1008,7 +1127,7 @@ export default function MonoCricketLiveScore() {
           </div>
         )}
         {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        <BoardHeader title={presetLabel || 'Cricket'} sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={[formatLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
           isLive={live.isLive} onFinish={() => saveMatch()} />
         <BoardOptionsSheet id="cricket-tournament-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}
@@ -1054,9 +1173,9 @@ export default function MonoCricketLiveScore() {
         )}
 
 
-        <CricketHero team={currentName} inning={innings} runs={currentScore.runs} wickets={currentScore.wickets}
+        <CricketAggregateHero team={currentName} inning={innings} runs={currentScore.runs} wickets={currentScore.wickets}
           scoreClassName="mono-scorer-score-value"
-          overs={oversDisplay} rate={`RR ${currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2) : '0.00'}`}
+          overs={oversDisplay}
           animationKey={scoreAnimKey}
           tags={<>
             {powerplayPhase && <span className="cricket-moment">{powerplayPhase.label} (Overs {powerplayPhase.start}-{powerplayPhase.end})</span>}
@@ -1064,83 +1183,36 @@ export default function MonoCricketLiveScore() {
             {freeHit && <span className="ck-freehit">FREE HIT · Run Out Only</span>}
           </>}>
           {target !== null && (
-            <div className="ck-hero-chase">
-              <span>Need <b>{Math.max(0, target + 1 - currentScore.runs)}</b>
-                {totalBalls !== Infinity ? ` from ${totalBalls - currentScore.balls} balls` : ''}
-              </span>
-              {totalBalls !== Infinity && totalBalls > currentScore.balls && (
-                <span>RRR {calculateRunRate(Math.max(0, target + 1 - currentScore.runs), totalBalls - currentScore.balls).toFixed(2)}</span>
+            <div className="ck-hero-chase" data-testid="chase-need">
+              <span>NEED <b className="need">{runsNeeded}</b> OFF <b>{ballsLeft === null ? '\u2013' : ballsLeft}</b></span>
+              {ballsLeft !== null && ballsLeft > 0 && (
+                <span>RRR <b>{calculateRunRate(runsNeeded, ballsLeft).toFixed(2)}</b></span>
               )}
               <span className="ck-target">Target {target + 1}</span>
             </div>
           )}
-        </CricketHero>
+        </CricketAggregateHero>
 
         <section className="cricket-facts" aria-label="Innings facts">
           <CricketOpposition name={otherName} score={innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : null}
             overs={innings === 2 ? (showOvers ? `${ballsToOvers(otherScore.balls)} ov` : `${otherScore.balls} balls`) : null} />
+          <p className="cricket-untracked">Score only · no player names</p>
+          <CricketOverStrip overNumber={resolveOverNumber(currentScore.balls, overSummary)} runs={overSummary.runs} pips={overSummary.pips}
+            emptySlots={Math.max(0, 6 - overSummary.legalInOver)} ballsLabel={!showOvers} />
         </section>
 
-        <div className="cricket-aggregate-pad">
         {/* Scoring controls */}
         {!isMatchComplete && (
-          pendingExtra ? (
-            /* scoreeasy-awy: runs off the wide/no-ball — no legal ball is bowled */
-            <div className="mb-4">
-              <p className="text-sm text-center mb-2" style={{ color: 'var(--se-color-ink-muted)' }}>
-                Runs off the {pendingExtra === 'noBall' ? 'no ball' : 'wide'} (off the bat or byes)
-              </p>
-              <div className="mono-scorer-run-grid">
-                {CRICKET_RUN_VALUES.map(r => (
-                  <button
-                    key={r}
-                    onClick={() => addExtraRuns(r)}
-                    disabled={scoringPrompt.isInteractionLocked}
-                    className={`mono-btn mono-scorer-run-button${r === 4 || r === 6 ? ' mono-scorer-run-button-accent' : ''}`}
-                    style={{ opacity: scoringPrompt.isInteractionLocked ? 0.5 : 1, touchAction: 'manipulation' }}
-                  >
-                    {r === 0 ? 'None' : `+${r}`}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-          <div className="mono-cricket-keypad">
-            {/* Shared keypad with the Test/quick scorers (issue #107): primary
-                runs 0-6 (5 sits in the secondary row), boundaries carry the
-                FOUR/SIX micro-labels in the green accent text. The micro-label
-                is aria-hidden so each key's accessible name stays its run value;
-                extras keep their full "Wide (+1)" names for assistive tech. */}
-            <div className="mono-cricket-keys">
-              {CRICKET_RUN_VALUES.filter((v) => v !== 5).map(r => (
-                <button
-                  key={r}
-                  onClick={() => addRuns(r)}
-                  disabled={isInningsComplete || scoringPrompt.isInteractionLocked}
-                  className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                  style={{ touchAction: 'manipulation' }}
-                >
-                  <span>{r}</span>
-                  {(r === 4 || r === 6) && <small aria-hidden="true">{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                </button>
-              ))}
-            </div>
-
-            <div className="mono-cricket-keys mono-cricket-keys-sec">
-              <button onClick={() => addRuns(5)} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>5</button>
-              <button onClick={() => addExtra('wide')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Wide (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>WD</button>
-              <button onClick={() => addExtra('noBall')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="No Ball (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>NB</button>
-              <button onClick={() => addBye('bye')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Bye (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>BYE</button>
-              <button onClick={() => addBye('legBye')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Leg-bye (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>LB</button>
-            </div>
-
-            <div className="mono-cricket-out-line-row">
-              <button onClick={addWicket} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Wicket" className="mono-cricket-out-line" style={{ touchAction: 'manipulation' }}>
-                {freeHit ? 'Run Out Only' : 'OUT'}
-              </button>
-            </div>
-          </div>
-          )
+          <CricketScoringPad
+            onRuns={addRuns}
+            onWicket={addWicket}
+            onExtra={(key) => (key === 'bye' || key === 'legBye' ? addBye(key) : addExtra(key))}
+            freeHit={freeHit}
+            disabled={isInningsComplete || scoringPrompt.isInteractionLocked}
+            pendingExtraLabel={pendingExtra ? (pendingExtra === 'noBall' ? 'no ball' : 'wide') : null}
+            onPendingExtraRuns={addExtraRuns}
+            pendingDisabled={scoringPrompt.isInteractionLocked}
+          />
         )}
 
         {/* Innings complete message */}
@@ -1153,10 +1225,9 @@ export default function MonoCricketLiveScore() {
             </p>
           </div>
         )}
-
-        </div>
         <BoardBar undoLabel="Undo" canUndo={history.length > 0 && !scoringPrompt.isInteractionLocked}
           undoHint={(() => { const previous = history.at(-1); const score = previous?.scores?.[`team${previous.battingTeam}`]; return score ? `Back to ${ballsToOvers(score.balls)} · ${score.runs}/${score.wickets}` : ''; })()}
+          progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><strong className="sb-progress-value">{overSummary.lastEntry ? `Last ball ${overSummary.lastEntry.type === 'wicket' ? 'W' : overSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[overSummary.lastEntry.extraType] || 'Ex') : overSummary.lastEntry.value}` : (presetLabel || 'Cricket')}</strong></>}
           onUndo={undo} sheetId="cricket-tournament-options" sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)} />
       </div>
     </div>

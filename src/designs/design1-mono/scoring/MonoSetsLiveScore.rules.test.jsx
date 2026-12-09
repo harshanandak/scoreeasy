@@ -58,8 +58,9 @@ try {
 const { default: MonoSetsLiveScore } = await import('./MonoSetsLiveScore.jsx');
 
 function arenaButtons() {
-  return screen.getAllByRole('button').filter((b) => /points\./.test(b.getAttribute('aria-label') || ''));
+  return ['Alpha', 'Beta'].map((name) => screen.getByRole('button', { name: `Add point for ${name}` }));
 }
+const bigScore = (button) => button.querySelector('.tsb-big')?.textContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -78,7 +79,7 @@ afterEach(() => {
 
 async function renderScorer() {
   await act(async () => { render(<MonoSetsLiveScore />); });
-  expect(screen.getByText(/points to win/)).toBeTruthy();
+  expect(screen.getAllByText(/points to win/).length).toBeGreaterThan(0);
 }
 
 describe('shared sets rules regressions', () => {
@@ -149,7 +150,7 @@ describe('shared sets rules regressions', () => {
       await point(1);
       await point(2);
     }
-    expect(arenaButtons()[0]).toHaveAttribute('aria-label', expect.stringContaining(': 29 points.'));
+    expect(bigScore(arenaButtons()[0])).toBe('29');
     await point(1);
     expect(screen.getByText(/wins (Set|Game) 1!/)).toBeTruthy();
     expect(h.saveSpy.mock.calls.at(-1)[1].matches[0].draftState.sets[0]).toMatchObject({ score1: 30, score2: 29, completed: true });
@@ -170,17 +171,17 @@ describe('shared sets rules regressions', () => {
     h.tournaments = [h.makeTournament({ format: { type: 'best-of', sets: 3, points: 21, initialServer: 1 } })];
     await renderScorer();
     await point(2);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^undo$/i })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo last action' })); });
     expect(broadcast.undo.mock.calls.at(-1)[0].snapshot).toMatchObject({ pointsA: 0, pointsB: 0 });
     expect(h.saveSpy.mock.calls.at(-1)[1].matches[0].draftState.servingTeam).toBe(1);
   });
 
   it('restores unknown service through undo and saves it for a refresh', async () => {
     await renderScorer();
-    expect(screen.getByText('Server unknown', { selector: 'p' })).toBeTruthy();
+    expect(screen.getAllByText('Server unknown').length).toBeGreaterThan(0);
     await point(2);
     expect(broadcast.point.mock.calls.at(-1)[0].snapshot.servingTeam).toBe('B');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^undo$/i })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo last action' })); });
     expect(broadcast.undo.mock.calls.at(-1)[0].snapshot.servingTeam).toBeUndefined();
     expect(h.saveSpy.mock.calls.at(-1)[1].matches[0].draftState.servingTeam).toBeNull();
   });
@@ -196,7 +197,7 @@ describe('shared sets rules regressions', () => {
     h.tournaments = [saved];
     view.unmount();
     await renderScorer();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^undo$/i })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo last action' })); });
     expect(h.saveSpy.mock.calls.at(-1)[1].matches[0].draftState).toMatchObject({ currentSet: 0, servingTeam: 1, sidesSwapped: false, sets: [{ score1: 20, score2: 18, completed: false }] });
   });
 

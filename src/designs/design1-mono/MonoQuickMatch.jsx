@@ -2,6 +2,7 @@ import { createPeriodMatch, applyPeriodAction, undoPeriodAction, periodTotals, p
 import { useGoalsPeriodClock } from '../../hooks/useGoalsPeriodClock';
 import GoalsPeriodControls from './scoring/GoalsPeriodControls';
 import { getQuickCricketTransition } from '../../utils/cricketCalculations';
+import { summariseOver } from '../../utils/cricketOverSummary';
 import { recordMatchOutcome, EARLY_FINISH_MESSAGE } from '../../utils/matchOutcome';
 import { isSetsMatchDecided } from '../../utils/quickMatchSets';
 import { isGoalsMatchDecided } from '../../utils/goalsScoring';
@@ -18,6 +19,7 @@ import { SetsRulesStep, TennisRulesStep } from './kit/SetsSetup';
 import { CricketRulesStep } from './kit/CricketSetup';
 import { GoalsGameStep, GoalsRulesStep } from './kit/GoalsSetup';
 import { resolveKabaddiRules } from '../../utils/kabaddiRules';
+import CricketScoringPad from './scoring/CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet } from './scoring/BoardShell';
 import './scoring/cricketBoard.css';
 import { useScoringProgress } from './scoring/scoringProgressContext';
@@ -81,7 +83,6 @@ import {
   setupRulesLine,
 } from './kit/setupFormats';
 import { sportIdentity, sportIdentityVars } from '../../lib/sportIdentity';
-import { CRICKET_RUN_VALUES } from '../../utils/cricketRunControls';
 import { buildTennisQuickDraft, getTennisQuickDraftKey } from '../../utils/tennisQuickMatch';
 import {
   correctionImpact,
@@ -322,48 +323,7 @@ ScoringNotice.propTypes = {
 // CrickHeroes-style "this over" summary, derived from the existing per-delivery log (no new storage).
 function cricketOverSummary(history, innings, battingTeam) {
   const inn = history.filter((h) => h.innings === innings && h.battingTeam === battingTeam);
-  const extraLabel = { wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' };
-  let cur = [];
-  let last = [];
-  let curRuns = 0;
-  let lastRuns = 0;
-  let legal = 0;
-  let completedOvers = 0;
-  for (const d of inn) {
-    let pip;
-    let runs = 0;
-    if (d.type === 'wicket') {
-      pip = { label: 'W', kind: 'wicket' };
-    } else if (d.type === 'extra') {
-      pip = { label: extraLabel[d.extraType] || 'Ex', kind: 'extra' };
-      runs = typeof d.value === 'number' ? d.value : 1;
-    } else {
-      runs = Number(d.value) || 0;
-      pip = { label: String(runs), kind: runs === 4 ? 'four' : runs === 6 ? 'six' : 'run' };
-    }
-    cur.push(pip);
-    curRuns += runs;
-    const isLegal = d.type === 'runs' || d.type === 'wicket' || (d.type === 'extra' && (d.extraType === 'bye' || d.extraType === 'legBye'));
-    if (isLegal) {
-      legal += 1;
-      if (legal === 6) {
-        last = cur;
-        lastRuns = curRuns;
-        cur = [];
-        curRuns = 0;
-        legal = 0;
-        completedOvers += 1;
-      }
-    }
-  }
-  const showingCompleted = cur.length === 0 && last.length > 0;
-  return {
-    pips: showingCompleted ? last : cur,
-    runs: showingCompleted ? lastRuns : curRuns,
-    overNumber: showingCompleted ? completedOvers : completedOvers + 1,
-    legalInOver: showingCompleted ? 6 : legal,
-    lastEntry: inn.length > 0 ? inn[inn.length - 1] : null,
-  };
+  return summariseOver(inn);
 }
 
 function getWinnerName(score1, score2, team1Name, team2Name, tiedName = 'Tie') {
@@ -2489,8 +2449,9 @@ export default function MonoQuickMatch() {
 
   // Cricket scoring helpers
   const showOvers = !isCricket || format.trackOvers !== false;
-  const formatPreset = isCricket && format?.preset ? getCricketFormat(format.preset) : null;
+  const formatPreset = isCricket && format?.preset ? (getCricketFormat(format.preset) || getCricketFormat(String(format.preset).toUpperCase())) : null;
   const presetLabel = formatPreset?.name || '';
+  const formatLabel = formatPreset?.name || (format?.overs === 20 ? 'T20' : format?.overs === 50 ? 'ODI' : format?.overs === 10 ? 'T10' : format?.overs ? `${format.overs} ov` : '');
   // `skin` lets a board restyle the dialogs (and show the score they act on) without forking them.
   const renderEndMatchDialog = (skin = {}) => (showEndConfirm ? (
     <ConfirmDialog {...skin} message={isCurrentMatchDecided() ? undefined : EARLY_FINISH_MESSAGE} onCancel={cancelEndMatch} onConfirm={confirmEndMatch} />
@@ -2561,8 +2522,6 @@ export default function MonoQuickMatch() {
       // CrickHeroes-style derived context (no new storage)
       const overSummary = cricketOverSummary(cricketHistory, innings, battingTeam);
       const overPips = overSummary.pips;
-      const crr = currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls) : 0;
-
       // Powerplay
       const currentOver = Math.floor(currentScore.balls / 6) + 1;
       const powerplay = showOvers ? getPowerplayPhase(format, currentOver) : null;
@@ -2573,8 +2532,8 @@ export default function MonoQuickMatch() {
 
       // Overs/balls display
       const oversDisplay = showOvers
-        ? `${ballsToOvers(currentScore.balls)} ov${format.overs ? ' / ' + format.overs : ''}`
-        : `${currentScore.balls} balls${format.maxBalls ? ' / ' + format.maxBalls : ''}`;
+        ? <><b>{ballsToOvers(currentScore.balls)}</b>{format.overs ? <> / {format.overs} ov</> : <> ov</>}</>
+        : <><b>{currentScore.balls}</b>{format.maxBalls ? <> / {format.maxBalls} balls</> : <> balls</>}</>;
       const otherOversDisplay = showOvers
         ? `${ballsToOvers(otherScore.balls)} ov`
         : `${otherScore.balls} balls`;
@@ -2598,13 +2557,13 @@ export default function MonoQuickMatch() {
             : String(lastEntry.value);
 
       return (
-        <div className="mono-scorer-screen cricket-board" data-cricket-board="" style={teamColourStyle} data-batting={battingTeam === 2 ? 'b' : 'a'}>
+        <div className="mono-scorer-screen cricket-board" data-cricket-board="" style={{ ...teamColourStyle, ...sportIdentityVars('cricket') }} data-batting={battingTeam === 2 ? 'b' : 'a'}>
           <div className="mono-scorer-shell sb crb">
             <h1 className="sr-only">{quickMatchScoringHeading}</h1>
             {endMatchDialog}
             {discardDialog}
             <ScoringStatusStrip lastAction={lastAction} />
-            <BoardHeader title={[presetLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket"
+            <BoardHeader title={[formatLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket"
               subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
               isLive={live.isLive} onFinish={requestEndMatch} />
             <ScoringNotice message={saveWarning} />
@@ -2656,10 +2615,9 @@ export default function MonoQuickMatch() {
                 <div className="ck-hero-figure">
                   <span className="ck-hero-score mono-scorer-score-value mono-score" data-testid="hero-score">
                     <span>{currentScore.runs}</span><span className="wk">/{currentScore.wickets}</span>
-                    <span className="ck-hero-ov">({oversDisplay})</span>
+                    <span className="ck-hero-ov"> {oversDisplay}</span>
                   </span>
                 </div>
-                <span className="ck-hero-crr">CRR {crr.toFixed(2)}</span>
               </div>
               {target !== null && (
                 <div className="ck-hero-chase" data-testid="chase-need">
@@ -2679,10 +2637,10 @@ export default function MonoQuickMatch() {
               <div className="cricket-opposition">
                 <span>{otherName}</span>
                 <span>
-                  <strong>{otherScore.balls > 0 || innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : 'Yet to bat'}</strong>
-                  {(otherScore.balls > 0 || innings === 2) && <small>({otherOversDisplay})</small>}
+                  {otherScore.balls > 0 || innings === 2 ? <><strong>{`${otherScore.runs}/${otherScore.wickets}`}</strong><small>{otherOversDisplay}</small></> : <span className="cricket-yet">Yet to bat</span>}
                 </span>
               </div>
+              <p className="cricket-untracked">Score only · no player names</p>
               <div className="ck-over-row">
                 <div className="ck-over-caption"><strong>{showOvers ? `Over ${overSummary.overNumber}` : 'Recent balls'}</strong><small>{overRuns} {overRuns === 1 ? 'run' : 'runs'}</small></div>
                 <div className="mono-over-strip" role="group" aria-label="Over deliveries">
@@ -2707,49 +2665,16 @@ export default function MonoQuickMatch() {
               )}
             </section>
 
-            {/* Existing run and extra actions, in the cricket board dialect. */}
-            <div className="mono-cricket-keypad cricket-aggregate-pad">
-              <div className="mono-cricket-keys">
-                {CRICKET_RUN_VALUES.filter((v) => v !== 5).map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => addRuns(r)}
-                    className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                    style={{ touchAction: 'manipulation' }}
-                    aria-label={r === 4 ? 'Four runs' : r === 6 ? 'Six runs' : `${r} run${r === 1 ? '' : 's'}`}
-                  >
-                    <span>{r}</span>
-                    {(r === 4 || r === 6) && <small>{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mono-cricket-keys mono-cricket-keys-sec">
-                {CRICKET_RUN_VALUES.filter((v) => v === 5).map((r) => (
-                  <button key={`run-${r}`} onClick={() => addRuns(r)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }} aria-label={`${r} runs`}>{r}</button>
-                ))}
-                {[
-                  { type: 'wide', label: 'WD' },
-                  { type: 'noBall', label: 'NB' },
-                  { type: 'bye', label: 'BYE' },
-                  { type: 'legBye', label: 'LB' },
-                ].map((ex) => (
-                  <button key={ex.type} onClick={() => addExtra(ex.type)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>
-                    {ex.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mono-cricket-out-line-row">
-                <button onClick={addWicket} className="mono-cricket-out-line" style={{ touchAction: 'manipulation' }}>
-                  {freeHit ? 'Run Out Only' : 'OUT'}
-                </button>
-
-              </div>
-            </div>
+            <CricketScoringPad
+              onRuns={addRuns}
+              onWicket={addWicket}
+              onExtra={(key) => addExtra(key)}
+              freeHit={freeHit}
+              disabled={scoringLocked}
+            />
             <BoardBar canUndo={cricketHistory.length > 0 && !scoringLocked}
               undoHint={(() => { const last = cricketHistory.at(-1); if (!last || !scores[last.key] || typeof last.innings !== 'number') return 'Previous delivery'; const balls = scores[last.key].balls; const legal = last.type !== 'extra' || last.extraType === 'bye' || last.extraType === 'legBye'; const overs = ballsToOvers(Math.max(0, balls - (legal ? 1 : 0))); return `Back to ${overs.includes('.') ? overs : `${overs}.0`} · Innings ${last.innings}`; })()}
-              progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><span className="sb-progress-value">{lastBallLabel === null ? (presetLabel || 'Cricket') : `Last ball ${lastBallLabel}`}</span></>}
+              progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><strong className="sb-progress-value">{lastBallLabel === null ? (presetLabel || 'Cricket') : `Last ball ${lastBallLabel}`}</strong></>}
               onUndo={undoCricketAction} sheetId="cricket-quick-options" sheetOpen={cricketOptionsOpen} onMore={() => setCricketOptionsOpen(true)} />
           </div>
         </div>
@@ -2802,7 +2727,7 @@ export default function MonoQuickMatch() {
           <TeamGoalsBoard
             sportConfig={sportConfig}
             title={`${team1Name} v ${team2Name}`}
-            subtitle={`${isTimedMode ? `${goalsPeriodLabel} · ` : ''}${goalsDrawAllowed ? 'Draws allowed' : 'No draws'}`}
+            subtitle={`${isTimedMode ? `${goalsPeriodLabel} · ` : ''}${isPointsMode && format.target ? `First to ${format.target} · ` : ''}${goalsDrawAllowed ? 'Draws allowed' : 'No draws'}`}
             colourStyle={teamColourStyle} halves={halves}
             clock={timerDisplay} clockLabel={isTimedMode ? 'Time remaining' : 'Time elapsed'}
             status={status} isTimeUp={!periodState && isTimeUp} scoringLocked={scoringLocked}

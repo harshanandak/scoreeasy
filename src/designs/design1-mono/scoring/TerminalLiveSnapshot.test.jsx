@@ -71,13 +71,13 @@ const cases = [
     format: { sets: 1 }, draft: { sets: [tennisSet], currentSet: 0 }, expected: { pointsA: 6, pointsB: 0, setsA: 1 } },
   { name: 'quick tennis winning point', sport: 'tennis', quick: true, Component: MonoTennisLiveScore, tap: /^Alpha:/,
     format: { sets: 1 }, draft: { sets: [tennisSet], currentSet: 0 }, expected: { pointsA: 6, pointsB: 0, setsA: 1 } },
-  { name: 'tournament limited cricket', sport: 'cricket', Component: MonoCricketLiveScore, tap: '4',
+  { name: 'tournament limited cricket', sport: 'cricket', Component: MonoCricketLiveScore, tap: 'Four runs',
     format: { preset: 'custom', overs: 1, players: 11, trackOvers: true }, draft: { innings: 2, battingTeam: 2, scores: {
       team1: { runs: 10, balls: 6, wickets: 0 }, team2: { runs: 0, balls: 0, wickets: 0 },
     } }, expected: { pointsA: 10, pointsB: 4, currentUnit: 2 } },
   ...['test-tournament', 'test-quick'].map(mode => ({ name: mode, mode, sport: 'cricket', Component: MonoCricketTestLiveScore,
     quick: mode === 'test-quick', tap: '2 runs', auto: true, expected: { pointsA: 1, pointsB: 2, currentUnit: 4 } })),
-  { name: 'tournament flat goals winning point', sport: 'football', Component: MonoGoalsLiveScore, tap: 'Add 1 point to Alpha', auto: true,
+  { name: 'tournament flat goals winning point', sport: 'football', Component: MonoGoalsLiveScore, tap: 'Add 1 to Alpha', auto: true,
     format: { mode: 'points', target: 4 }, draft: { score1: 3, score2: 0 }, expected: { pointsA: 4, pointsB: 0 } },
 ];
 

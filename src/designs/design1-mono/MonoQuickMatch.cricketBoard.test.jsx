@@ -24,17 +24,17 @@ vi.mock('../../utils/storage', () => ({
 
 const { default: MonoQuickMatch } = await import('./MonoQuickMatch');
 
-it('fits the six primary run keys in one row without the legacy viewport-sized rows', async () => {
+it('fits the six primary run keys in the finalized 3x2 big5 grid', async () => {
   const style = document.createElement('style');
   style.textContent = readFileSync(`${import.meta.dirname}/scoring/cricketBoard.css`, 'utf8');
   document.head.append(style);
   try {
     render(<MonoQuickMatch />);
     await screen.findByRole('button', { name: 'Four runs' });
-    const grid = document.querySelector('.mono-cricket-keys');
+    const grid = document.querySelector('.big5-grid');
     expect(grid.children).toHaveLength(6);
-    expect(getComputedStyle(grid).gridTemplateColumns).toBe('repeat(6,minmax(0,1fr))');
-    expect(getComputedStyle(grid).gridAutoRows).toBe('auto');
+    expect([...grid.children].map((key) => key.textContent)).toEqual(['0', '1', '2', '3', '4', '6']);
+    expect(getComputedStyle(grid).gridTemplateColumns.replace(/\s+/g, '')).toBe('repeat(3,minmax(0,1fr))');
   } finally {
     style.remove();
   }
@@ -85,8 +85,8 @@ it('keeps over caption, runs, and empty pip slots truthful across over boundarie
     const tap = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
     // 2 wides + 2 legal dots: Over 1, 2 runs, 4 filled pips, 4 empty legal slots remaining.
-    tap('WD');
-    tap('WD');
+    tap('Extras'); tap('Wide (+1)');
+    tap('Extras'); tap('Wide (+1)');
     tap('0 runs');
     tap('0 runs');
 

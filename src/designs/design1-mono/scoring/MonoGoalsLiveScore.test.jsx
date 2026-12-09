@@ -66,11 +66,31 @@ function renderScorer(withProvider) {
   );
 }
 
+
+// Kit Craft TeamGoalsBoard scoring names: football/hockey tap the whole
+// card, kabaddi has inline quick buttons, basketball opens a points picker.
+function scoreRed() {
+  if (h.sport === 'basketball') {
+    const choose = screen.getByRole('button', { name: 'Choose points for Red' });
+    if (!choose.disabled) fireEvent.click(choose);
+    const add = screen.queryByRole('button', { name: 'Add +1 for Red' });
+    if (add) fireEvent.click(add);
+  } else if (h.sport === 'kabaddi') {
+    fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Red' }));
+  }
+}
+const scoreRedButton = () => screen.getByRole('button', { name: h.sport === 'kabaddi' ? 'Add +1 for Red' : 'Add 1 to Red' });
+function clickUndo() {
+  fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
+}
+
 function finish(exit, view) {
   if (exit === 'manual') {
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
   } else if (exit === 'target score') {
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
+    scoreRed();
   } else {
     h.timer.elapsed = 120;
     view.rerender(
@@ -88,7 +108,7 @@ describe.each(getGoalsSports())('$id completion back-stack (RA-1)', ({ id: sport
   it('keeps the share snapshot and subsequent absolute point/undo scores aligned with private progress', () => {
     h.tournaments[0].matches[0].draftState = { score1: 0, score2: 0, history: [] };
     renderScorer(false);
-    const score = () => fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
+    const score = () => scoreRed();
     score();
     act(() => { vi.advanceTimersByTime(160); });
     score();
@@ -97,17 +117,19 @@ describe.each(getGoalsSports())('$id completion back-stack (RA-1)', ({ id: sport
     score();
     expect(h.point.mock.calls.at(-1)[0].snapshot).toMatchObject({ pointsA: 3, pointsB: 0 });
     act(() => { vi.advanceTimersByTime(160); });
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    clickUndo();
     expect(h.undo.mock.calls.at(-1)[0].snapshot).toMatchObject({ pointsA: 2, pointsB: 0 });
   });
 
   it.each(['score', 'Undo', 'Finish'])('keeps the 1–0 result and live event stream after a fast %s', (attack) => {
     h.tournaments[0].matches[0].draftState = { score1: 0, score2: 0, history: [] };
     renderScorer(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
+    scoreRed();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
     act(() => { vi.advanceTimersByTime(160); });
-    fireEvent.click(screen.getByRole('button', { name: attack === 'score' ? 'Add 1 point to Red' : attack }));
+    if (attack === 'score') scoreRed();
+    else if (attack === 'Undo') clickUndo();
+    else fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     const stored = h.save.mock.calls.at(-1)[1].matches[0];
     expect(stored).toMatchObject({ status: 'completed', score1: 1, score2: 0 });
     expect(stored.draftState).toBeUndefined();
@@ -125,14 +147,14 @@ describe.each(getGoalsSports())('$id completion back-stack (RA-1)', ({ id: sport
       : exit === 'time expiry' ? { mode: 'timed', timeLimit: 60 } : {};
     const view = renderScorer(true);
     if (exit === 'manual') { fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish(); }
-    else if (exit === 'target score') fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
+    else if (exit === 'target score') scoreRed();
     else {
       h.timer.elapsed = 120;
       view.rerender(<ScoringCompletionContext.Provider value={h.complete}><MonoGoalsLiveScore /></ScoringCompletionContext.Provider>);
     }
     act(() => { vi.advanceTimersByTime(160); });
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    scoreRed();
+    clickUndo();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
     act(() => { vi.advanceTimersByTime(500); });
     expect(h.save).toHaveBeenLastCalledWith(storageKey, expect.objectContaining({
@@ -171,7 +193,7 @@ describe.each(getGoalsSports())('$id completion back-stack (RA-1)', ({ id: sport
 
   it('restores Undo history before Finish and commits the corrected score', () => {
     const view = renderScorer(true);
-    fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
     finish('manual', view);
     expect(h.save).toHaveBeenLastCalledWith(storageKey, expect.objectContaining({
       matches: [expect.objectContaining({ status: 'completed', score1: 2, score2: 1, winner: null, resultType: 'abandoned' })],
@@ -246,20 +268,22 @@ describe('goals tournament scorer recovery + correction (#111)', () => {
     expect(screen.getByRole('button', { name: /Back to Football tournaments/ })).toBeInTheDocument();
   });
 
-  it('corrects a team by -1 on the classic board, and Undo rewinds the correction', () => {
+  it('corrects a team by -1 on the Kit board, and Undo rewinds the correction', () => {
     h.sport = 'football';
     h.tournaments[0].matches[0].draftState = { score1: 3, score2: 1, history: [{ score1: 2, score2: 1 }] };
     renderScorer(false);
-    const redHalf = () => screen.getByRole('button', { name: 'Add 1 point to Red' });
+    const redHalf = () => scoreRedButton();
     expect(redHalf()).toHaveTextContent('3');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Subtract one from Red' }));
     expect(redHalf()).toHaveTextContent('2');
     expect(h.point.mock.calls.at(-1)[0]).toMatchObject({ team: 'A', value: -1, type: 'correction', snapshot: { pointsA: 2, pointsB: 1 } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    clickUndo();
     expect(redHalf()).toHaveTextContent('3');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Subtract one from Blue' }));
     expect(h.point.mock.calls.at(-1)[0]).toMatchObject({ team: 'B', value: -1, type: 'correction', snapshot: { pointsA: 3, pointsB: 0 } });
   });
@@ -268,6 +292,7 @@ describe('goals tournament scorer recovery + correction (#111)', () => {
     h.sport = 'football';
     h.tournaments[0].matches[0].draftState = { score1: 0, score2: 1, history: [] };
     renderScorer(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByRole('button', { name: 'Subtract one from Red' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Subtract one from Blue' })).toBeEnabled();
   });

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { cricketFinishSeed } from '../../../test/cricketFinishFixtures';
 import { deriveTeamColours } from '../../../lib/teamColour';
+import { loadSportTournaments } from '../../../utils/storage';
 import Limited from './MonoCricketLiveScore';
 import Test from './MonoCricketTestLiveScore';
 
@@ -40,7 +41,7 @@ beforeEach(() => { localStorage.clear(); });
 describe('aggregate cricket boards', () => {
   it.each([false, true])('shares the private cricket accumulators before any live event (Test=%s)', async (test) => {
     mount(test);
-    await screen.findByText(test ? '3rd Innings' : 'Beta batting');
+    await screen.findAllByText(test ? '3rd Innings' : 'Beta batting');
     expect(sharing.descriptor.snapshot).toMatchObject(test
       ? { pointsA: 220, pointsB: 150, currentUnit: 3 }
       : { pointsA: 164, pointsB: 80, currentUnit: 2 });
@@ -53,9 +54,11 @@ describe('aggregate cricket boards', () => {
     expect(screen.getByRole('region', { name: 'Batting innings' }).querySelector('.cricket-mark, .dot')).toBeNull();
     expect(screen.getByRole('region', { name: 'Innings facts' })).toHaveTextContent('Alpha164/0');
     expect(container.querySelector('.ck-players')).not.toBeInTheDocument();
-    expect(container.querySelector('.mono-over-strip')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Over deliveries' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     expect(screen.getByRole('button', { name: 'Wide (+1)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'No Ball (+1)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close sheet' }));
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 
@@ -67,16 +70,55 @@ describe('aggregate cricket boards', () => {
     await screen.findByText(/Back to 12.3 · 80\/0/);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByText('Target 165')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Batting innings' })).toHaveTextContent('Need 85');
+    expect(screen.getByRole('region', { name: 'Batting innings' })).toHaveTextContent('NEED 85');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 
   it.each([{ first: 200, second: 150, label: 'Lead by 70 runs' }, { first: 100, second: 200, label: 'Trail by 80 runs' }])('renders Test innings and $label without a lead colour', async ({ first, second, label }) => {
     mount(true, match => { match.draftState.innings[0].runs = first; match.draftState.innings[1].runs = second; });
-    await screen.findByText('3rd Innings');
+    await screen.findAllByText('3rd Innings');
     expect(screen.getByText(label)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByRole('menuitem', { name: 'Declare innings' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'End as draw' })).toBeInTheDocument();
+  });
+
+  it('stores O(1) ballLogLength instead of cloning full ballLog per snapshot and advances caption on a wide after an over boundary', async () => {
+    let now = 1000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+      now += 250;
+      return now;
+    });
+    try {
+      mount(false, match => {
+        match.draftState.innings = 1;
+        match.draftState.battingTeam = 1;
+        match.draftState.scores.team1 = { runs: 0, balls: 0, wickets: 0 };
+        match.draftState.scores.team2 = { runs: 0, balls: 0, wickets: 0 };
+        match.draftState.history = [];
+        match.draftState.ballLog = [];
+      });
+      await screen.findByText('Alpha batting');
+      for (let i = 0; i < 6; i++) {
+        fireEvent.click(screen.getByRole('button', { name: '0 runs' }));
+      }
+      expect(document.querySelector('.ck-over-caption strong')).toHaveTextContent('Over 1');
+
+      // Wide after 6 legal balls belongs to Over 2.
+      fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'None' }));
+      expect(document.querySelector('.ck-over-caption strong')).toHaveTextContent('Over 2');
+      expect(document.querySelector('.ck-over-caption small')).toHaveTextContent('1 run');
+
+      const stored = loadSportTournaments('se_cricket')[0].matches[0].draftState;
+      expect(stored.history.length).toBeGreaterThan(0);
+      for (const snap of stored.history) {
+        expect(snap.ballLog).toBeUndefined();
+        expect(typeof snap.ballLogLength).toBe('number');
+      }
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

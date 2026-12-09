@@ -63,7 +63,7 @@ function expectVisibleInnings(runs, overs) {
   expect(score).toBeVisible();
   expect(score.children[0]).toHaveTextContent(new RegExp(`^${runs}$`));
   expect(score.children[1]).toHaveTextContent('/0');
-  expect(score.children[2]).toHaveTextContent(`(${overs} ov)`);
+  expect(score.children[2]).toHaveTextContent(`${overs} ov`);
 }
 beforeEach(() => {
   localStorage.clear();
@@ -235,7 +235,7 @@ describe('cricket persistence transactions', () => {
     mount('guided', complete);
     lineup('B1', 'B2', 'A1');
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wide', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     const saved = stored('guided');
     expect(saved.guidedInnings[0]).toEqual(firstInnings);

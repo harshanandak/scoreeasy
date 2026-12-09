@@ -57,9 +57,9 @@ describe('tournament team-colour presentation', () => {
     expect(h.bar.descriptor.snapshot).toMatchObject({ pointsA: 3, pointsB: 0 });
     expect(h.live.point.mock.calls.at(-1)[0].snapshot).toEqual(h.bar.descriptor.snapshot);
   });
-  it('opts only volleyball tournaments in independently of quick matches', () => {
-    expect(isTeamColourTournamentSport('volleyball')).toBe(true);
-    for (const sport of ['badminton', 'tabletennis', 'tennis', '__proto__', 'unknown']) expect(isTeamColourTournamentSport(sport)).toBe(false);
+  it('opts all sets sports except tennis in independently of quick matches', () => {
+    for (const sport of ['volleyball', 'badminton', 'tabletennis']) expect(isTeamColourTournamentSport(sport)).toBe(true);
+    for (const sport of ['tennis', '__proto__', 'unknown']) expect(isTeamColourTournamentSport(sport)).toBe(false);
   });
   it('scores, autosaves real tournament storage, broadcasts and restores after remount', () => {
     const view = render(<MonoSetsLiveScore />);
@@ -164,10 +164,12 @@ describe('tournament team-colour presentation', () => {
     expect(saved().matches[0].draftState).toBeUndefined();
     expect(h.navigate).toHaveBeenCalledWith('/volleyball/tournament/1');
   });
-  it.each(['badminton', 'tabletennis'])('keeps %s on the original tournament board', sport => {
+  it.each(['badminton', 'tabletennis'])('renders %s tournaments on the Kit Craft team board', sport => {
     h.sport = sport; seed(); render(<MonoSetsLiveScore />);
-    expect(document.querySelector('[data-team-board]')).toBeNull();
-    expect(document.querySelectorAll('.mono-arena-half')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Swap' })).toBeTruthy();
+    expect(document.querySelector('[data-team-board]')).toBeTruthy();
+    tap();
+    expect(saved().matches[0].draftState.sets).toEqual([set(1, 0)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last action' }));
+    expect(saved().matches[0].draftState.sets).toEqual([set(0, 0)]);
   });
 });
