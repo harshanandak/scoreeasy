@@ -57,7 +57,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function renderScorer() {
   const utils = render(<MonoCricketLiveScore />);
   // Wait for the load effect to mount the live scorer controls.
-  await screen.findByRole('button', { name: 'No Ball (+1)' });
+  await screen.findByRole('button', { name: 'Extras' });
   const main = () => utils.container.querySelector('.mono-scorer-main-score');
   const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent.match(/^\d+\/\d+/)?.[0];
   return { ...utils, main, runs };
@@ -72,6 +72,7 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
     expect(main().textContent).toContain('0 ov');
 
     // No ball: +1 penalty, free hit armed, still 0 legal balls.
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'No Ball (+1)' }));
     expect(runs()).toBe('1/0');
     expect(main().textContent).toContain('FREE HIT');
@@ -88,7 +89,7 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
 
     // Next *legal* delivery clears the free hit and finally advances the ball count.
     await wait(160); // clear the 150ms rapid-click guard inherited from the no-ball tap
-    fireEvent.click(screen.getByRole('button', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 run' }));
     expect(runs()).toBe('6/0');
     expect(main().textContent).not.toContain('FREE HIT');
     expect(main().textContent).toContain('0.1 ov');
@@ -97,6 +98,7 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
   it('records 2 off a wide as +3 total without consuming a legal ball or arming a free hit', async () => {
     const { main, runs } = await renderScorer();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
     expect(runs()).toBe('1/0');
     expect(main().textContent).not.toContain('FREE HIT');
@@ -113,6 +115,7 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
     h.saveSpy.mockClear();
     await renderScorer();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'No Ball (+1)' }));
     await screen.findByText('Runs off the no ball (off the bat or byes)');
 

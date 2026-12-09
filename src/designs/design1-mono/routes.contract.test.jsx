@@ -905,7 +905,7 @@ describe('navigation decisions (2026-10-21)', () => {
     await settleRoute();
     expectBoardDock(true);
     expect(nativeBack.install).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: kind === 'guided' ? 'Dot' : kind === 'limited' ? '0' : '0 runs', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: kind === 'guided' ? 'Dot' : '0 runs', exact: true }));
     await waitFor(() => expect(nativeBack.install).toHaveBeenCalled());
   });
 
@@ -1034,7 +1034,7 @@ describe('navigation decisions (2026-10-21)', () => {
     const path = kind === 'quick' ? '/cricket/quick' : kind === 'test-quick' ? '/cricket/quick/test-match/300' : '/cricket/tournament/100/match/m1/score';
     const view = renderApp([path]);
     await settleRoute();
-    fireEvent.click(screen.getByRole('button', { name: kind === 'guided' ? 'Dot' : kind === 'limited' ? '0' : '0 runs', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: kind === 'guided' ? 'Dot' : '0 runs', exact: true }));
     await waitFor(() => expect(nativeBack.install).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     const saved = kind === 'quick' ? loadInProgressMatches().find(match => match.sport === 'cricket') : kind === 'test-quick' ? JSON.parse(localStorage.getItem(matchStorageKey('se_quickmatches')))[0] : JSON.parse(localStorage.getItem(matchStorageKey('se_cricket')))[0].matches[0];

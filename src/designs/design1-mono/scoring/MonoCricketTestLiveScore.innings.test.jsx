@@ -121,13 +121,13 @@ describe('cricket Test 3rd-innings boundary (scoreeasy-m39)', () => {
     expect(screen.getByText('3rd Innings')).toBeInTheDocument();
     expect(screen.queryByText('Match Complete')).toBeNull();
     // Active scoring keypad still present (not the result screen).
-    expect(screen.getByText('OUT')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wicket' })).toBeInTheDocument();
 
     // Play also stays in this innings after the former 300 ms timer window.
     await wait(350);
     expect(screen.getByText('3rd Innings')).toBeInTheDocument();
     expect(screen.queryByText('Match Complete')).toBeNull();
-    expect(screen.getByText('OUT')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wicket' })).toBeInTheDocument();
   });
 
   it('B: the 3rd innings ends immediately as an innings victory when the side due to bat last already leads (follow-on)', async () => {
@@ -138,7 +138,7 @@ describe('cricket Test 3rd-innings boundary (scoreeasy-m39)', () => {
     expect(screen.queryByText('Match Complete')).toBeNull();
 
     // Record ONE wicket -> Beta all-out -> end of 3rd innings boundary fires.
-    fireEvent.click(screen.getByText('OUT'));
+    fireEvent.click(screen.getByRole('button', { name: 'Wicket' }));
 
     // The terminal delivery decides and locks the innings victory synchronously.
     expect(screen.getByText('Match Complete')).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('cricket Test 3rd-innings boundary (scoreeasy-m39)', () => {
     expect(screen.getByText(/Won by an innings and 50 runs/i)).toBeInTheDocument();
 
     // The active scoring UI is gone — we are on the result screen.
-    expect(screen.queryByText('OUT')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Wicket' })).toBeNull();
     expect(screen.queryByText('3rd Innings')).toBeNull();
     expect(screen.getByText('Save & Return')).toBeInTheDocument();
   });

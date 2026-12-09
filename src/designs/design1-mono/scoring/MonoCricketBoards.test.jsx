@@ -40,7 +40,7 @@ beforeEach(() => { localStorage.clear(); });
 describe('aggregate cricket boards', () => {
   it.each([false, true])('shares the private cricket accumulators before any live event (Test=%s)', async (test) => {
     mount(test);
-    await screen.findByText(test ? '3rd Innings' : 'Beta batting');
+    await screen.findAllByText(test ? '3rd Innings' : 'Beta batting');
     expect(sharing.descriptor.snapshot).toMatchObject(test
       ? { pointsA: 220, pointsB: 150, currentUnit: 3 }
       : { pointsA: 164, pointsB: 80, currentUnit: 2 });
@@ -54,8 +54,10 @@ describe('aggregate cricket boards', () => {
     expect(screen.getByRole('region', { name: 'Innings facts' })).toHaveTextContent('Alpha164/0');
     expect(container.querySelector('.ck-players')).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Over deliveries' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     expect(screen.getByRole('button', { name: 'Wide (+1)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'No Ball (+1)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close sheet' }));
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 
@@ -73,7 +75,7 @@ describe('aggregate cricket boards', () => {
 
   it.each([{ first: 200, second: 150, label: 'Lead by 70 runs' }, { first: 100, second: 200, label: 'Trail by 80 runs' }])('renders Test innings and $label without a lead colour', async ({ first, second, label }) => {
     mount(true, match => { match.draftState.innings[0].runs = first; match.draftState.innings[1].runs = second; });
-    await screen.findByText('3rd Innings');
+    await screen.findAllByText('3rd Innings');
     expect(screen.getByText(label)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByRole('menuitem', { name: 'Declare innings' })).toBeInTheDocument();

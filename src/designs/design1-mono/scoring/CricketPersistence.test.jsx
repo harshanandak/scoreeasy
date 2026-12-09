@@ -235,7 +235,7 @@ describe('cricket persistence transactions', () => {
     mount('guided', complete);
     lineup('B1', 'B2', 'A1');
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wide', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     const saved = stored('guided');
     expect(saved.guidedInnings[0]).toEqual(firstInnings);

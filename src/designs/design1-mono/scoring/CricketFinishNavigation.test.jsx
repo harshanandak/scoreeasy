@@ -144,7 +144,7 @@ describe('cricket finish navigation', () => {
     Object.entries(fixture).forEach(([key, value]) => localStorage.setItem(matchStorageKey(key), JSON.stringify(value)));
     const complete = vi.fn();
     const first = renderScorer(kind, complete);
-    const runButton = kind === 'limited' ? '1' : '1 run';
+    const runButton = '1 run';
     fireEvent.click(await screen.findByRole('button', { name: runButton, exact: true }));
     const storageKey = kind === 'test-quick' ? 'se_quickmatches' : 'se_cricket';
     await waitFor(() => {
@@ -154,7 +154,7 @@ describe('cricket finish navigation', () => {
     first.unmount();
     renderScorer(kind, complete);
     fireEvent.click(await screen.findByRole('button', { name: kind === 'limited' ? 'Undo' : 'Undo last action' }));
-    if (kind === 'limited') fireEvent.click(screen.getByRole('button', { name: '4', exact: true }));
+    if (kind === 'limited') fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
     await finish(kind);
     await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
     const data = JSON.parse(localStorage.getItem(matchStorageKey(storageKey)));

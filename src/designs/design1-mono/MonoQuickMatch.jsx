@@ -19,6 +19,7 @@ import { SetsRulesStep, TennisRulesStep } from './kit/SetsSetup';
 import { CricketRulesStep } from './kit/CricketSetup';
 import { GoalsGameStep, GoalsRulesStep } from './kit/GoalsSetup';
 import { resolveKabaddiRules } from '../../utils/kabaddiRules';
+import CricketScoringPad from './scoring/CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet } from './scoring/BoardShell';
 import './scoring/cricketBoard.css';
 import { useScoringProgress } from './scoring/scoringProgressContext';
@@ -82,7 +83,6 @@ import {
   setupRulesLine,
 } from './kit/setupFormats';
 import { sportIdentity, sportIdentityVars } from '../../lib/sportIdentity';
-import { CRICKET_RUN_VALUES } from '../../utils/cricketRunControls';
 import { buildTennisQuickDraft, getTennisQuickDraftKey } from '../../utils/tennisQuickMatch';
 import {
   correctionImpact,
@@ -2667,49 +2667,16 @@ export default function MonoQuickMatch() {
               )}
             </section>
 
-            {/* Existing run and extra actions, in the cricket board dialect. */}
-            <div className="mono-cricket-keypad cricket-aggregate-pad">
-              <div className="mono-cricket-keys">
-                {CRICKET_RUN_VALUES.filter((v) => v !== 5).map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => addRuns(r)}
-                    className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                    style={{ touchAction: 'manipulation' }}
-                    aria-label={r === 4 ? 'Four runs' : r === 6 ? 'Six runs' : `${r} run${r === 1 ? '' : 's'}`}
-                  >
-                    <span>{r}</span>
-                    {(r === 4 || r === 6) && <small>{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mono-cricket-keys mono-cricket-keys-sec">
-                {CRICKET_RUN_VALUES.filter((v) => v === 5).map((r) => (
-                  <button key={`run-${r}`} onClick={() => addRuns(r)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }} aria-label={`${r} runs`}>{r}</button>
-                ))}
-                {[
-                  { type: 'wide', label: 'WD' },
-                  { type: 'noBall', label: 'NB' },
-                  { type: 'bye', label: 'BYE' },
-                  { type: 'legBye', label: 'LB' },
-                ].map((ex) => (
-                  <button key={ex.type} onClick={() => addExtra(ex.type)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>
-                    {ex.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mono-cricket-out-line-row">
-                <button onClick={addWicket} className="mono-cricket-out-line" style={{ touchAction: 'manipulation' }}>
-                  {freeHit ? 'Run Out Only' : 'OUT'}
-                </button>
-
-              </div>
-            </div>
+            <CricketScoringPad
+              onRuns={addRuns}
+              onWicket={addWicket}
+              onExtra={(key) => addExtra(key)}
+              freeHit={freeHit}
+              disabled={scoringLocked}
+            />
             <BoardBar canUndo={cricketHistory.length > 0 && !scoringLocked}
               undoHint={(() => { const last = cricketHistory.at(-1); if (!last || !scores[last.key] || typeof last.innings !== 'number') return 'Previous delivery'; const balls = scores[last.key].balls; const legal = last.type !== 'extra' || last.extraType === 'bye' || last.extraType === 'legBye'; const overs = ballsToOvers(Math.max(0, balls - (legal ? 1 : 0))); return `Back to ${overs.includes('.') ? overs : `${overs}.0`} · Innings ${last.innings}`; })()}
-              progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><span className="sb-progress-value">{lastBallLabel === null ? (presetLabel || 'Cricket') : `Last ball ${lastBallLabel}`}</span></>}
+              progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><strong className="sb-progress-value">{lastBallLabel === null ? (presetLabel || 'Cricket') : `Last ball ${lastBallLabel}`}</strong></>}
               onUndo={undoCricketAction} sheetId="cricket-quick-options" sheetOpen={cricketOptionsOpen} onMore={() => setCricketOptionsOpen(true)} />
           </div>
         </div>

@@ -61,7 +61,7 @@ beforeEach(() => {
 
 async function renderScorer() {
   const utils = render(<MonoCricketLiveScore />);
-  await screen.findByRole('button', { name: 'Wide (+1)' });
+  await screen.findByRole('button', { name: 'Extras' });
   const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent.match(/^\d+\/\d+/)?.[0];
   const overs = () => utils.container.querySelector('.mono-scorer-main-score')?.textContent;
   return { ...utils, runs, overs };
@@ -72,6 +72,7 @@ describe('tournament cricket bye/leg-bye (#107)', () => {
     const { runs, overs } = await renderScorer();
     expect(runs()).toBe('0/0');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bye (+1)' }));
     expect(runs()).toBe('1/0');
     expect(overs()).toContain('0.1 ov');
@@ -85,6 +86,7 @@ describe('tournament cricket bye/leg-bye (#107)', () => {
   it('records a leg-bye the same way, without arming a free hit', async () => {
     const { runs, overs } = await renderScorer();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Leg-bye (+1)' }));
     expect(runs()).toBe('1/0');
     expect(overs()).toContain('0.1 ov');

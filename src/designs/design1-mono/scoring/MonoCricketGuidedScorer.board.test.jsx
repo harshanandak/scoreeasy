@@ -79,7 +79,7 @@ describe('cricket team-colour board', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dot' }));
     expect(status).toHaveTextContent('Last ball ·');
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wide' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
     expect(status).toHaveTextContent('Last ball wd');
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Dead ball' }));
@@ -97,11 +97,11 @@ describe('cricket team-colour board', () => {
   });
   it.each([
     ['Dot', 0, 1], ['Single', 1, 1], ['Four', 4, 1], ['Six', 6, 1],
-    ['Run 2', 2, 1], ['Run 3', 3, 1], ['Run 5', 5, 1], ['Run 7', 7, 1],
-    ['Wide', 1, 0], ['No-ball', 1, 0], ['Bye', 1, 1], ['Leg-bye', 1, 1],
+    ['Run 2', 2, 1], ['Run 3', 3, 1], ['5 runs', 5, 1], ['7 runs', 7, 1],
+    ['Wide (+1)', 1, 0], ['No Ball (+1)', 1, 0], ['Bye (+1)', 1, 1], ['Leg-bye (+1)', 1, 1],
   ])('keeps %s and its undo truthful', (label, runs, balls) => {
     const { container } = board();
-    if (['Run 5', 'Run 7', 'Wide', 'No-ball', 'Bye', 'Leg-bye'].includes(label)) {
+    if (['5 runs', '7 runs', 'Wide (+1)', 'No Ball (+1)', 'Bye (+1)', 'Leg-bye (+1)'].includes(label)) {
       fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     }
     fireEvent.click(screen.getByRole('button', { name: label }));
@@ -116,7 +116,7 @@ describe('cricket team-colour board', () => {
     board({ format: { ...format, powerplay: [{ start: 1, end: 6, label: 'Powerplay 1' }] } });
     expect(screen.getByText('Powerplay 1').closest('.cricket-who')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
-    fireEvent.click(screen.getByRole('button', { name: 'No-ball' }));
+    fireEvent.click(screen.getByRole('button', { name: 'No Ball (+1)' }));
     expect(screen.getByTestId('freehit-badge')).toHaveTextContent('FREE HIT');
     expect(screen.getByText('Powerplay 1').closest('.cricket-who')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }));
@@ -146,7 +146,7 @@ describe('cricket team-colour board', () => {
     board();
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
-    fireEvent.click(screen.getByRole('button', { name: 'No-ball' }));
+    fireEvent.click(screen.getByRole('button', { name: 'No Ball (+1)' }));
     expect(screen.getByRole('button', { name: 'Undo last ball' })).toHaveAccessibleDescription('Back to 0.1 · 4/0');
     expect(screen.getByText('5 runs')).toBeInTheDocument();
     expect(screen.getAllByTestId('over-pip').map(pip => pip.textContent)).toEqual(['4', 'nb']);

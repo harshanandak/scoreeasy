@@ -294,10 +294,8 @@ describe('app-owned scoring prompts', () => {
       }
     }
 
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-grid');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-button');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-keypad');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-key');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('<CricketScoringPad');
+    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('<CricketScoringPad');
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain('className="max-w-2xl mx-auto text-center"');
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toMatch(/if \(followOnPrompt\)[\s\S]*className="min-h-screen px-6 py-10"/);
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toMatch(/if \(matchComplete && matchResult\)[\s\S]*className="min-h-screen px-6 py-10"/);
@@ -306,17 +304,19 @@ describe('app-owned scoring prompts', () => {
     expect(sourceByComponent['MonoCricketLiveScore.jsx']).not.toContain("background: '#fffbeb'");
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain("background: '#fffbeb'");
     // The quick-match, Test and tournament limited-overs cricket scorers all
-    // use the line-divided keypad (mono-cricket-*); only the wide/no-ball
-    // runs-off-the-delivery resolution rows keep the run-button grid.
-    expect(quickMatchSource).toContain('mono-cricket-keypad');
-    expect(quickMatchSource).toContain('mono-cricket-key-six');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-keypad');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-key-six');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-button-accent');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-key-six');
-    expect(quickMatchSource).toContain('mono-cricket-out-line');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-out-line');
-    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-out-line');
+    // use the shared finalized Kit Craft keypad (CricketScoringPad: big5
+    // 3x2 tiles, Wicket + Extras sheet); the old mono-cricket-* keypad is gone.
+    expect(quickMatchSource).toContain('<CricketScoringPad');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('<CricketScoringPad');
+    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('<CricketScoringPad');
+    expect(quickMatchSource).not.toContain('mono-cricket-keypad');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).not.toContain('mono-cricket-keypad');
+    expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain('mono-cricket-keypad');
+    const padSource = readFileSync(`${import.meta.dirname}/CricketScoringPad.jsx`, 'utf8');
+    expect(padSource).toContain('big5-grid');
+    expect(padSource).toContain('ck-boundary');
+    expect(padSource).toContain('ck-wicket');
+    expect(padSource).not.toContain('mono-cricket-key');
     expect(quickMatchSource).not.toContain('autoFocus');
 
     // Goals scorer (football / basketball / hockey / kabaddi): every mode

@@ -2,6 +2,7 @@ import { CricketAggregateHero, CricketOpposition, CricketOverStrip } from './Mon
 import { summariseOver } from '../../../utils/cricketOverSummary';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { isLimitedOversMatchDecided } from '../../../utils/cricketCalculations';
+import CricketScoringPad from './CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
 import { sportIdentity } from '../../../lib/sportIdentity';
@@ -17,7 +18,7 @@ import { migrateCricketFormat } from '../../../utils/formatMigration';
 import { getSportById } from '../../../models/sportRegistry';
 import { updateMatchInTournament } from '../../../utils/knockoutManager';
 import { useTournamentMatchSync } from '../../../hooks/useTournamentMatchSync';
-import { CRICKET_RUN_VALUES, isCricketRunKey } from '../../../utils/cricketRunControls';
+import { isCricketRunKey } from '../../../utils/cricketRunControls';
 import { useAppScoringPrompt } from '../components/AppScoringPrompt';
 import RouteRecoveryActions from '../components/RouteRecoveryActions';
 import { triggerConfetti } from '../utils/confetti';
@@ -1013,50 +1014,20 @@ export default function MonoCricketLiveScore() {
           </section>
 
           {!soDone && (
-            superOverPendingExtra ? (
-              /* scoreeasy-awy: runs off the wide/no-ball — no legal ball is bowled */
-              <div className="mono-cricket-keypad cricket-aggregate-pad mb-4">
-                <p className="text-sm text-center mb-2" style={{ color: 'var(--se-color-ink-muted)' }}>
-                  Runs off the {superOverPendingExtra === 'noBall' ? 'no ball' : 'wide'} (off the bat or byes)
-                </p>
-                <div className="mono-scorer-run-grid">
-                  {CRICKET_RUN_VALUES.map(r => (
-                    <button key={r} onClick={() => addSuperOverExtraRuns(r)}
-                      className={`mono-btn mono-scorer-run-button${r === 4 || r === 6 ? ' mono-scorer-run-button-accent' : ''}`}
-                      style={{ touchAction: 'manipulation' }}>
-                      {r === 0 ? 'None' : `+${r}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-            <div className="mono-cricket-keypad cricket-aggregate-pad">
-              <div className="mono-cricket-keys">
-                {CRICKET_RUN_VALUES.filter((v) => v !== 5).map(r => (
-                  <button key={r} onClick={() => addSuperOverRuns(r)}
-                    aria-label={r === 4 ? 'Four runs' : r === 6 ? 'Six runs' : `${r} run${r === 1 ? '' : 's'}`}
-                    className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                    style={{ touchAction: 'manipulation' }}>
-                    <span>{r}</span>
-                    {(r === 4 || r === 6) && <small aria-hidden="true">{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                  </button>
-                ))}
-              </div>
-              <div className="mono-cricket-keys mono-cricket-keys-sec">
-                <button onClick={() => addSuperOverRuns(5)} aria-label="5 runs" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>5</button>
-                <button onClick={() => addSuperOverExtra('wide')} aria-label="Wide (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>WD</button>
-                <button onClick={() => addSuperOverExtra('noBall')} aria-label="No Ball (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>NB</button>
-              </div>
-              <div className="mono-cricket-out-line-row">
-                <button onClick={addSuperOverWicket} aria-label="Wicket" className="mono-cricket-out-line" style={{ touchAction: 'manipulation' }}>
-                  OUT
-                </button>
-              </div>
-            </div>
-            )
+            <CricketScoringPad
+              onRuns={addSuperOverRuns}
+              onWicket={addSuperOverWicket}
+              onExtra={(key) => addSuperOverExtra(key)}
+              disabled={completion.locked}
+              extras={['wide', 'noBall']}
+              moreRuns={[5]}
+              pendingExtraLabel={superOverPendingExtra ? (superOverPendingExtra === 'noBall' ? 'no ball' : 'wide') : null}
+              onPendingExtraRuns={addSuperOverExtraRuns}
+            />
           )}
           <BoardBar undoLabel="Undo" canUndo={superOverHistory.length > 0 && !completion.locked}
             undoHint="Previous ball"
+            progress={<><span className="sb-progress-label">Super Over</span><strong className="sb-progress-value">{soOverSummary.lastEntry ? `Last ball ${soOverSummary.lastEntry.type === 'wicket' ? 'W' : soOverSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[soOverSummary.lastEntry.extraType] || 'Ex') : soOverSummary.lastEntry.value}` : 'Super Over'}</strong></>}
             onUndo={undoSuperOver} sheetId="cricket-super-over-options" sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)} />
         </div>
       </div>
@@ -1136,7 +1107,7 @@ export default function MonoCricketLiveScore() {
           </div>
         )}
         {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        <BoardHeader title={presetLabel || 'Cricket'} sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={presetLabel || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
           isLive={live.isLive} onFinish={() => saveMatch()} />
         <BoardOptionsSheet id="cricket-tournament-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}
@@ -1211,63 +1182,16 @@ export default function MonoCricketLiveScore() {
 
         {/* Scoring controls */}
         {!isMatchComplete && (
-          pendingExtra ? (
-            /* scoreeasy-awy: runs off the wide/no-ball — no legal ball is bowled */
-            <div className="mono-cricket-keypad cricket-aggregate-pad mb-4">
-              <p className="text-sm text-center mb-2" style={{ color: 'var(--se-color-ink-muted)' }}>
-                Runs off the {pendingExtra === 'noBall' ? 'no ball' : 'wide'} (off the bat or byes)
-              </p>
-              <div className="mono-scorer-run-grid">
-                {CRICKET_RUN_VALUES.map(r => (
-                  <button
-                    key={r}
-                    onClick={() => addExtraRuns(r)}
-                    disabled={scoringPrompt.isInteractionLocked}
-                    className={`mono-btn mono-scorer-run-button${r === 4 || r === 6 ? ' mono-scorer-run-button-accent' : ''}`}
-                    style={{ opacity: scoringPrompt.isInteractionLocked ? 0.5 : 1, touchAction: 'manipulation' }}
-                  >
-                    {r === 0 ? 'None' : `+${r}`}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-          <div className="mono-cricket-keypad cricket-aggregate-pad">
-            {/* Shared keypad with the Test/quick scorers (issue #107): primary
-                runs 0-6 (5 sits in the secondary row), boundaries carry the
-                FOUR/SIX micro-labels in the green accent text. The micro-label
-                is aria-hidden so each key's accessible name stays its run value;
-                extras keep their full "Wide (+1)" names for assistive tech. */}
-            <div className="mono-cricket-keys">
-              {CRICKET_RUN_VALUES.filter((v) => v !== 5).map(r => (
-                <button
-                  key={r}
-                  onClick={() => addRuns(r)}
-                  disabled={isInningsComplete || scoringPrompt.isInteractionLocked}
-                  className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                  style={{ touchAction: 'manipulation' }}
-                >
-                  <span>{r}</span>
-                  {(r === 4 || r === 6) && <small aria-hidden="true">{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                </button>
-              ))}
-            </div>
-
-            <div className="mono-cricket-keys mono-cricket-keys-sec">
-              <button onClick={() => addRuns(5)} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>5</button>
-              <button onClick={() => addExtra('wide')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Wide (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>WD</button>
-              <button onClick={() => addExtra('noBall')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="No Ball (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>NB</button>
-              <button onClick={() => addBye('bye')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Bye (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>BYE</button>
-              <button onClick={() => addBye('legBye')} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Leg-bye (+1)" className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>LB</button>
-            </div>
-
-            <div className="mono-cricket-out-line-row">
-              <button onClick={addWicket} disabled={isInningsComplete || scoringPrompt.isInteractionLocked} aria-label="Wicket" className="mono-cricket-out-line" style={{ touchAction: 'manipulation' }}>
-                {freeHit ? 'Run Out Only' : 'OUT'}
-              </button>
-            </div>
-          </div>
-          )
+          <CricketScoringPad
+            onRuns={addRuns}
+            onWicket={addWicket}
+            onExtra={(key) => (key === 'bye' || key === 'legBye' ? addBye(key) : addExtra(key))}
+            freeHit={freeHit}
+            disabled={isInningsComplete || scoringPrompt.isInteractionLocked}
+            pendingExtraLabel={pendingExtra ? (pendingExtra === 'noBall' ? 'no ball' : 'wide') : null}
+            onPendingExtraRuns={addExtraRuns}
+            pendingDisabled={scoringPrompt.isInteractionLocked}
+          />
         )}
 
         {/* Innings complete message */}
@@ -1282,6 +1206,7 @@ export default function MonoCricketLiveScore() {
         )}
         <BoardBar undoLabel="Undo" canUndo={history.length > 0 && !scoringPrompt.isInteractionLocked}
           undoHint={(() => { const previous = history.at(-1); const score = previous?.scores?.[`team${previous.battingTeam}`]; return score ? `Back to ${ballsToOvers(score.balls)} · ${score.runs}/${score.wickets}` : ''; })()}
+          progress={<><span className="sb-progress-label">{innings === 2 ? 'Second innings' : 'First innings'}</span><strong className="sb-progress-value">{overSummary.lastEntry ? `Last ball ${overSummary.lastEntry.type === 'wicket' ? 'W' : overSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[overSummary.lastEntry.extraType] || 'Ex') : overSummary.lastEntry.value}` : (presetLabel || 'Cricket')}</strong></>}
           onUndo={undo} sheetId="cricket-tournament-options" sheetOpen={optionsOpen} onMore={() => setOptionsOpen(true)} />
       </div>
     </div>

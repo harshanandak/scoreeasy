@@ -1,6 +1,7 @@
 import { CricketAggregateHero, CricketOpposition, CricketOverStrip } from './MonoCricketGuidedScorer';
 import { summariseOver } from '../../../utils/cricketOverSummary';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
+import CricketScoringPad from './CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
 import { sportIdentity } from '../../../lib/sportIdentity';
@@ -22,7 +23,7 @@ import { updateMatchInTournament } from '../../../utils/knockoutManager';
 import { useAuth } from '../../../hooks/useAuth';
 import { normalizeNonTeamWinner } from '../../../utils/tournamentSync';
 import { useTournamentMatchSync } from '../../../hooks/useTournamentMatchSync';
-import { CRICKET_RUN_VALUES, isCricketRunKey } from '../../../utils/cricketRunControls';
+import { isCricketRunKey } from '../../../utils/cricketRunControls';
 import { useAppScoringPrompt } from '../components/AppScoringPrompt';
 import { useLiveBroadcast } from '../../../hooks/useLiveBroadcast';
 import LiveBroadcastBar from '../live/LiveBroadcastBar';
@@ -870,7 +871,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
           </div>
         )}
         {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        <BoardHeader title={`${ORDINALS[currentInningsIndex]} Innings`} sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={`${ORDINALS[currentInningsIndex]} Innings`} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Test cricket · Over ${ballsToOvers(currentInning.balls)}`}
           isLive={live.isLive} onFinish={handleFinish} />
         <BoardOptionsSheet id="cricket-test-options" open={showActions} onClose={() => setShowActions(false)} onDiscard={handleDiscard} rulesSummary="Test cricket · Four innings">
@@ -935,50 +936,17 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
           </div>
         </section>
 
-        {/* Line-divided keypad — flat cells separated by hairlines, common runs largest. */}
         {!isInningsOver && (
-          <div className="mono-cricket-keypad cricket-aggregate-pad">
-            <div className="mono-cricket-keys">
-              {CRICKET_RUN_VALUES.filter((v) => v !== 5).map((r) => (
-                <button
-                  key={r}
-                  onClick={() => addRuns(r)}
-                  className={`mono-cricket-key${r === 4 ? ' mono-cricket-key-four' : r === 6 ? ' mono-cricket-key-six' : ''}`}
-                  style={{ touchAction: 'manipulation' }}
-                  aria-label={r === 4 ? 'Four runs' : r === 6 ? 'Six runs' : `${r} run${r === 1 ? '' : 's'}`}
-                >
-                  <span>{r}</span>
-                  {(r === 4 || r === 6) && <small>{r === 4 ? 'FOUR' : 'SIX'}</small>}
-                </button>
-              ))}
-            </div>
-
-            <div className="mono-cricket-keys mono-cricket-keys-sec">
-              {CRICKET_RUN_VALUES.filter((v) => v === 5).map((r) => (
-                <button key={`run-${r}`} onClick={() => addRuns(r)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }} aria-label={`${r} runs`}>{r}</button>
-              ))}
-              {[
-                { type: 'wide', label: 'WD' },
-                { type: 'noBall', label: 'NB' },
-                { type: 'bye', label: 'BYE' },
-                { type: 'legBye', label: 'LB' },
-              ].map((ex) => (
-                <button key={ex.type} onClick={() => addExtra(ex.type)} className="mono-cricket-key mono-cricket-key-sec" style={{ touchAction: 'manipulation' }}>
-                  {ex.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="mono-cricket-out-line-row">
-              <button onClick={addWicket} className="mono-cricket-out-line" aria-label="Wicket" style={{ touchAction: 'manipulation' }}>
-                OUT
-              </button>
-
-            </div>
-          </div>
+          <CricketScoringPad
+            onRuns={addRuns}
+            onWicket={addWicket}
+            onExtra={(key) => addExtra(key)}
+            disabled={scoringPrompt.isInteractionLocked}
+          />
         )}
         <BoardBar canUndo={history.length > 0 && !matchComplete && !scoringPrompt.isInteractionLocked}
           undoHint={(() => { const previous = history.at(-1); const score = previous?.innings?.[previous.currentInningsIndex]; return score ? `Back to ${ORDINALS[previous.currentInningsIndex]} · ${ballsToOvers(score.balls)} · ${score.runs}/${score.wickets}` : ''; })()}
+          progress={<><span className="sb-progress-label">{`Innings ${currentInningsIndex + 1}`}</span><strong className="sb-progress-value">{overSummary.lastEntry ? `Last ball ${overSummary.lastEntry.type === 'wicket' ? 'W' : overSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[overSummary.lastEntry.extraType] || 'Ex') : overSummary.lastEntry.value}` : 'Test cricket'}</strong></>}
           onUndo={undo} sheetId="cricket-test-options" sheetOpen={showActions} onMore={() => setShowActions(true)} />
       </div>
     </div>

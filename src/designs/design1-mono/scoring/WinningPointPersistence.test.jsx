@@ -107,8 +107,8 @@ describe('SA-04 winning point survives leaving the scorer before Finish', () => 
   });
 
   it.each([
-    { name: 'winning chase run', runs: 1, balls: 0, wickets: 0, button: '1', expected: { runs: 2, balls: 1, wickets: 0 } },
-    { name: 'last legal ball', runs: 0, balls: 5, wickets: 0, button: '0', expected: { runs: 0, balls: 6, wickets: 0 } },
+    { name: 'winning chase run', runs: 1, balls: 0, wickets: 0, button: '1 run', expected: { runs: 2, balls: 1, wickets: 0 } },
+    { name: 'last legal ball', runs: 0, balls: 5, wickets: 0, button: '0 runs', expected: { runs: 0, balls: 6, wickets: 0 } },
     { name: 'last wicket', runs: 0, balls: 0, wickets: 9, button: 'Wicket', expected: { runs: 0, balls: 1, wickets: 10 } },
   ])('cricket restores the $name before Finish', ({ runs, balls, wickets, button, expected }) => {
     seed('cricket', { preset: 'custom', overs: 1, players: 11, totalInnings: 2, trackOvers: true }, {
@@ -134,6 +134,7 @@ describe('SA-04 winning point survives leaving the scorer before Finish', () => 
     });
     let view = mount('cricket', MonoCricketLiveScore);
     fireEvent.click(screen.getByRole('button', { name: 'Super Over', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wide (+1)' }));
     expect(stored('cricket').draftState).toMatchObject({ superOverPhase: 'team1_batting', superOverPendingExtra: 'wide',
       superOver: { team1: { runs: 1, balls: 0 } } });

@@ -23,10 +23,14 @@ describe('cricketRunControls', () => {
   });
 
   it('uses the shared cricket run values in each cricket scoring surface', () => {
+    // Every scorer now delegates its keypad to the shared CricketScoringPad,
+    // which is the single surface that consumes CRICKET_RUN_VALUES.
     for (const sourceFile of cricketScoreSourceFiles) {
       const source = readFileSync(join(process.cwd(), sourceFile), 'utf8');
-      expect(source).toContain('CRICKET_RUN_VALUES');
+      expect(source).toContain('CricketScoringPad');
       expect(source).not.toContain('[0, 1, 2, 3, 4, 6]');
     }
+    const pad = readFileSync(join(process.cwd(), 'src/designs/design1-mono/scoring/CricketScoringPad.jsx'), 'utf8');
+    expect(pad).toContain('CRICKET_RUN_VALUES');
   });
 });

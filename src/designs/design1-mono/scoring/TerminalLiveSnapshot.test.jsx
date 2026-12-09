@@ -71,7 +71,7 @@ const cases = [
     format: { sets: 1 }, draft: { sets: [tennisSet], currentSet: 0 }, expected: { pointsA: 6, pointsB: 0, setsA: 1 } },
   { name: 'quick tennis winning point', sport: 'tennis', quick: true, Component: MonoTennisLiveScore, tap: /^Alpha:/,
     format: { sets: 1 }, draft: { sets: [tennisSet], currentSet: 0 }, expected: { pointsA: 6, pointsB: 0, setsA: 1 } },
-  { name: 'tournament limited cricket', sport: 'cricket', Component: MonoCricketLiveScore, tap: '4',
+  { name: 'tournament limited cricket', sport: 'cricket', Component: MonoCricketLiveScore, tap: 'Four runs',
     format: { preset: 'custom', overs: 1, players: 11, trackOvers: true }, draft: { innings: 2, battingTeam: 2, scores: {
       team1: { runs: 10, balls: 6, wickets: 0 }, team2: { runs: 0, balls: 0, wickets: 0 },
     } }, expected: { pointsA: 10, pointsB: 4, currentUnit: 2 } },
