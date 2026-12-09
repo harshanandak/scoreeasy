@@ -751,7 +751,9 @@ export default function MonoQuickMatch() {
     // A sport switch can restore another draft while phase is already 'scoring'.
     timer.restore(getRestoredTimerElapsed(draft), true);
     startedAtRef.current = draft.startedAt || new Date().toISOString();
-    setSaveWarning('Resumed your in-progress quick match on this device.');
+    if (!location.state?.freshStart) {
+      setSaveWarning('Resumed your in-progress quick match on this device.');
+    }
     setPhase('scoring');
     if (!resumeMatchId && draft.quickMatchId !== undefined && draft.quickMatchId !== null && restoredKey === getQuickMatchDraftKey(sport, draft.quickMatchId)) {
       draftHydratedSportRef.current = `${sport}::${draft.quickMatchId}`;
@@ -1282,7 +1284,7 @@ export default function MonoQuickMatch() {
         setSaveWarning('Save failed. Free device storage before starting.'); return;
       }
     }
-    navigate(`/${sport}/quick/live/${liveMatchIdRef.current}`, { replace: true });
+    navigate(`/${sport}/quick/live/${liveMatchIdRef.current}`, { replace: true, state: { freshStart: true } });
     setPhase('scoring');
   };
 
@@ -1942,10 +1944,14 @@ export default function MonoQuickMatch() {
     setVScore2(0);
     setGScore1(0);
     setGScore2(0);
+    let nextFormat = format;
+    let nextServingTeam = 1;
     if (supportsSetsRules(sport)) {
       const fresh = freezeSetsFormat(sportConfig, { ...format, initialServer: null, setsRules: undefined });
-      setFormat(nextPhase === 'scoring' ? fresh : { ...fresh, setsRules: undefined });
-      setServingTeam(fresh.setsRules.initialServer);
+      nextFormat = nextPhase === 'scoring' ? fresh : { ...fresh, setsRules: undefined };
+      nextServingTeam = fresh.setsRules.initialServer;
+      setFormat(nextFormat);
+      setServingTeam(nextServingTeam);
     } else setServingTeam(1);
     setLastAction('');
     setShowEndConfirm(false);
@@ -1973,17 +1979,35 @@ export default function MonoQuickMatch() {
     setActiveDraftKey(nextPhase === 'scoring' ? getQuickMatchDraftKey(sport, liveMatchIdRef.current) : null);
     hydratedDraftKeyRef.current = nextPhase === 'scoring' ? getQuickMatchDraftKey(sport, liveMatchIdRef.current) : null;
     if (nextPhase === 'scoring') {
+      const draftKey = getQuickMatchDraftKey(sport, liveMatchIdRef.current);
+      const nowIso = new Date().toISOString();
       if (isKabaddi) {
         const match = createKabaddiMatch({ format, names: [team1Name, team2Name], colours: [team1Color, team2Color], rosters: [team1Players, team2Players] });
+        const initial = { phase: 'scoring', sport, team1Name, team2Name, team1Color, team2Color, format, quickMatchId: liveMatchIdRef.current, startedAt: nowIso };
+        persistKabaddiDraft({ key: draftKey, previous: initial, match, save: saveData, nowIso });
         kabaddiRef.current = match; setKabaddiMatch(match);
+      } else {
+        const initialDraft = {
+          phase: 'scoring', sport, scoringStarted: false, customSetupSource,
+          team1Name, team2Name, team1Color, team2Color, format: nextFormat,
+          scores: { team1: { runs: 0, balls: 0, wickets: 0, allOut: false }, team2: { runs: 0, balls: 0, wickets: 0, allOut: false } },
+          sets: [{ score1: 0, score2: 0, completed: false }], currentSet: 0,
+          vScore1: 0, vScore2: 0, gScore1: 0, gScore2: 0, vScoreHistory: [], gScoreHistory: [],
+          periodState: null, cricketHistory: [], innings: 1, battingTeam: 1,
+          freeHit: false, trialBallUsed: false, servingTeam: nextServingTeam, sidesSwapped: false,
+          lastAction: '', quickMatchId: liveMatchIdRef.current, timerElapsed: 0, startedAt: nowIso, updatedAt: nowIso,
+        };
+        saveData(draftKey, initialDraft);
       }
       scoringSportRef.current = sport;
       draftHydratedSportRef.current = `${sport}::${liveMatchIdRef.current}`;
-      // Rematch stays on the legacy same-route resume URL: a route change here
-      // remounts the scorer mid-reset and breaks the app shell's protected-
-      // scoring back-guard unwinding (routes.contract "Rematch" cases). The
-      // canonical /quick/live/<id> URL still resumes this same draft.
-      navigate(`/${sport}/quick?resume=${liveMatchIdRef.current}`, { replace: true });
+      // Stay on the current route family (live/:id when already on the live route,
+      // else legacy ?resume= on /quick) so Rematch neither switches routes mid-reset
+      // nor breaks the app shell's protected-scoring back-guard unwinding.
+      const rematchUrl = routeMatchId
+        ? `/${sport}/quick/live/${liveMatchIdRef.current}`
+        : `/${sport}/quick?resume=${liveMatchIdRef.current}`;
+      navigate(rematchUrl, { replace: true, state: { freshStart: true } });
     }
   };
 

@@ -255,10 +255,13 @@ describe('goals tournament scorer recovery + correction (#111)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Subtract one from Red' }));
     expect(redHalf()).toHaveTextContent('2');
-    expect(h.point.mock.calls.at(-1)[0]).toMatchObject({ type: 'correction', snapshot: { pointsA: 2, pointsB: 1 } });
+    expect(h.point.mock.calls.at(-1)[0]).toMatchObject({ team: 'A', value: -1, type: 'correction', snapshot: { pointsA: 2, pointsB: 1 } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(redHalf()).toHaveTextContent('3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subtract one from Blue' }));
+    expect(h.point.mock.calls.at(-1)[0]).toMatchObject({ team: 'B', value: -1, type: 'correction', snapshot: { pointsA: 3, pointsB: 0 } });
   });
 
   it('disables the -1 correction at zero so a score never goes negative', () => {

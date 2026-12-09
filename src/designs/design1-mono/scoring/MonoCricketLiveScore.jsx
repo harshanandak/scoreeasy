@@ -595,7 +595,7 @@ export default function MonoCricketLiveScore() {
     const handleKeyPress = (e) => {
       if (scoringPrompt.isInteractionLocked) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (isMatchComplete) return;
+      if (isMatchComplete || superOver) return;
 
       const key = e.key.toLowerCase();
       // While resolving a wide/no-ball, number keys record runs off that
@@ -623,7 +623,7 @@ export default function MonoCricketLiveScore() {
 
     globalThis.addEventListener('keydown', handleKeyPress);
     return () => globalThis.removeEventListener('keydown', handleKeyPress);
-  }, [scores, battingTeam, innings, history, tournament, format, isMatchComplete, pendingExtra, scoringPrompt.isInteractionLocked]);
+  }, [scores, battingTeam, innings, history, tournament, format, isMatchComplete, pendingExtra, superOver, scoringPrompt.isInteractionLocked]);
 
   // Save match (complete)
   const saveMatch = (winnerOverride, confirmed = false) => {

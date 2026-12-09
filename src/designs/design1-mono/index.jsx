@@ -232,6 +232,10 @@ function QuickLiveScorerRoute() {
   // missing draft is a genuinely stale/foreign link — show recovery, not a setup form.
   const draft = loadData(getQuickMatchDraftKey(sport, matchId), null);
   if (!draft || draft.sport !== sport || draft.phase !== 'scoring') {
+    const completed = loadQuickMatch(matchId);
+    if (completed && completed.sport === sport) {
+      return <Navigate to={`/${sport}/quick?result=${encodeURIComponent(matchId)}`} replace />;
+    }
     return (
       <RouteRecoveryActions
         eyebrow="Scorer recovery"

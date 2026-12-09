@@ -1607,6 +1607,12 @@ button.mono-stat-card {
   cursor: default;
 }
 
+.mono-cricket-key:disabled,
+.mono-cricket-out-line:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .mono-cricket-undo-line:active {
   background: var(--accent);
 }

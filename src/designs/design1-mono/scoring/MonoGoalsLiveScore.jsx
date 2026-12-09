@@ -317,7 +317,7 @@ export default function MonoGoalsLiveScore() {
     setHistory(prev => [...prev, { score1, score2 }].slice(-100));
     setScore1(newScore1);
     setScore2(newScore2);
-    live.point({ team: 'A', value: 0, type: 'correction', at: Date.now(), snapshot: buildLiveSnapshot(newScore1, newScore2, null) });
+    live.point({ team: team === 1 ? 'A' : 'B', value: -1, type: 'correction', at: Date.now(), snapshot: buildLiveSnapshot(newScore1, newScore2, null) });
   };
 
   // Undo last action

@@ -81,14 +81,26 @@ describe('quick live deep-link routes (#120)', () => {
     expect(await screen.findByRole('button', { name: 'Rematch' })).toBeInTheDocument();
   });
 
-  it('starting a fresh Sets match lands on its canonical live URL and keeps scoring state', async () => {
+  it('starting a fresh Sets match lands on its canonical live URL, avoids resume toast, and Rematch stays live', async () => {
     open('/volleyball/quick');
     fireEvent.click(await screen.findByRole('button', { name: /Start volleyball/i }));
 
     await waitFor(() => expect(screen.getByTestId('path').textContent).toMatch(/^\/volleyball\/quick\/live\/.+/));
+    const firstPath = screen.getByTestId('path').textContent;
+    expect(screen.queryByText(/Resumed your in-progress quick match/i)).toBeNull();
     const point = await screen.findByRole('button', { name: 'Add point for Team A' });
     fireEvent.click(point);
     expect(point).toHaveTextContent('1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End match' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rematch' }));
+    await waitFor(() => {
+      const nextPath = screen.getByTestId('path').textContent;
+      expect(nextPath).toMatch(/^\/volleyball\/quick\/live\/.+/);
+      expect(nextPath).not.toBe(firstPath);
+    });
+    expect(await screen.findByRole('button', { name: 'Add point for Team A' })).toHaveTextContent('0');
   });
 });
 
