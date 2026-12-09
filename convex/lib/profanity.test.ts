@@ -35,6 +35,15 @@ describe("profanity.containsProfanity", () => {
     }
   });
 
+  // Issue #107: Super Over state labels are internal scorer strings, never
+  // user-supplied public names — pin that none of them trips the filter, so a
+  // future stem addition cannot silently misfire on the Super Over UI.
+  it("does not flag Super Over / cricket scorer labels", () => {
+    for (const label of ["Super Over", "Super Over Tied", "FREE HIT", "Last Man Batting", "Supermen", "Super Kings"]) {
+      expect(containsProfanity(label), label).toBe(false);
+    }
+  });
+
   // REGRESSION (PR #93 adversarial review): a 2+ run-collapse shortened "nigger"
   // → "niger", which is a substring of the country/national-team name — flagging
   // Niger, Nigeria, Nigerian and Irish surnames. The doubled letter MUST be kept.

@@ -3,7 +3,7 @@ import { buildCricketFormat } from '../../utils/cricketCalculations';
 import { cricketRuleValues } from './kit/CricketSetup';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import MonoQuickMatch from './MonoQuickMatch';
 import { loadCustomSetup, saveCustomSetup } from '../../utils/setupPrefs';
 import { goToSetupStep } from '../../test/teamColour';
@@ -14,13 +14,20 @@ vi.mock('convex/react', () => ({
   useQuery: () => [],
 }));
 
+// Mirrors production QuickLiveScorerRoute: tennis keeps its own scorer,
+// every other sport resumes MonoQuickMatch at the canonical live URL.
+function QuickLiveRoute() {
+  const { sport } = useParams();
+  return sport === 'tennis' ? <p>Real scorer</p> : <MonoQuickMatch />;
+}
+
 function renderQuick(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/:sport/quick" element={<MonoQuickMatch />} />
         <Route path="/:sport/quick/test-match/:matchId" element={<p>Cricket Test Match scorer</p>} />
-        <Route path="/:sport/quick/live/:matchId" element={<p>Real scorer</p>} />
+        <Route path="/:sport/quick/live/:matchId" element={<QuickLiveRoute />} />
       </Routes>
     </MemoryRouter>,
   );

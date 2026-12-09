@@ -47,7 +47,7 @@ export function loadQuickMatchDrafts(sports = getSportsList()) {
     const sport = draft?.sport || sports.find(sp => key === `${QUICK_MATCH_DRAFT_PREFIX}${sp.id}`)?.id;
     if (!sport || draft?.phase !== 'scoring' || !sports.some(sp => sp.id === sport)) return [];
     const legacy = key === `${QUICK_MATCH_DRAFT_PREFIX}${sport}`;
-    return [{ ...draft, sport, draftKey: key, entryPath: legacy ? `/${sport}/quick` : `/${sport}/quick?resume=${encodeURIComponent(draft.quickMatchId)}` }];
+    return [{ ...draft, sport, draftKey: key, entryPath: legacy ? `/${sport}/quick` : `/${sport}/quick/live/${encodeURIComponent(draft.quickMatchId)}` }];
   });
 }
 
@@ -137,8 +137,9 @@ export function loadInProgressMatches(sports = getSportsList()) {
 }
 
 // The kept entry whose board lives at this URL, following the scorer's own restore rules (MonoQuickMatch):
-// a result URL and a setup opened with newMatch/teams state restore nothing; ?resume=<id> restores that
-// draft; the bare quick URL restores the newest quick draft of the sport. Anything else: null, so the
+// a result URL and a setup opened with newMatch/teams state restore nothing; the canonical
+// /quick/live/<id> URL (and its legacy ?resume=<id> spelling) restores that draft; the bare
+// quick URL restores the newest quick draft of the sport. Anything else: null, so the
 // crash screen never offers to delete a match the board did not load.
 export function findKeptMatchForUrl(pathname, search = '', state = null) {
   const params = new URLSearchParams(search);
@@ -149,7 +150,11 @@ export function findKeptMatchForUrl(pathname, search = '', state = null) {
   const decode = (value) => { try { return decodeURI(value); } catch { return value; } };
   const sameUrl = (entryPath) => {
     const [entryPathname, entrySearch = ''] = entryPath.split('?');
-    return decode(entryPathname) === decode(pathname) && new URLSearchParams(entrySearch).get('resume') === resume;
+    if (decode(entryPathname) === decode(pathname) && new URLSearchParams(entrySearch).get('resume') === resume) return true;
+    // Legacy crash URLs spell the same draft ?resume=<id> on the bare quick
+    // route while catalog entries now carry the canonical /quick/live/<id>.
+    const liveId = /^\/[^/]+\/quick\/live\/([^/]+)\/?$/.exec(decode(entryPathname))?.[1];
+    return resume !== null && liveId !== undefined && decode(liveId) === resume;
   };
   const exact = matches.find(match => match.kind !== 'tournament' && sameUrl(match.entryPath));
   if (exact || !quick || resume !== null) return exact || null;

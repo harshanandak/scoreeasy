@@ -48,7 +48,7 @@ describe('app entry contract', () => {
     ]));
     const entries = loadInProgressMatches();
     expect(entries.map((entry) => entry.entryPath)).toEqual(expect.arrayContaining([
-      ...sports.map((sport) => `/${sport.id}/quick?resume=1`),
+      ...sports.map((sport) => `/${sport.id}/quick/live/1`),
       '/tennis/quick/live/tennis-1', '/cricket/quick/test-match/test-1',
       '/football/tournament/1', '/football/tournament/3',
     ]));
@@ -163,7 +163,7 @@ describe('app entry contract', () => {
 
     const state = loadAppEntryState();
 
-    expectNativeEntry(state, '/volleyball/quick?resume=1');
+    expectNativeEntry(state, '/volleyball/quick/live/1');
   });
 
   it('resumes old generic quick-match drafts on app entry', () => {
@@ -179,7 +179,7 @@ describe('app entry contract', () => {
 
     const state = loadAppEntryState();
 
-    expectNativeEntry(state, '/volleyball/quick?resume=1');
+    expectNativeEntry(state, '/volleyball/quick/live/1');
   });
 
   it('routes tennis quick-live drafts to the draft scorer path', () => {

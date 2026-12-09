@@ -1547,7 +1547,7 @@ button.mono-stat-card {
 .mono-cricket-key-six small { color: inherit; opacity: 0.85; }
 
 .mono-cricket-key-sec {
-  min-height: 46px;
+  min-height: 48px;
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1857,7 +1857,7 @@ button.mono-stat-card {
   .mono-scorer-run-button {
     width: 100% !important;
     height: auto !important;
-    min-height: 42px;
+    min-height: 48px;
     aspect-ratio: 1 / 1;
     font-size: 1rem;
   }
@@ -1870,7 +1870,7 @@ button.mono-stat-card {
   .mono-scorer-extra-row .mono-btn {
     flex: 1;
     max-width: 150px;
-    min-height: 42px;
+    min-height: 48px;
     padding: 8px 10px !important;
   }
 

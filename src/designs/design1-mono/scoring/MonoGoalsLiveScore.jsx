@@ -23,6 +23,7 @@ import {
   getTimedRemainingSeconds,
 } from '../../../utils/goalsScoring';
 import { useAppScoringPrompt } from '../components/AppScoringPrompt';
+import RouteRecoveryActions from '../components/RouteRecoveryActions';
 import { triggerConfetti } from '../utils/confetti';
 import { useLiveBroadcast } from '../../../hooks/useLiveBroadcast';
 import LiveBroadcastBar from '../live/LiveBroadcastBar';
@@ -66,6 +67,10 @@ export default function MonoGoalsLiveScore() {
   const [sportConfig, setSportConfig] = useState(null);
   const [tournament, setTournament] = useState(null);
   const [match, setMatch] = useState(null);
+  // 'loading' until the synchronous local load settles, then 'ready' or
+  // 'notfound' (bad sport/tournament/match id) so a stale link shows recovery
+  // instead of a permanent "Loading…" (issue #111), matching MonoSetsLiveScore.
+  const [loadStatus, setLoadStatus] = useState('loading');
 
   // Scoring state
   const [score1, setScore1] = useState(0);
@@ -114,23 +119,24 @@ export default function MonoGoalsLiveScore() {
 
   useEffect(() => {
     const config = getSportById(sport);
-    if (!config) return;
+    if (!config) { setLoadStatus('notfound'); return; }
 
     const tournaments = loadSportTournaments(config.storageKey);
     const found = tournaments.find(t => t.id === Number(id));
-    if (!found) return;
+    if (!found) { setLoadStatus('notfound'); return; }
 
     let foundMatch = found.matches.find(m => m.id === matchId);
     if (!foundMatch) {
       foundMatch = (found.knockoutMatches || []).find(m => m.id === matchId);
       if (foundMatch) isKnockoutRef.current = true;
     }
-    if (!foundMatch) return;
+    if (!foundMatch) { setLoadStatus('notfound'); return; }
 
     if (completion.hydrate(foundMatch, `${sport}:${id}:${matchId}`, completeMatch)) return;
     setSportConfig(config);
     setTournament(found);
     setMatch(foundMatch);
+    setLoadStatus('ready');
     const frozen = foundMatch.draftState?.periodState || foundMatch.periodState;
     const matchFormat = isKnockoutRef.current && found.knockoutConfig?.format ? found.knockoutConfig.format : found.format;
     setPeriodState(frozen?.version === 1 ? frozen : matchFormat?.periods?.version === 1 ? createPeriodMatch(matchFormat.periods, Date.now()) : null);
@@ -298,6 +304,22 @@ export default function MonoGoalsLiveScore() {
     }
   };
 
+  // Per-team correction (-1) for the classic (non-period) board, matching the
+  // quick-match CorrectionControls: snapshot first so Undo can rewind it, and
+  // never take a team below zero (issue #111).
+  const correctScore = (team) => {
+    if (scoringPrompt.isInteractionLocked) return;
+    const current = team === 1 ? score1 : score2;
+    if (current <= 0) return;
+    const newScore1 = team === 1 ? score1 - 1 : score1;
+    const newScore2 = team === 2 ? score2 - 1 : score2;
+    triggerHaptic(30);
+    setHistory(prev => [...prev, { score1, score2 }].slice(-100));
+    setScore1(newScore1);
+    setScore2(newScore2);
+    live.point({ team: 'A', value: 0, type: 'correction', at: Date.now(), snapshot: buildLiveSnapshot(newScore1, newScore2, null) });
+  };
+
   // Undo last action
   const undo = () => {
     if (scoringPrompt.isInteractionLocked) return;
@@ -429,6 +451,17 @@ export default function MonoGoalsLiveScore() {
     if (scoringPrompt.pendingPrompt?.type === 'early-finish') { scoringPrompt.closePrompt(); saveMatch(true); return; }
     scoringPrompt.confirmDiscard(discardAndExit);
   };
+
+  if (loadStatus === 'notfound') {
+    return (
+      <RouteRecoveryActions
+        eyebrow="Scorer recovery"
+        title="Match not found"
+        message="This scorer link does not match a saved tournament match on this device."
+        sportId={getSportById(sport)?.id}
+      />
+    );
+  }
 
   if (!sportConfig || !tournament || !match) {
     return <div className="min-h-screen px-6 py-10 flex items-center justify-center">
@@ -639,6 +672,17 @@ export default function MonoGoalsLiveScore() {
                 ))}
               </div>
             )}
+            <div className="mt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => correctScore(leftTeam)}
+                disabled={leftScore <= 0 || scoringPrompt.isInteractionLocked}
+                className="mono-correct"
+                aria-label={`Subtract one from ${leftName}`}
+              >
+                &minus;1
+              </button>
+            </div>
           </div>
 
           {/* Right team */}
@@ -702,6 +746,17 @@ export default function MonoGoalsLiveScore() {
                 ))}
               </div>
             )}
+            <div className="mt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => correctScore(rightTeam)}
+                disabled={rightScore <= 0 || scoringPrompt.isInteractionLocked}
+                className="mono-correct"
+                aria-label={`Subtract one from ${rightName}`}
+              >
+                &minus;1
+              </button>
+            </div>
           </div>
         </div>
 

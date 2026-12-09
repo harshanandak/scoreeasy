@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import MonoLanding from './MonoLanding';
-import { getSportById } from '../../models/sportRegistry';
+import { getSportById, getSportsList } from '../../models/sportRegistry';
 import { loadData, loadQuickMatch } from '../../utils/storage';
+import { getQuickMatchDraftKey } from '../../utils/quickMatchDrafts';
 import { getTennisQuickDraftKey } from '../../utils/tennisQuickMatch';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -207,13 +208,44 @@ function LegacyCricketQuickTestRoute() {
   return <Navigate to={`/${sport}/quick/test-match/${matchId}`} replace />;
 }
 
-function TennisQuickScorerRoute() {
-  const { sport } = useParams();
-  if (sport !== 'tennis') return <NotFoundRoute />;
-
+// Canonical resumable quick-scorer URL for every engine: tennis keeps its own
+// scorer/store, cricket Test keeps its test-match scorer, and Sets/Goals (plus
+// limited-overs cricket and kabaddi) resume their per-matchId MonoQuickMatch draft.
+function QuickLiveScorerRoute() {
+  const { sport, matchId } = useParams();
+  const sportConfig = getSportById(sport);
+  if (!sportConfig) return <NotFoundRoute />;
+  if (sport === 'tennis') {
+    return (
+      <SportRouteGuard>
+        <MonoTennisLiveScore storageMode="quick" />
+      </SportRouteGuard>
+    );
+  }
+  if (sport === 'cricket') {
+    const quickMatch = loadQuickMatch(matchId);
+    if (quickMatch?.format?.totalInnings === 4) {
+      return <Navigate to={`/cricket/quick/test-match/${matchId}`} replace />;
+    }
+  }
+  // The draft was persisted synchronously before the scorer navigated here, so a
+  // missing draft is a genuinely stale/foreign link — show recovery, not a setup form.
+  const draft = loadData(getQuickMatchDraftKey(sport, matchId), null);
+  if (!draft || draft.sport !== sport || draft.phase !== 'scoring') {
+    return (
+      <RouteRecoveryActions
+        eyebrow="Scorer recovery"
+        title="Match not found"
+        message="This scorer link does not match a saved quick match on this device."
+        sportId={sport}
+        primaryLabel={`Back to ${sportConfig.name} setup`}
+        primaryPath={`/${sport}/quick`}
+      />
+    );
+  }
   return (
     <SportRouteGuard>
-      <MonoTennisLiveScore storageMode="quick" />
+      <MonoQuickMatch />
     </SportRouteGuard>
   );
 }
@@ -264,6 +296,15 @@ export function resolveGameResumePath(id) {
   // stale/corrupt storage with another sport must not redirect to /<sport>/quick/live.
   if (tennisDraft && tennisDraft.status !== 'completed' && tennisDraft.sport === 'tennis') {
     return `/tennis/quick/live/${id}`;
+  }
+
+  // Sets/Goals/limited-overs quick matches persist a per-matchId MonoQuickMatch draft.
+  for (const sport of getSportsList()) {
+    if (sport.id === 'tennis') continue;
+    const draft = loadData(getQuickMatchDraftKey(sport.id, id), null);
+    if (draft && draft.phase === 'scoring' && draft.sport === sport.id) {
+      return `/${sport.id}/quick/live/${id}`;
+    }
   }
 
   return null;
@@ -1801,7 +1842,7 @@ export default function Design1Mono() {
                 <Route path=":sport/quick" element={<SportRouteGuard><MonoQuickMatch /></SportRouteGuard>} />
                 <Route path=":sport/quick/test/:matchId" element={<LegacyCricketQuickTestRoute />} />
                 <Route path=":sport/quick/test-match/:matchId" element={<CricketQuickTestScorerRoute />} />
-                <Route path=":sport/quick/live/:matchId" element={<TennisQuickScorerRoute />} />
+                <Route path=":sport/quick/live/:matchId" element={<QuickLiveScorerRoute />} />
                 <Route path=":sport/live/:matchId" element={<LegacyTennisLiveRoute />} />
 
                 <Route path="statistics" element={<Navigate to="/history" replace />} />

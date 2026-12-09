@@ -34,14 +34,14 @@ describe('every started match stays resumable', () => {
       }));
     }
     const matches = loadInProgressMatches();
-    expect(matches.map(m => m.entryPath)).toEqual(expect.arrayContaining(['/cricket/quick?resume=101', '/cricket/quick?resume=102']));
+    expect(matches.map(m => m.entryPath)).toEqual(expect.arrayContaining(['/cricket/quick/live/101', '/cricket/quick/live/102']));
     expect(matches.map(m => m.scores.team1.runs).sort()).toEqual([12, 29]);
   });
 
   it.each(['cricket', 'volleyball', 'kabaddi'])('migrates the old %s slot once without changing scoring or undo', (sport) => {
     const draft = { phase: 'scoring', sport, quickMatchId: 21, vScore1: 12, vScoreHistory: [{ score1: 11 }], updatedAt: '2020-01-01' };
     localStorage.setItem(matchStorageKey(`se_quickmatch_draft_${sport}`), JSON.stringify(draft));
-    expect(loadInProgressMatches()[0].entryPath).toBe(`/${sport}/quick?resume=21`);
+    expect(loadInProgressMatches()[0].entryPath).toBe(`/${sport}/quick/live/21`);
     expect(JSON.parse(localStorage.getItem(matchStorageKey(`se_quickmatch_draft_${sport}_21`)))).toEqual(draft);
     expect(localStorage.getItem(matchStorageKey(`se_quickmatch_draft_${sport}`))).toBeNull();
     expect(loadInProgressMatches()).toHaveLength(1);

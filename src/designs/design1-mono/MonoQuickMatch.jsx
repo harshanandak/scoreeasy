@@ -383,7 +383,7 @@ function getRestoredTimerElapsed(draft) {
 export default function MonoQuickMatch() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { sport } = useParams();
+  const { sport, matchId: routeMatchId } = useParams();
   const [searchParams] = useSearchParams();
   const preselectedFormat = searchParams.get('format');
   const resultMatchId = searchParams.get('result');
@@ -391,7 +391,9 @@ export default function MonoQuickMatch() {
   // address. Tennis and Test quick matches finish by navigating to ?result=, so the address
   // alone cannot tell a fresh result from a reopened one.
   const reopenedResult = location.state?.reopened === true;
-  const resumeMatchId = searchParams.get('resume');
+  // The canonical resumable URL is /<sport>/quick/live/<matchId>; the legacy
+  // /<sport>/quick?resume=<id> spelling restores the same per-matchId draft.
+  const resumeMatchId = searchParams.get('resume') ?? routeMatchId ?? null;
   const startNewMatch = location.state?.newMatch === true || Array.isArray(location.state?.teams);
   const sportConfig = getSportById(sport);
   const engine = sportConfig?.engine || 'goals';
@@ -1183,8 +1185,10 @@ export default function MonoQuickMatch() {
     setBattingTeam(1);
     const frozenFormat = supportsSetsRules(sport) ? freezeSetsFormat(sportConfig, { ...format, setsRules: undefined }) : supportsGoalPeriods(sport) && format.mode === 'timed' && !format.periods ? periodPreset(sport, 'custom', sport === 'football' ? 2 : 4, format.timeLimit / 60 / (sport === 'football' ? 2 : 4)) : format;
     setFormat(frozenFormat);
-    setPeriodState(frozenFormat.periods?.version === 1 ? createPeriodMatch(frozenFormat.periods, Date.now()) : null);
-    setServingTeam(frozenFormat.setsRules?.initialServer ?? (supportsSetsRules(sport) ? null : 1));
+    const initialPeriodState = frozenFormat.periods?.version === 1 ? createPeriodMatch(frozenFormat.periods, Date.now()) : null;
+    setPeriodState(initialPeriodState);
+    const initialServingTeam = frozenFormat.setsRules?.initialServer ?? (supportsSetsRules(sport) ? null : 1);
+    setServingTeam(initialServingTeam);
     setLastAction('');
     setSidesSwapped(false);
     setShowEndConfirm(false);
@@ -1259,8 +1263,26 @@ export default function MonoQuickMatch() {
         setSaveWarning('Save failed. Free device storage before starting.'); return;
       }
       kabaddiRef.current = match; setKabaddiMatch(match);
+    } else {
+      // Persist the opening draft synchronously: navigating to the canonical
+      // /quick/live/<id> URL remounts this scorer (tennis shares the route),
+      // so the restore pass on the new mount must find the draft already saved.
+      const nowIso = new Date().toISOString();
+      const initialDraft = {
+        phase: 'scoring', sport, scoringStarted: false, customSetupSource,
+        team1Name, team2Name, team1Color, team2Color, format: frozenFormat,
+        scores: { team1: { runs: 0, balls: 0, wickets: 0, allOut: false }, team2: { runs: 0, balls: 0, wickets: 0, allOut: false } },
+        sets: [{ score1: 0, score2: 0, completed: false }], currentSet: 0,
+        vScore1: 0, vScore2: 0, gScore1: 0, gScore2: 0, vScoreHistory: [], gScoreHistory: [],
+        periodState: initialPeriodState, cricketHistory: [], innings: 1, battingTeam: 1,
+        freeHit: false, trialBallUsed: false, servingTeam: initialServingTeam, sidesSwapped: false,
+        lastAction: '', quickMatchId: liveMatchIdRef.current, timerElapsed: 0, startedAt: nowIso, updatedAt: nowIso,
+      };
+      if (!saveData(getQuickMatchDraftKey(sport, liveMatchIdRef.current), initialDraft)) {
+        setSaveWarning('Save failed. Free device storage before starting.'); return;
+      }
     }
-    navigate(`/${sport}/quick?resume=${liveMatchIdRef.current}`, { replace: true });
+    navigate(`/${sport}/quick/live/${liveMatchIdRef.current}`, { replace: true });
     setPhase('scoring');
   };
 
@@ -1957,6 +1979,10 @@ export default function MonoQuickMatch() {
       }
       scoringSportRef.current = sport;
       draftHydratedSportRef.current = `${sport}::${liveMatchIdRef.current}`;
+      // Rematch stays on the legacy same-route resume URL: a route change here
+      // remounts the scorer mid-reset and breaks the app shell's protected-
+      // scoring back-guard unwinding (routes.contract "Rematch" cases). The
+      // canonical /quick/live/<id> URL still resumes this same draft.
       navigate(`/${sport}/quick?resume=${liveMatchIdRef.current}`, { replace: true });
     }
   };

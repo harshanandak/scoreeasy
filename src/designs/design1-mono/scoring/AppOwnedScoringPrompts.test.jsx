@@ -295,17 +295,19 @@ describe('app-owned scoring prompts', () => {
     expect(quickMatchSource).not.toContain("background: '#fffbeb'");
     expect(sourceByComponent['MonoCricketLiveScore.jsx']).not.toContain("background: '#fffbeb'");
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).not.toContain("background: '#fffbeb'");
-    // The quick-match and Test cricket scorers use the line-divided keypad
-    // (mono-cricket-*); the tournament limited-overs scorer still uses the
-    // run-button grid.
+    // The quick-match, Test and tournament limited-overs cricket scorers all
+    // use the line-divided keypad (mono-cricket-*); only the wide/no-ball
+    // runs-off-the-delivery resolution rows keep the run-button grid.
     expect(quickMatchSource).toContain('mono-cricket-keypad');
     expect(quickMatchSource).toContain('mono-cricket-key-six');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-keypad');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-key-six');
     expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-scorer-run-button-accent');
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-key-six');
     expect(quickMatchSource).toContain('mono-cricket-out-line');
+    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-cricket-out-line');
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-out-line');
     expect(quickMatchSource).not.toContain('autoFocus');
-    expect(sourceByComponent['MonoCricketLiveScore.jsx']).toContain('mono-btn-danger w-full mb-4');
 
     // Goals scorer (football / basketball / kabaddi):
     // - quick-button sports show an informational score DISPLAY, not a disabled

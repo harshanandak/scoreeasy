@@ -235,3 +235,37 @@ describe.each(['football', 'basketball', 'hockey'])('%s tournament periods', spo
     expect(h.finalize).not.toHaveBeenCalled();
   });
 });
+
+describe('goals tournament scorer recovery + correction (#111)', () => {
+  it('shows match-not-found instead of Loading… for a stale/bad match link', () => {
+    h.sport = 'football';
+    h.tournaments = [];
+    renderScorer(false);
+    expect(screen.getByText('Match not found')).toBeInTheDocument();
+    expect(screen.queryByText('Loading...')).toBeNull();
+    expect(screen.getByRole('button', { name: /Back to Football tournaments/ })).toBeInTheDocument();
+  });
+
+  it('corrects a team by -1 on the classic board, and Undo rewinds the correction', () => {
+    h.sport = 'football';
+    h.tournaments[0].matches[0].draftState = { score1: 3, score2: 1, history: [{ score1: 2, score2: 1 }] };
+    renderScorer(false);
+    const redHalf = () => screen.getByRole('button', { name: 'Add 1 point to Red' });
+    expect(redHalf()).toHaveTextContent('3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subtract one from Red' }));
+    expect(redHalf()).toHaveTextContent('2');
+    expect(h.point.mock.calls.at(-1)[0]).toMatchObject({ type: 'correction', snapshot: { pointsA: 2, pointsB: 1 } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(redHalf()).toHaveTextContent('3');
+  });
+
+  it('disables the -1 correction at zero so a score never goes negative', () => {
+    h.sport = 'football';
+    h.tournaments[0].matches[0].draftState = { score1: 0, score2: 1, history: [] };
+    renderScorer(false);
+    expect(screen.getByRole('button', { name: 'Subtract one from Red' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Subtract one from Blue' })).toBeEnabled();
+  });
+});

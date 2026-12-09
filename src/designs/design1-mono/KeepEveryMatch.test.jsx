@@ -1,7 +1,7 @@
 import { matchStorageKey } from '../../utils/accountStorage';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import MonoQuickMatch from './MonoQuickMatch';
 import MonoHistory from './MonoHistory';
 import MonoTennisLiveScore from './scoring/MonoTennisLiveScore';
@@ -21,10 +21,16 @@ function Navigation() {
   const navigate = useNavigate();
   return <nav><button onClick={() => navigate('/app')}>Test Home</button><button onClick={() => navigate('/history')}>Test History</button><button onClick={() => navigate('/play')}>Test Play</button></nav>;
 }
+// Mirrors production QuickLiveScorerRoute: tennis keeps its own scorer,
+// every other sport resumes its MonoQuickMatch draft at the canonical live URL.
+function QuickLiveRoute() {
+  const { sport } = useParams();
+  return sport === 'tennis' ? <MonoTennisLiveScore storageMode="quick" /> : <MonoQuickMatch />;
+}
 function open(path) {
   return render(<MemoryRouter initialEntries={[path]}><Navigation /><Routes>
     <Route path="/:sport/quick" element={<MonoQuickMatch />} />
-    <Route path="/:sport/quick/live/:matchId" element={<MonoTennisLiveScore storageMode="quick" />} />
+    <Route path="/:sport/quick/live/:matchId" element={<QuickLiveRoute />} />
     <Route path="/history" element={<MonoHistory />} />
     <Route path="/app" element={<DashboardLanding />} />
     <Route path="/play" element={<MonoPlayHub />} />

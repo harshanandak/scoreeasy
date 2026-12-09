@@ -242,6 +242,14 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     const bowlingTotal = getTeamTotal(bowlingTeamId);
 
     if (currentInningsIndex === 0) return '';
+    // 4th innings is a chase: state the runs needed to win (and wickets in
+    // hand) directly, instead of the generic lead/trail line (issue #110).
+    if (currentInningsIndex === 3) {
+      const runsNeeded = bowlingTotal - battingTotal + 1;
+      if (runsNeeded <= 0) return '';
+      const wicketsLeft = getMaxWickets(format) - (currentInning.wickets || 0);
+      return `Need ${runsNeeded} run${runsNeeded === 1 ? '' : 's'} to win · ${wicketsLeft} wicket${wicketsLeft === 1 ? '' : 's'} left`;
+    }
     const diff = battingTotal - bowlingTotal;
     if (diff > 0) return `Lead by ${diff} runs`;
     if (diff < 0) return `Trail by ${Math.abs(diff)} runs`;
@@ -826,6 +834,11 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
             <button role="menuitem" className="sb-row" disabled={scoringPrompt.isInteractionLocked} onClick={() => { setShowActions(false); handleFinish(); }}>Finish &amp; save</button>
                       </div>
           </BoardSheetGroup>
+          {!isTouchDevice && (
+            <p className="text-xs mt-3" style={{ color: 'var(--se-color-ink-faint)' }}>
+              Keyboard: 0-6 = Runs &middot; W = Wicket &middot; E = Extra &middot; U = Undo
+            </p>
+          )}
         </BoardOptionsSheet>
 
 
@@ -907,7 +920,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
             </div>
 
             <div className="mono-cricket-out-line-row">
-              <button onClick={addWicket} className="mono-cricket-out-line" style={{ touchAction: 'manipulation' }}>
+              <button onClick={addWicket} className="mono-cricket-out-line" aria-label="Wicket" style={{ touchAction: 'manipulation' }}>
                 OUT
               </button>
 
