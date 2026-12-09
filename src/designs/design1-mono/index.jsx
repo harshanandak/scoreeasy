@@ -66,6 +66,7 @@ const DashboardShowcase = lazy(() => import('./landing/DashboardShowcase'));
 const CrashShowcase = lazy(() => import('./CrashShowcase'));
 const WatchEvidence = lazy(() => import('./live/WatchEvidence'));
 const LiveNowEvidence = lazy(() => import('./live/LiveNowEvidence'));
+const BatchBEvidence = lazy(() => import('./scoring/BatchBEvidence'));
 const LegalPage = lazy(() => import('./landing/LegalPage'));
 
 // Lazy-loaded auth pages (not needed for guests)
@@ -1814,6 +1815,7 @@ export default function Design1Mono() {
                     <Route path="showcase/crash" element={<CrashShowcase />} />
                     <Route path="showcase/watch-evidence" element={<WatchEvidence />} />
                     <Route path="showcase/live-now-evidence" element={<LiveNowEvidence />} />
+                    <Route path="showcase/batch-b-evidence/:sport" element={<BatchBEvidence />} />
                   </>
                 )}
 

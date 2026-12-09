@@ -817,7 +817,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
         <BoardHeader title={`${ORDINALS[currentInningsIndex]} Innings`} sportColour={sportIdentity('cricket')?.core}
           subtitle={`Test cricket · Over ${ballsToOvers(currentInning.balls)}`}
           isLive={live.isLive} onFinish={handleFinish} />
-        <BoardOptionsSheet id="cricket-test-options" open={showActions} onClose={() => setShowActions(false)} onDiscard={handleDiscard}>
+        <BoardOptionsSheet id="cricket-test-options" open={showActions} onClose={() => setShowActions(false)} onDiscard={handleDiscard} rulesSummary="Test cricket · Four innings">
           <LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport: sport || 'cricket', scorecardKind: 'cricket', teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />
           <BoardSheetGroup>
             <div role="menu" aria-label="Test match actions">

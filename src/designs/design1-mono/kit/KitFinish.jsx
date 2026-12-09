@@ -120,13 +120,23 @@ function nameSizeClass(name) {
   return '';
 }
 
-// A multi-innings Test score ("210/all & 150/all") is far wider than a set count or a
-// limited-overs total: shrink it a step (xlong also wraps at its spaces) so the numerals
-// never run under the trophy column or past the card edge. Short scores keep full size.
+// Score tiers by estimated rendered width, not character count (#315): a Test score
+// ("210/all & 150/all") mixes narrow '/'/'l' glyphs with spaces, while 11 digits are
+// all full tabular width. Widths are per-glyph em fractions for the condensed numeral
+// face; the budget is the 60% text column of the winner card at a 360px phone
+// (328px card − 36px padding, × 0.6 ≈ 175px), so tiers fit the narrowest phone first
+// and hold at wider ones. The xlong tier wraps as the final fallback.
+const GLYPH_EM = { '/': 0.3, '&': 0.58, ' ': 0.26, '.': 0.26, '-': 0.34, '–': 0.34, '—': 0.5, 'l': 0.24, 'i': 0.26, 'd': 0.5, 'a': 0.5, 'n': 0.52, 'o': 0.52 };
+
+function scoreWidthUnits(score) {
+  let units = 0;
+  for (const ch of String(score ?? '')) units += GLYPH_EM[ch] ?? 0.48;
+  return units;
+}
+
 function scoreSizeClass(score) {
-  const len = String(score ?? '').length;
-  if (len > 11) return 'is-xlong';
-  if (len > 6) return 'is-long';
+  const units = scoreWidthUnits(score);
+  if (units * 57.6 > 175) return units * 40 > 175 ? 'is-xlong' : 'is-long';
   return '';
 }
 
@@ -202,6 +212,8 @@ export default function KitFinish({
   const loserCaption = loser ? (loser.unit || setCaption(sportId, loser.score, hasSetChips)) : null;
   const winnerScoreTier = winner ? scoreSizeClass(winner.score) : '';
   const loserScoreTier = loser ? scoreSizeClass(loser.score) : '';
+  const levelScore = `${model.team1.score}–${model.team2.score}`;
+  const levelScoreTier = scoreSizeClass(levelScore);
   // Only working actions reach the DOM: no handler (or a disabled flag) means no button, never
   // a dead control.
   const actions = secondary.filter((action) => action && typeof action.onClick === 'function' && !action.disabled);
@@ -240,7 +252,7 @@ export default function KitFinish({
           <div className="kit-fin-level" data-testid="level-card">
             <h1 className="kit-fin-level-title" tabIndex={-1} ref={headingRef}>{model.headline}</h1>
             {!model.team1.unit && (
-              <p className="kit-fin-level-big">{`${model.team1.score}–${model.team2.score}`}</p>
+              <p className={levelScoreTier ? `kit-fin-level-big ${levelScoreTier}` : 'kit-fin-level-big'}>{levelScore}</p>
             )}
           </div>
         )}

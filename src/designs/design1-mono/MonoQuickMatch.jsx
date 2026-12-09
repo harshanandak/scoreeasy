@@ -2558,7 +2558,8 @@ export default function MonoQuickMatch() {
               subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
               isLive={live.isLive} onFinish={requestEndMatch} />
             <ScoringNotice message={saveWarning} />
-            <BoardOptionsSheet id="cricket-quick-options" open={cricketOptionsOpen} onClose={() => setCricketOptionsOpen(false)} onDiscard={requestDiscardQuickMatch}>
+            <BoardOptionsSheet id="cricket-quick-options" open={cricketOptionsOpen} onClose={() => setCricketOptionsOpen(false)} onDiscard={requestDiscardQuickMatch}
+              rulesSummary={[presetLabel || 'Cricket', (format?.overs ?? formatPreset?.overs) ? `${format?.overs ?? formatPreset?.overs} overs per innings` : null].filter(Boolean).join(' · ')}>
               <p className="text-xs">{timer.formatted}{isRefereeing ? ' \u00b7 Referee' : ''}</p>
             {/* Live broadcast control, held in a fixed-height slot so the score
                 doesn't jump when the bar hydrates from null -> control. Gated on

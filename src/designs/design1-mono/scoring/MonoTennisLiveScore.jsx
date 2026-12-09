@@ -799,6 +799,7 @@ export default function MonoTennisLiveScore({ storageMode = 'tournament' }) {
           {deuce && <span className="tsb-point-cue" role="status">Deuce</span>}
         </>} />
       <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleCancel}
+        rulesSummary={`${sets.length}-set match · First to ${Math.ceil(sets.length / 2)} sets`}
         live={<LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport, scorecardKind: 'tennis', teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />}>
         {sets.some(s => s.completed) && (
           <div className="tennis-strip" aria-label="Completed sets">

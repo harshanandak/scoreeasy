@@ -99,8 +99,11 @@ BoardSheetGroup.propTypes = { children: PropTypes.node };
 /**
  * Options sheet. The board passes its sport-specific content (completed sets, swap, corrections)
  * as children; Discard always sits last, in its own group, in danger ink.
+ * `rulesSummary` is the configured format/rules line (points to win, win by, draws) shown
+ * read-only at the top: boards that pass sportId show the sport name + matchup in the header
+ * and keep that line sr-only there, so sighted scorers verify it here instead (#303).
  */
-export function BoardOptionsSheet({ id, open, onClose, live, onDiscard, children }) {
+export function BoardOptionsSheet({ id, open, onClose, live, onDiscard, rulesSummary, children }) {
   const closeRef = useRef(null);
   useEffect(() => {
     if (open) closeRef.current?.focus();
@@ -115,6 +118,14 @@ export function BoardOptionsSheet({ id, open, onClose, live, onDiscard, children
           <b>Match options</b>
           <button ref={closeRef} type="button" className="se-ctl sb-sheet-close" onClick={onClose}>Done</button>
         </div>
+        {/* Open-only: the sheet stays mounted while closed for the live bar, and a
+            second copy of the header's (sr-only) rules line must not linger in the DOM. */}
+        {open && rulesSummary && (
+          <div className="sb-sheet-rules" role="group" aria-label="Match rules">
+            <span className="sb-sheet-rules-label">Match rules</span>
+            <span className="sb-sheet-rules-text">{rulesSummary}</span>
+          </div>
+        )}
         {live && <div className="sb-sheet-live">{live}</div>}
         {children}
         {onDiscard && <BoardSheetGroup>
@@ -131,5 +142,6 @@ BoardOptionsSheet.propTypes = {
   onClose: PropTypes.func.isRequired,
   live: PropTypes.node,
   onDiscard: PropTypes.func,
+  rulesSummary: PropTypes.string,
   children: PropTypes.node,
 };

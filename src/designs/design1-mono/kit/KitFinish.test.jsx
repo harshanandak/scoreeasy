@@ -151,6 +151,31 @@ describe('KitFinish — Kit Craft finish (2026-12-06)', () => {
     expect(short.querySelector('.runner-score').className.split(' ')).toEqual(['runner-score']);
   });
 
+  it('tiers scores by rendered width, not character count (#315)', () => {
+    const show = (score1, score2) => {
+      const view = render(<KitFinish {...card({
+        model: {
+          outcome: 'win', winnerSide: 'team1', headline: 'Alpha', detail: 'Won',
+          team1: { name: 'Alpha', score: score1, unit: null },
+          team2: { name: 'Beta', score: score2, unit: null },
+          chips: [], ariaSummary: '',
+        },
+      })} reduceMotion />);
+      const big = view.container.querySelector('.kit-fin-big').className.split(' ');
+      const runner = view.container.querySelector('.runner-score').className.split(' ');
+      view.unmount();
+      return { big, runner };
+    };
+    // Narrow glyphs: 7 characters but only ~2.7em wide — fits at full size even
+    // though the old character count (>6) shrank it.
+    expect(show('210/all', '190/all')).toEqual({ big: ['kit-fin-big'], runner: ['runner-score'] });
+    // 8 full-width digits (~3.8em) need one step down.
+    expect(show('12345678', '1').big).toEqual(['kit-fin-big', 'is-long']);
+    // 11 full-width digits (~5.3em) overflowed at is-long under the old count
+    // thresholds; width-aware tiering sends them to the wrapping xlong step.
+    expect(show('12345678901', '1').big).toEqual(['kit-fin-big', 'is-xlong']);
+  });
+
   it('keeps the nav row one line: short labels with the full wording spoken', () => {
     render(<KitFinish {...card({
       secondary: [

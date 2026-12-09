@@ -43,6 +43,9 @@ export default function ShareScoreCardButton({ card }) {
   const [preparing, setPreparing] = useState(false);
   const [notice, setNotice] = useState('');
   const preparingRef = useRef(false);
+  // Explicit trigger for focus return: iOS Safari does not focus a tapped
+  // <button>, so MonoSheet cannot recover the trigger from activeElement (#315).
+  const triggerRef = useRef(null);
 
   const model = card?.model;
   const filename = model ? scoreCardFilename(model) : 'scoreeasy.png';
@@ -166,11 +169,11 @@ export default function ShareScoreCardButton({ card }) {
 
   return (
     <>
-      <button type="button" className="se-ctl fin-share" onClick={openSheet}>
+      <button type="button" ref={triggerRef} className="se-ctl fin-share" onClick={openSheet}>
         <ShareIcon />
         Share score card
       </button>
-      <MonoSheet open={open} onClose={closeSheet} title="Share score card">
+      <MonoSheet open={open} onClose={closeSheet} title="Share score card" triggerRef={triggerRef}>
         <div className="kit-fin-level share-frame">
           {previewUrl ? (
             <img src={previewUrl} alt={previewLabel} />

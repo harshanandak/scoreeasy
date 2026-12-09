@@ -324,17 +324,26 @@ function teamCard(ctx, x, y, w, h, team, col, opts) {
   const padX = 50;
   // A multi-innings Test score ("210/all & 150/all") is far wider than a set count: shrink
   // the numerals until the block fits its half of the card, so the share never prints a
-  // clipped score. The name then takes whatever room is left, exactly as before.
+  // clipped score. The name then takes whatever room is left — but never less than a
+  // legible floor (#315): an over-wide score keeps shrinking past the old 56px stop
+  // (to 30px, then an ellipsis) instead of starving the name into a collision.
+  const NAME_MIN_W = 240;
+  const scoreMax = w - padX * 2 - 36 - NAME_MIN_W;
   let size = opts.scoreSize;
   ctx.font = font(800, size, FONT.num);
   let scoreW = ctx.measureText(String(team.score)).width;
-  const scoreMax = Math.max(w * 0.55, 200);
-  while (scoreW > scoreMax && size > 56) {
+  while (scoreW > scoreMax && size > 30) {
     size -= 8;
     ctx.font = font(800, size, FONT.num);
     scoreW = ctx.measureText(String(team.score)).width;
   }
-  const nameMax = w - padX * 2 - scoreW - 36;
+  let scoreText = String(team.score);
+  if (scoreW > scoreMax) {
+    while (scoreText.length > 1 && ctx.measureText(scoreText + '...').width > scoreMax) scoreText = scoreText.slice(0, -1);
+    scoreText += '...';
+    scoreW = ctx.measureText(scoreText).width;
+  }
+  const nameMax = Math.max(w - padX * 2 - scoreW - 36, NAME_MIN_W);
   if (opts.winner) {
     ctx.fillStyle = kit.gold;
     rr(ctx, x + padX, y + 40, 188, 58, 29);
@@ -353,7 +362,7 @@ function teamCard(ctx, x, y, w, h, team, col, opts) {
   ctx.fillStyle = col.on;
   ctx.font = font(800, size, FONT.num);
   ctx.textAlign = 'right';
-  ctx.fillText(String(team.score), x + w - padX, y + opts.scoreBase);
+  ctx.fillText(scoreText, x + w - padX, y + opts.scoreBase);
   if (team.unit) {
     fitLine(ctx, team.unit, x + w - padX, y + opts.scoreBase + opts.unitGap, 700, 32, FONT.sans, 240, 'right', col.on);
   }

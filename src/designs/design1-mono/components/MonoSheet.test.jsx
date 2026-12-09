@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { useRef } from 'react';
 import MonoSheet from './MonoSheet';
 
 afterEach(() => {
@@ -96,6 +97,31 @@ describe('MonoSheet bottom-sheet primitive', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Share match' }));
 
     rerender(<Harness open={false} />);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('returns focus to an explicit trigger ref even when the tap never focused it (iOS) (#315)', () => {
+    function IosHarness({ open }) {
+      const triggerRef = useRef(null);
+      return (
+        <>
+          <button type="button" ref={triggerRef} data-testid="ios-trigger">Share score card</button>
+          <MonoSheet open={open} onClose={vi.fn()} title="Share score card" triggerRef={triggerRef}>
+            <button type="button">Share image</button>
+          </MonoSheet>
+        </>
+      );
+    }
+
+    const { rerender } = render(<IosHarness open={false} />);
+    const trigger = screen.getByTestId('ios-trigger');
+    // iOS Safari/WebKit does not focus a <button> on tap: activeElement stays body.
+    expect(document.activeElement).toBe(document.body);
+
+    rerender(<IosHarness open />);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Share image' }));
+
+    rerender(<IosHarness open={false} />);
     expect(document.activeElement).toBe(trigger);
   });
 

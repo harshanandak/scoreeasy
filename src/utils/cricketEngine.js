@@ -842,14 +842,15 @@ export function deriveChase(innings, format) {
 // ==========================================
 
 /**
- * Can this bowler bowl the next over? Honors consecutiveOverAllowed + maxOversPerBowler.
+ * Distinct over numbers this bowler has taken part in, counting a split over
+ * for every bowler who bowled in it (a wide/no-ball delivery counts as taking
+ * part, even though it is not a legal ball).
  * @param {Innings} innings
  * @param {string} bowlerId
  * @param {Format} format
- * @returns {boolean}
+ * @returns {Set<number>}
  */
-export function canBowl(innings, bowlerId, format) {
-  const hr = format.houseRules || {};
+export function bowledOverNumbers(innings, bowlerId, format) {
   const bpo = format.ballsPerOver || 6;
   const oversBowled = new Set();
   let legalBalls = 0;
@@ -861,9 +862,52 @@ export function canBowl(innings, bowlerId, format) {
     }
     if (legal) legalBalls += 1;
   }
+  return oversBowled;
+}
+
+/**
+ * Overs counted against this bowler's quota: distinct overs bowled, excluding
+ * the over currently in progress (a bowler may always finish the over they
+ * have started). A split over counts against every bowler who took part.
+ * @param {Innings} innings
+ * @param {string} bowlerId
+ * @param {Format} format
+ * @returns {number}
+ */
+export function bowlerQuotaUsed(innings, bowlerId, format) {
+  const bpo = format.ballsPerOver || 6;
+  const oversBowled = bowledOverNumbers(innings, bowlerId, format);
+  const legalBalls = innings.deliveries.reduce((n, d) => n + (isLegalDelivery(d) ? 1 : 0), 0);
+  const currentOver = Math.floor(legalBalls / bpo);
+  return oversBowled.size - Number(oversBowled.has(currentOver));
+}
+
+/**
+ * Whether this bowler has reached maxOversPerBowler under the same split-over
+ * counting canBowl uses. False when the format sets no quota.
+ * @param {Innings} innings
+ * @param {string} bowlerId
+ * @param {Format} format
+ * @returns {boolean}
+ */
+export function atBowlerQuota(innings, bowlerId, format) {
+  const quota = format.maxOversPerBowler;
+  return quota != null && bowlerQuotaUsed(innings, bowlerId, format) >= quota;
+}
+
+/**
+ * Can this bowler bowl the next over? Honors consecutiveOverAllowed + maxOversPerBowler.
+ * @param {Innings} innings
+ * @param {string} bowlerId
+ * @param {Format} format
+ * @returns {boolean}
+ */
+export function canBowl(innings, bowlerId, format) {
+  const hr = format.houseRules || {};
+  const bpo = format.ballsPerOver || 6;
+  const oversBowled = bowledOverNumbers(innings, bowlerId, format);
+  const legalBalls = innings.deliveries.reduce((n, d) => n + (isLegalDelivery(d) ? 1 : 0), 0);
   const currentOver = Math.floor(legalBalls / bpo);
   if (!hr.consecutiveOverAllowed && oversBowled.has(currentOver - 1)) return false;
-  const quota = format.maxOversPerBowler;
-  const oversBeforeCurrent = oversBowled.size - Number(oversBowled.has(currentOver));
-  return quota == null || oversBeforeCurrent < quota;
+  return !atBowlerQuota(innings, bowlerId, format);
 }

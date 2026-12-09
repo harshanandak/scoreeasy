@@ -106,6 +106,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
   gap: 4px;
   margin: 10px 0 0;
   font: 800 3.6rem/0.88 var(--se-font-num);
@@ -120,14 +121,17 @@
 }
 
 /* A multi-innings Test score shrinks instead of running under the trophy column;
-   the longest step also wraps at its spaces ("210/all &" / "150/all"), never mid-token. */
+   long also wraps at its spaces, and xlong breaks an overlong single token as a
+   last resort, so numerals never clip at 360px (#315). */
 .kit-fin-big.is-long {
   font-size: 2.5rem;
+  white-space: normal;
 }
 
 .kit-fin-big.is-xlong {
   font-size: 1.6rem;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .kit-fin-trophy {
@@ -215,6 +219,7 @@
 
 .kit-fin-win.kit-fin-runner > .runner-score.is-long {
   font-size: 1.6rem;
+  min-width: 0;
 }
 
 .kit-fin-win.kit-fin-runner > .runner-score.is-xlong {
@@ -222,6 +227,7 @@
   flex-shrink: 1;
   min-width: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Played once: confetti pops in (520ms spring, 40ms stagger). */
@@ -255,8 +261,20 @@
 
 .kit-fin-level-big {
   margin: 8px 0 0;
+  min-width: 0;
   font: 800 3.2rem/0.9 var(--se-font-num);
   font-variant-numeric: tabular-nums;
+}
+
+.kit-fin-level-big.is-long {
+  font-size: 2.2rem;
+  white-space: normal;
+}
+
+.kit-fin-level-big.is-xlong {
+  font-size: 1.5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* ---- team rows: the loser (or both teams on a draw) on their tint ---- */
@@ -317,6 +335,7 @@
 
 .kit-fin-row-score.is-long {
   font-size: 1.2rem;
+  min-width: 0;
 }
 
 .kit-fin-row-score.is-xlong {
@@ -324,6 +343,7 @@
   flex-shrink: 1;
   min-width: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* ---- chips: two columns, an odd last chip or a .wide chip spans both ---- */

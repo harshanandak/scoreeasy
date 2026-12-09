@@ -376,7 +376,7 @@ export function KabaddiLiveBoard({
           <span>More</span>
         </button>
       </div>
-      <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} live={broadcast} onDiscard={onDiscard}>
+      <BoardOptionsSheet id={sheetId} open={optionsOpen} onClose={() => setOptionsOpen(false)} live={broadcast} onDiscard={onDiscard} rulesSummary={subtitle}>
         {technicals.length > 0 && <p className="sb-sheet-note">Technical points score at once; Undo puts them back.</p>}
         <BoardSheetGroup>
           {technicals.map((t) => (

@@ -52,9 +52,10 @@ export default function MonoSheet({
   children = null,
   primaryAction = null,
   secondaryAction = null,
+  triggerRef = undefined,
 }) {
   const sheetRef = useRef(null);
-  const triggerRef = useRef(null);
+  const triggerRefInternal = useRef(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
 
@@ -67,7 +68,11 @@ export default function MonoSheet({
 
     acquireBodyScrollLock();
 
-    triggerRef.current = document.activeElement;
+    // An explicit trigger ref wins (#315): iOS Safari/WebKit does not focus a
+    // <button> on tap, so document.activeElement at open time is the body and
+    // there would be nowhere to return focus to. Callers that open from a tap
+    // pass their trigger's ref; everyone else keeps the activeElement capture.
+    triggerRefInternal.current = triggerRef?.current ?? document.activeElement;
     const [firstControl] = getTrappableControls(sheetRef.current);
     (firstControl || sheetRef.current)?.focus?.();
 
@@ -112,9 +117,9 @@ export default function MonoSheet({
       globalThis.removeEventListener('keydown', handleKeyDownCapture, true);
       document.removeEventListener('keydown', handleKeyDownBubble);
       releaseBodyScrollLock();
-      const trigger = triggerRef.current;
-      triggerRef.current = null;
-      trigger?.focus?.();
+      const trigger = triggerRefInternal.current;
+      triggerRefInternal.current = null;
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
     };
   }, [open]);
 
@@ -184,4 +189,5 @@ MonoSheet.propTypes = {
   children: PropTypes.node,
   primaryAction: actionShape,
   secondaryAction: actionShape,
+  triggerRef: PropTypes.shape({ current: PropTypes.object }),
 };
