@@ -4,7 +4,7 @@ import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import CricketScoringPad from './CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
-import { sportIdentity } from '../../../lib/sportIdentity';
+import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import './cricketBoard.css';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
@@ -16,7 +16,7 @@ import { enqueueQuickMatchSave } from '../../../hooks/useMatchSync';
 import MatchSyncStatus from '../components/MatchSyncStatus';
 import TournamentMatchSyncStatus from '../components/TournamentMatchSyncStatus';
 import { loadSportTournaments, saveSportTournament, loadQuickMatch, saveQuickMatch, deleteQuickMatch } from '../../../utils/storage';
-import { ballsToOvers, calculateRunRate, getMaxWickets, canEnforceFollowOn, getTestMatchCompletion, isTestInningsComplete } from '../../../utils/cricketCalculations';
+import { ballsToOvers, getMaxWickets, canEnforceFollowOn, getTestMatchCompletion, isTestInningsComplete } from '../../../utils/cricketCalculations';
 import { migrateCricketFormat } from '../../../utils/formatMigration';
 import { getSportById } from '../../../models/sportRegistry';
 import { updateMatchInTournament } from '../../../utils/knockoutManager';
@@ -862,7 +862,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     : Math.floor(currentInning.balls / 6) + 1;
 
   return (
-    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={currentInning.teamId === team2Id ? 'b' : 'a'} style={colourStyle}>
+    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={currentInning.teamId === team2Id ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
       <div className="mono-scorer-shell sb crb">
         <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
         {saveWarning && (
@@ -871,8 +871,8 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
           </div>
         )}
         {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        <BoardHeader title={`${ORDINALS[currentInningsIndex]} Innings`} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
-          subtitle={`Test cricket · Over ${ballsToOvers(currentInning.balls)}`}
+        <BoardHeader title={`Test · ${team1Name} v ${team2Name}`} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
+          subtitle={`${ORDINALS[currentInningsIndex]} Innings · Over ${ballsToOvers(currentInning.balls)}`}
           isLive={live.isLive} onFinish={handleFinish} />
         <BoardOptionsSheet id="cricket-test-options" open={showActions} onClose={() => setShowActions(false)} onDiscard={handleDiscard} rulesSummary="Test cricket · Four innings">
           <LiveBroadcastBar broadcast={live} descriptor={{ snapshot: liveSnapshot, clientMatchId: liveClientMatchId, sport: sport || 'cricket', scorecardKind: 'cricket', teamA: { name: team1Name, color: colorA }, teamB: { name: team2Name, color: colorB } }} enabled={liveEnabled} onEnableChange={setLiveEnabled} />
@@ -883,32 +883,6 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
             <button role="menuitem" className="sb-row" disabled={scoringPrompt.isInteractionLocked} onClick={() => { setShowActions(false); handleFinish(); }}>Finish &amp; save</button>
                       </div>
           </BoardSheetGroup>
-          {!isTouchDevice && (
-            <p className="text-xs mt-3" style={{ color: 'var(--se-color-ink-faint)' }}>
-              Keyboard: 0-6 = Runs &middot; W = Wicket &middot; E = Extra &middot; U = Undo
-            </p>
-          )}
-        </BoardOptionsSheet>
-
-
-        <CricketAggregateHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
-          scoreClassName="mono-scorer-score-value"
-          wickets={currentInning.wickets} overs={`${ballsToOvers(currentInning.balls)} ov`}
-          rate={`CRR ${currentInning.balls > 0 ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2) : '0.00'}`}>
-          {contextLine && (
-            <div className="ck-hero-chase">
-              <span>{contextLine}</span>
-              {chaseTarget > 0 && <span className="ck-target">Target {chaseTarget}</span>}
-            </div>
-          )}
-        </CricketAggregateHero>
-
-        <section className="cricket-facts" aria-label="Innings facts">
-          <CricketOpposition name={getTeamName(oppositionId)}
-            score={oppositionScore}
-            overs={oppositionOvers} />
-          <CricketOverStrip overNumber={displayOverNumber} runs={overSummary.runs} pips={overSummary.pips}
-            emptySlots={Math.max(0, 6 - overSummary.legalInOver)} />
           <div className="ck-scorecard">
             <button type="button" onClick={() => setShowCard(v => !v)}
               aria-expanded={showCard} className="se-ctl ck-scorecard-toggle">
@@ -934,6 +908,32 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
               </div>
             )}
           </div>
+          {!isTouchDevice && (
+            <p className="text-xs mt-3" style={{ color: 'var(--se-color-ink-faint)' }}>
+              Keyboard: 0-6 = Runs &middot; W = Wicket &middot; E = Extra &middot; U = Undo
+            </p>
+          )}
+        </BoardOptionsSheet>
+
+
+        <CricketAggregateHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
+          scoreClassName="mono-scorer-score-value"
+          wickets={currentInning.wickets} overs={<><b>{ballsToOvers(currentInning.balls)}</b> ov</>}>
+          {contextLine && (
+            <div className="ck-hero-chase">
+              <span>{contextLine}</span>
+              {chaseTarget > 0 && <span className="ck-target">Target {chaseTarget}</span>}
+            </div>
+          )}
+        </CricketAggregateHero>
+
+        <section className="cricket-facts" aria-label="Innings facts">
+          <CricketOpposition name={getTeamName(oppositionId)}
+            score={oppositionScore}
+            overs={oppositionOvers} />
+          <p className="cricket-untracked">Score only · no player names</p>
+          <CricketOverStrip overNumber={displayOverNumber} runs={overSummary.runs} pips={overSummary.pips}
+            emptySlots={Math.max(0, 6 - overSummary.legalInOver)} />
         </section>
 
         {!isInningsOver && (
@@ -946,7 +946,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
         )}
         <BoardBar canUndo={history.length > 0 && !matchComplete && !scoringPrompt.isInteractionLocked}
           undoHint={(() => { const previous = history.at(-1); const score = previous?.innings?.[previous.currentInningsIndex]; return score ? `Back to ${ORDINALS[previous.currentInningsIndex]} · ${ballsToOvers(score.balls)} · ${score.runs}/${score.wickets}` : ''; })()}
-          progress={<><span className="sb-progress-label">{`Innings ${currentInningsIndex + 1}`}</span><strong className="sb-progress-value">{overSummary.lastEntry ? `Last ball ${overSummary.lastEntry.type === 'wicket' ? 'W' : overSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[overSummary.lastEntry.extraType] || 'Ex') : overSummary.lastEntry.value}` : 'Test cricket'}</strong></>}
+          progress={<><span className="sb-progress-label">{`${ORDINALS[currentInningsIndex]} Innings`}</span><strong className="sb-progress-value">{overSummary.lastEntry ? `Last ball ${overSummary.lastEntry.type === 'wicket' ? 'W' : overSummary.lastEntry.type === 'extra' ? ({ wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' }[overSummary.lastEntry.extraType] || 'Ex') : overSummary.lastEntry.value}` : 'Test cricket'}</strong></>}
           onUndo={undo} sheetId="cricket-test-options" sheetOpen={showActions} onMore={() => setShowActions(true)} />
       </div>
     </div>

@@ -69,14 +69,14 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
 
     // Baseline: 0/0, no ball bowled yet.
     expect(runs()).toBe('0/0');
-    expect(main().textContent).toContain('0 ov');
+    expect(main().textContent).toContain('0 / 5 ov');
 
     // No ball: +1 penalty, free hit armed, still 0 legal balls.
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'No Ball (+1)' }));
     expect(runs()).toBe('1/0');
     expect(main().textContent).toContain('FREE HIT');
-    expect(main().textContent).toContain('0 ov');
+    expect(main().textContent).toContain('0 / 5 ov');
 
     // Follow-up row appears; 4 hit off the no-ball.
     await screen.findByText('Runs off the no ball (off the bat or byes)');
@@ -85,14 +85,14 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
     // +5 total (1 + 4), free hit still armed, STILL no legal ball consumed.
     expect(runs()).toBe('5/0');
     expect(main().textContent).toContain('FREE HIT');
-    expect(main().textContent).toContain('0 ov');
+    expect(main().textContent).toContain('0 / 5 ov');
 
     // Next *legal* delivery clears the free hit and finally advances the ball count.
     await wait(160); // clear the 150ms rapid-click guard inherited from the no-ball tap
     fireEvent.click(screen.getByRole('button', { name: '1 run' }));
     expect(runs()).toBe('6/0');
     expect(main().textContent).not.toContain('FREE HIT');
-    expect(main().textContent).toContain('0.1 ov');
+    expect(main().textContent).toContain('0.1 / 5 ov');
   });
 
   it('records 2 off a wide as +3 total without consuming a legal ball or arming a free hit', async () => {
@@ -108,7 +108,7 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
 
     expect(runs()).toBe('3/0');
     expect(main().textContent).not.toContain('FREE HIT');
-    expect(main().textContent).toContain('0 ov');
+    expect(main().textContent).toContain('0 / 5 ov');
   });
 
   it('persists pendingExtra in the autosaved draft so a reload mid-extra keeps the follow-up row', async () => {
@@ -137,6 +137,6 @@ describe('cricket extras — runs off the delivery (scoreeasy-awy)', () => {
     // While pending, a number key adds runs off the delivery — not a legal ball.
     fireEvent.keyDown(globalThis, { key: '3' });
     expect(runs()).toBe('4/0');
-    expect(main().textContent).toContain('0 ov');
+    expect(main().textContent).toContain('0 / 5 ov');
   });
 });

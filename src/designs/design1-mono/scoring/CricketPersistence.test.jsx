@@ -63,7 +63,7 @@ function expectVisibleInnings(runs, overs) {
   expect(score).toBeVisible();
   expect(score.children[0]).toHaveTextContent(new RegExp(`^${runs}$`));
   expect(score.children[1]).toHaveTextContent('/0');
-  expect(score.children[2]).toHaveTextContent(`(${overs} ov)`);
+  expect(score.children[2]).toHaveTextContent(`${overs} ov`);
 }
 beforeEach(() => {
   localStorage.clear();

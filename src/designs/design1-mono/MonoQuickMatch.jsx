@@ -2449,8 +2449,9 @@ export default function MonoQuickMatch() {
 
   // Cricket scoring helpers
   const showOvers = !isCricket || format.trackOvers !== false;
-  const formatPreset = isCricket && format?.preset ? getCricketFormat(format.preset) : null;
+  const formatPreset = isCricket && format?.preset ? (getCricketFormat(format.preset) || getCricketFormat(String(format.preset).toUpperCase())) : null;
   const presetLabel = formatPreset?.name || '';
+  const formatLabel = formatPreset?.name || (format?.overs === 20 ? 'T20' : format?.overs === 50 ? 'ODI' : format?.overs === 10 ? 'T10' : format?.overs ? `${format.overs} ov` : '');
   // `skin` lets a board restyle the dialogs (and show the score they act on) without forking them.
   const renderEndMatchDialog = (skin = {}) => (showEndConfirm ? (
     <ConfirmDialog {...skin} message={isCurrentMatchDecided() ? undefined : EARLY_FINISH_MESSAGE} onCancel={cancelEndMatch} onConfirm={confirmEndMatch} />
@@ -2521,8 +2522,6 @@ export default function MonoQuickMatch() {
       // CrickHeroes-style derived context (no new storage)
       const overSummary = cricketOverSummary(cricketHistory, innings, battingTeam);
       const overPips = overSummary.pips;
-      const crr = currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls) : 0;
-
       // Powerplay
       const currentOver = Math.floor(currentScore.balls / 6) + 1;
       const powerplay = showOvers ? getPowerplayPhase(format, currentOver) : null;
@@ -2533,8 +2532,8 @@ export default function MonoQuickMatch() {
 
       // Overs/balls display
       const oversDisplay = showOvers
-        ? `${ballsToOvers(currentScore.balls)} ov${format.overs ? ' / ' + format.overs : ''}`
-        : `${currentScore.balls} balls${format.maxBalls ? ' / ' + format.maxBalls : ''}`;
+        ? <><b>{ballsToOvers(currentScore.balls)}</b>{format.overs ? <> / {format.overs} ov</> : <> ov</>}</>
+        : <><b>{currentScore.balls}</b>{format.maxBalls ? <> / {format.maxBalls} balls</> : <> balls</>}</>;
       const otherOversDisplay = showOvers
         ? `${ballsToOvers(otherScore.balls)} ov`
         : `${otherScore.balls} balls`;
@@ -2558,13 +2557,13 @@ export default function MonoQuickMatch() {
             : String(lastEntry.value);
 
       return (
-        <div className="mono-scorer-screen cricket-board" data-cricket-board="" style={teamColourStyle} data-batting={battingTeam === 2 ? 'b' : 'a'}>
+        <div className="mono-scorer-screen cricket-board" data-cricket-board="" style={{ ...teamColourStyle, ...sportIdentityVars('cricket') }} data-batting={battingTeam === 2 ? 'b' : 'a'}>
           <div className="mono-scorer-shell sb crb">
             <h1 className="sr-only">{quickMatchScoringHeading}</h1>
             {endMatchDialog}
             {discardDialog}
             <ScoringStatusStrip lastAction={lastAction} />
-            <BoardHeader title={[presetLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket"
+            <BoardHeader title={[formatLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket"
               subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
               isLive={live.isLive} onFinish={requestEndMatch} />
             <ScoringNotice message={saveWarning} />
@@ -2616,10 +2615,9 @@ export default function MonoQuickMatch() {
                 <div className="ck-hero-figure">
                   <span className="ck-hero-score mono-scorer-score-value mono-score" data-testid="hero-score">
                     <span>{currentScore.runs}</span><span className="wk">/{currentScore.wickets}</span>
-                    <span className="ck-hero-ov">({oversDisplay})</span>
+                    <span className="ck-hero-ov"> {oversDisplay}</span>
                   </span>
                 </div>
-                <span className="ck-hero-crr">CRR {crr.toFixed(2)}</span>
               </div>
               {target !== null && (
                 <div className="ck-hero-chase" data-testid="chase-need">
@@ -2639,10 +2637,10 @@ export default function MonoQuickMatch() {
               <div className="cricket-opposition">
                 <span>{otherName}</span>
                 <span>
-                  <strong>{otherScore.balls > 0 || innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : 'Yet to bat'}</strong>
-                  {(otherScore.balls > 0 || innings === 2) && <small>({otherOversDisplay})</small>}
+                  {otherScore.balls > 0 || innings === 2 ? <><strong>{`${otherScore.runs}/${otherScore.wickets}`}</strong><small>{otherOversDisplay}</small></> : <span className="cricket-yet">Yet to bat</span>}
                 </span>
               </div>
+              <p className="cricket-untracked">Score only · no player names</p>
               <div className="ck-over-row">
                 <div className="ck-over-caption"><strong>{showOvers ? `Over ${overSummary.overNumber}` : 'Recent balls'}</strong><small>{overRuns} {overRuns === 1 ? 'run' : 'runs'}</small></div>
                 <div className="mono-over-strip" role="group" aria-label="Over deliveries">

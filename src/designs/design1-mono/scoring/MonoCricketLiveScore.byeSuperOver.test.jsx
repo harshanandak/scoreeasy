@@ -75,12 +75,12 @@ describe('tournament cricket bye/leg-bye (#107)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bye (+1)' }));
     expect(runs()).toBe('1/0');
-    expect(overs()).toContain('0.1 ov');
+    expect(overs()).toContain('0.1 / 5 ov');
 
     // Undo (bottom bar) restores the pre-bye snapshot.
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     expect(runs()).toBe('0/0');
-    expect(overs()).toContain('0 ov');
+    expect(overs()).toContain('0 / 5 ov');
   });
 
   it('records a leg-bye the same way, without arming a free hit', async () => {
@@ -89,7 +89,7 @@ describe('tournament cricket bye/leg-bye (#107)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Extras' }));
     fireEvent.click(screen.getByRole('button', { name: 'Leg-bye (+1)' }));
     expect(runs()).toBe('1/0');
-    expect(overs()).toContain('0.1 ov');
+    expect(overs()).toContain('0.1 / 5 ov');
     expect(overs()).not.toContain('FREE HIT');
   });
 });

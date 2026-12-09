@@ -32,7 +32,7 @@ import PlayerPickerSheet from './PlayerPickerSheet.jsx';
 import MonoSheet from '../components/MonoSheet.jsx';
 import { BoardHeader } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
-import { sportIdentity } from '../../../lib/sportIdentity';
+import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import { getPowerplayPhase } from '../../../utils/cricketCalculations';
 import { resolveGuidedRules, guidedCompletionReason } from '../../../utils/cricketRules';
 import './cricketBoard.css';
@@ -40,7 +40,7 @@ import './cricketBoard.css';
 const GUIDED_RUN_LABELS = { 0: 'Dot', 1: 'Single', 2: 'Run 2', 3: 'Run 3', 4: 'Four', 6: 'Six' };
 const GUIDED_EXTRA_TYPES = { wide: 'wide', noBall: 'no-ball', bye: 'bye', legBye: 'leg-bye' };
 
-export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, inlineOvers, scoreClassName }) {
+export function CricketHero({ team, inning, runs, wickets, overs, tags, children, animationKey, inlineOvers, scoreClassName }) {
   return (
     <section className="cricket-hero mono-scorer-main-score" aria-label="Batting innings">
       <div className="cricket-who">
@@ -55,7 +55,6 @@ export function CricketHero({ team, inning, runs, wickets, overs, rate, tags, ch
           </span>
           {!inlineOvers && <span className="ck-hero-ov">{overs}</span>}
         </div>
-        <span className="ck-hero-crr">{rate}</span>
       </div>
       {children}
     </section>
@@ -66,15 +65,15 @@ export function CricketOpposition({ name, score, overs }) {
   return (
     <div className="cricket-opposition">
       <span>{name}</span>
-      <span><strong>{score ?? 'Yet to bat'}</strong>{overs && <small>{overs}</small>}</span>
+      <span>{score ? <><strong>{score}</strong>{overs && <small>{overs}</small>}</> : <span className="cricket-yet">Yet to bat</span>}</span>
     </div>
   );
 }
 
 // Finalized Kit Craft aggregate hero (final-cricket.png), shared by the
 // limited-overs tournament, Super Over and Test scorers so they render the
-// same crb hero as quick match: score + overs figure, CRR, optional chase bar.
-export function CricketAggregateHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, scoreClassName }) {
+// same crb hero as quick match: score + overs figure, optional chase bar.
+export function CricketAggregateHero({ team, inning, runs, wickets, overs, tags, children, animationKey, scoreClassName }) {
   return (
     <section className="cricket-hero cricket-aggregate-hero mono-scorer-main-score" aria-label="Batting innings">
       <div className="cricket-who">
@@ -85,10 +84,9 @@ export function CricketAggregateHero({ team, inning, runs, wickets, overs, rate,
         <div className="ck-hero-figure">
           <span key={animationKey} className={`ck-hero-score mono-score ${scoreClassName || ''}${animationKey == null ? '' : ' mono-score-animate'}`} data-testid="hero-score">
             <span>{runs}</span><span className="wk">/{wickets}</span>
-            <span className="ck-hero-ov">({overs})</span>
+            <span className="ck-hero-ov"> {overs}</span>
           </span>
         </div>
-        <span className="ck-hero-crr">{rate}</span>
       </div>
       {children}
     </section>
@@ -541,19 +539,19 @@ export default function MonoCricketGuidedScorer({
   const lastBall = latestBall(innings.deliveries);
 
   return (
-    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={colourStyle} inert={completion.isCompleting ? '' : undefined}>
+    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }} inert={completion.isCompleting ? '' : undefined}>
       <style>{STYLES}</style>
       {confirmEarlyFinish && <AppScoringConfirmDialog title="End match?" message={EARLY_FINISH_MESSAGE} confirmLabel="End match" cancelLabel="Keep scoring" onCancel={() => setConfirmEarlyFinish(false)} onConfirm={() => endMatch(true)} />}
       <div className="mono-scorer-shell sb crb">
         <h1 className="sr-only">Cricket match scorer</h1>
 
-        <BoardHeader title={fmt.name || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={[fmt.name || 'Cricket', battingTeamName && oppositionName ? `${battingTeamName} v ${oppositionName}` : ''].filter(Boolean).join(' · ')} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Over ${der.overs.includes('.') ? der.overs : `${der.overs}.0`}${hasTarget ? ` · Chasing ${innings.target}` : oversLeft != null ? ` · ${oversLeft} ov left` : ''}`}
           onFinish={endMatch} />
 
         <CricketHero team={battingTeamName} inning={hasTarget ? 2 : 1} runs={der.runs} wickets={der.wkts}
           scoreClassName="mono-scorer-score-value"
-          overs={`(${der.overs})`} rate={`CRR ${chase.CRR.toFixed(2)}`}
+          overs={fmt.oversPerInnings ? <><b>{der.overs}</b> / {fmt.oversPerInnings} ov</> : <><b>{der.overs}</b> ov</>}
           tags={powerplay && <span className="cricket-moment">{powerplay.label}</span>}>
           {hasTarget ? (
             <div className="ck-hero-chase" data-testid="chase-need">

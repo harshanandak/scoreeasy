@@ -125,7 +125,7 @@ describe('boardShell.css', () => {
   it('applies Craft to team boards in the shell and to Cricket in cricketBoard.css (#302)', () => {
     const { container } = render(<>
       <div className="sb" data-team-board=""><button className="se-ctl" disabled /><button className="se-go" disabled /><button className="se-go" /></div>
-      <div className="cricket-board"><div className="sb crb"><button className="se-ctl" /><button className="se-go" /></div></div>
+      <div className="mono-scorer-screen cricket-board"><div className="sb crb"><button className="se-ctl" /><button className="se-go" /></div></div>
       <SpectatorOptions buttonRef={createRef()} token="preview" tv={false} onSwitchView={vi.fn()} />
     </>);
     const [teamUndo, teamLocked, teamForward, cricketUndo, cricketForward] = container.querySelectorAll('.sb button');
@@ -158,9 +158,10 @@ describe('boardShell.css', () => {
     const shell = collect(shellCss);
     const cricket = collect(cricketCss);
     const matches = (rules, elements) => elements.map(element => rules.some(selector => element.matches(selector)));
-    // Wash: shell paints team boards; cricketBoard.css paints the .crb root.
-    expect(matches(shell.washes, [teamUndo.closest('.sb'), cricketUndo.closest('.sb'), spectatorSheet])).toEqual([true, false, false]);
-    expect(matches(cricket.washes, [cricketUndo.closest('.sb'), teamUndo.closest('.sb')])).toEqual([true, false]);
+    // Wash: shell paints team boards; cricketBoard.css paints the full-bleed
+    // .mono-scorer-screen.cricket-board root behind the header.
+    expect(matches(shell.washes, [teamUndo.closest('.sb'), cricketUndo.closest('.mono-scorer-screen'), spectatorSheet])).toEqual([true, false, false]);
+    expect(matches(cricket.washes, [cricketUndo.closest('.mono-scorer-screen'), teamUndo.closest('.sb')])).toEqual([true, false]);
     // Lift: team controls from the shell, cricket .se-go from cricketBoard.css.
     expect(matches(shell.lifts, [teamForward, spectatorMenu])).toEqual([true, false]);
     expect(matches(cricket.lifts, [cricketForward, teamForward])).toEqual([true, false]);

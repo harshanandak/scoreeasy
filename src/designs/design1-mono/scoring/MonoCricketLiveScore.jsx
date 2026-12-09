@@ -5,7 +5,7 @@ import { isLimitedOversMatchDecided } from '../../../utils/cricketCalculations';
 import CricketScoringPad from './CricketScoringPad.jsx';
 import { BoardBar, BoardHeader, BoardOptionsSheet } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
-import { sportIdentity } from '../../../lib/sportIdentity';
+import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
 import './cricketBoard.css';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import { useScoringProgress } from './scoringProgressContext';
@@ -269,8 +269,9 @@ export default function MonoCricketLiveScore() {
   const totalBalls = format ? getTotalBalls(format) : Infinity;
   const maxWickets = format ? getMaxWickets(format) : 10;
   const showOvers = !format || format.trackOvers !== false;
-  const formatPreset = format?.preset ? getCricketFormat(format.preset) : null;
+  const formatPreset = format?.preset ? (getCricketFormat(format.preset) || getCricketFormat(String(format.preset).toUpperCase())) : null;
   const presetLabel = formatPreset?.name || (format?.preset === 'custom' ? 'Custom' : '');
+  const formatLabel = formatPreset?.name || (format?.overs === 20 ? 'T20' : format?.overs === 50 ? 'ODI' : format?.overs === 10 ? 'T10' : format?.overs ? `${format.overs} ov` : '');
   const hasLoadedMatch = Boolean(tournament && match && format);
   const getTeamName = (teamId) => tournament?.teams?.find(t => t.id === teamId)?.name || 'Unknown';
   const team1Name = hasLoadedMatch ? getTeamName(match.team1Id) : 'Team A';
@@ -962,7 +963,7 @@ export default function MonoCricketLiveScore() {
     const soBallsLeft = soTarget !== null ? Math.max(0, 6 - soScore.balls) : null;
 
     return (
-      <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={superOverPhase === 'team2_batting' ? 'b' : 'a'} style={colourStyle}>
+      <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={superOverPhase === 'team2_batting' ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
         <div className="mono-scorer-shell sb crb">
           <h1 className="sr-only">Super Over scorer</h1>
           {saveWarning && (
@@ -971,7 +972,7 @@ export default function MonoCricketLiveScore() {
             </div>
           )}
           {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-          <BoardHeader title={`${team1Name} v ${team2Name}`} sportId="cricket"
+          <BoardHeader title={`Super Over · ${team1Name} v ${team2Name}`} sportId="cricket"
             subtitle={`Super Over \u00b7 ${soName} batting`}
             isLive={live.isLive} onFinish={() => saveMatch()} />
           <BoardOptionsSheet id="cricket-super-over-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}
@@ -993,7 +994,7 @@ export default function MonoCricketLiveScore() {
 
           <CricketAggregateHero team={soName} runs={soScore.runs} wickets={soScore.wickets}
             scoreClassName="mono-scorer-score-value"
-            overs={`${soScore.balls}/6 balls`} rate={`CRR ${soScore.balls > 0 ? calculateRunRate(soScore.runs, soScore.balls).toFixed(2) : '0.00'}`}>
+            overs={<><b>{soScore.balls}/6</b> balls</>}>
             {soTarget !== null && (
               <div className="ck-hero-chase" data-testid="chase-need">
                 <span>NEED <b className="need">{soRunsNeeded}</b> OFF <b>{soBallsLeft}</b></span>
@@ -1009,6 +1010,7 @@ export default function MonoCricketLiveScore() {
             <CricketOpposition name={soOtherName}
               score={superOverPhase === 'team2_batting' ? `${soOther.runs}/${soOther.wickets}` : null}
               overs={superOverPhase === 'team2_batting' ? `${soOther.balls}/6 balls` : null} />
+            <p className="cricket-untracked">Score only · no player names</p>
             <CricketOverStrip overNumber={1} runs={soOverSummary.runs} pips={soOverSummary.pips}
               emptySlots={Math.max(0, 6 - soOverSummary.legalInOver)} />
           </section>
@@ -1085,8 +1087,8 @@ export default function MonoCricketLiveScore() {
 
   // Format display for overs/balls
   const oversDisplay = showOvers
-    ? `${ballsToOvers(currentScore.balls)} ov${format.overs ? ' / ' + format.overs : ''}`
-    : `${currentScore.balls} balls${format.maxBalls ? ' / ' + format.maxBalls : ''}`;
+    ? <><b>{ballsToOvers(currentScore.balls)}</b>{format.overs ? <> / {format.overs} ov</> : <> ov</>}</>
+    : <><b>{currentScore.balls}</b>{format.maxBalls ? <> / {format.maxBalls} balls</> : <> balls</>}</>;
 
   const overSummary = summariseOver(ballLog.filter((e) => e.innings === innings && e.battingTeam === battingTeam));
   const displayOverNumber = currentScore.balls > 0 && currentScore.balls % 6 === 0
@@ -1098,7 +1100,7 @@ export default function MonoCricketLiveScore() {
     : null;
 
   return (
-    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={colourStyle}>
+    <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
       <div className="mono-scorer-shell sb crb">
         <h1 className="sr-only">{sportConfig?.name || 'Sport'} match scorer</h1>
         {saveWarning && (
@@ -1107,7 +1109,7 @@ export default function MonoCricketLiveScore() {
           </div>
         )}
         {scoringPrompt.renderPrompt(confirmPendingPrompt)}
-        <BoardHeader title={[presetLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
+        <BoardHeader title={[formatLabel, `${team1Name} v ${team2Name}`].filter(Boolean).join(' · ') || 'Cricket'} sportId="cricket" sportColour={sportIdentity('cricket')?.core}
           subtitle={`Innings ${innings} · Over ${ballsToOvers(currentScore.balls)}${target !== null ? ` · Chasing ${target + 1}` : ''}`}
           isLive={live.isLive} onFinish={() => saveMatch()} />
         <BoardOptionsSheet id="cricket-tournament-options" open={optionsOpen} onClose={() => setOptionsOpen(false)} onDiscard={handleDiscard}
@@ -1155,7 +1157,7 @@ export default function MonoCricketLiveScore() {
 
         <CricketAggregateHero team={currentName} inning={innings} runs={currentScore.runs} wickets={currentScore.wickets}
           scoreClassName="mono-scorer-score-value"
-          overs={oversDisplay} rate={`CRR ${currentScore.balls > 0 ? calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2) : '0.00'}`}
+          overs={oversDisplay}
           animationKey={scoreAnimKey}
           tags={<>
             {powerplayPhase && <span className="cricket-moment">{powerplayPhase.label} (Overs {powerplayPhase.start}-{powerplayPhase.end})</span>}
@@ -1176,6 +1178,7 @@ export default function MonoCricketLiveScore() {
         <section className="cricket-facts" aria-label="Innings facts">
           <CricketOpposition name={otherName} score={innings === 2 ? `${otherScore.runs}/${otherScore.wickets}` : null}
             overs={innings === 2 ? (showOvers ? `${ballsToOvers(otherScore.balls)} ov` : `${otherScore.balls} balls`) : null} />
+          <p className="cricket-untracked">Score only · no player names</p>
           <CricketOverStrip overNumber={displayOverNumber} runs={overSummary.runs} pips={overSummary.pips}
             emptySlots={Math.max(0, 6 - overSummary.legalInOver)} ballsLabel={!showOvers} />
         </section>

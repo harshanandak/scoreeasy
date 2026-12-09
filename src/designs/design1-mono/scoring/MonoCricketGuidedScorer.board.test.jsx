@@ -106,7 +106,7 @@ describe('cricket team-colour board', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: label }));
     expect(screen.getByTestId('hero-score')).toHaveTextContent(`${runs}/0`);
-    expect(container.querySelector('.ck-hero-ov')).toHaveTextContent(`(${balls ? '0.1' : '0'})`);
+    expect(container.querySelector('.ck-hero-ov')).toHaveTextContent(`${balls ? '0.1' : '0'} / 20 ov`);
     fireEvent.click(screen.getByRole('button', { name: 'Undo last ball' }));
     expect(screen.getByTestId('hero-score')).toHaveTextContent('0/0');
     expect(screen.queryAllByTestId('over-pip')).toHaveLength(0);
