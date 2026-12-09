@@ -87,7 +87,7 @@ them.
 **Commit doc updates to feature branch**:
 
 ```bash
-git add CHANGELOG.md README.md docs/ AGENTS.md CLAUDE.md
+git add CHANGELOG.md README.md docs/ AGENTS.md
 git commit -m "docs: update documentation for <feature-name>
 
 - Updated: [list files changed]
@@ -150,7 +150,7 @@ Asking is the point of this command; doing it yourself is the violation.
 ✓ Documentation updated:
   - CHANGELOG.md: Entry added under [Unreleased]
   - README.md: Features list updated
-  - CLAUDE.md: USER section updated with new pattern
+  - AGENTS.md: updated with new pattern (mirrors regenerated with `bun run sync:agents`)
   - Committed: docs: update documentation for auth-refresh
 ✓ CI re-triggered after doc push — checks passed within the 60 second poll window
 
@@ -167,7 +167,7 @@ After you merge, run /verify
 - **NEVER run `gh pr merge`** — merging is the user's, by hand. This is a rule you
   follow, not something the harness enforces: `.claude/settings.json` ships no
   PreToolUse guard today.
-- **CLAUDE.md USER section only** — never touch other managed blocks
+- **Edit `AGENTS.md` only** — regenerate the other harness mirrors with `bun run sync:agents`; never edit `CLAUDE.md` (it is a 12-byte `@AGENTS.md` pointer with no USER section or managed blocks)
 - **Warn if branch is behind** — tell user to rebase before doc updates
 - **Re-check CI after doc push** — doc commits re-trigger full CI pipeline
 - **One PR, complete** — code + tests + docs merged together, no follow-up doc PRs
