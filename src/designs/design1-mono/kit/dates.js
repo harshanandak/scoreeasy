@@ -3,6 +3,7 @@ const DAY_MS = 864e5;
 
 /** "18.05.26" (DD.MM.YY), or "--" when the value has no date. The one short-date shape Kit list/detail screens share. */
 export function formatShortDate(value) {
+  if (value == null || value === '') return '--';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '--';
   const day = parsed.getDate().toString().padStart(2, '0');

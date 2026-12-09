@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatShortDate } from './dates';
 import { displayScore, groupByMonth, latestMonthSummary, monthLabel, quickMatchScore, resolveEntryWinner, sportCounts, UNDATED, winnerSide } from './historyModel';
 
 const at = (y, m, d) => new Date(y, m - 1, d, 12).toISOString();
@@ -67,9 +68,11 @@ describe('historyModel', () => {
     expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'draw' })).toBe('Draw');
     expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'TIE' })).toBe('Tie');
     expect(resolveEntryWinner({ team1: 'A', team2: 'B', winner: 'B' })).toBe('B');
-    // No stored winner (older or account records): the score decides, never a blank.
+    // No stored winner (older or account records): the score decides, never a blank — except cricket
+    // where aggregate runs cannot distinguish a drawn Test match from a win.
     expect(resolveEntryWinner({ team1: 'A', team2: 'B', score: '25 - 22' })).toBe('A');
-    expect(resolveEntryWinner({ team1: 'A', team2: 'B', score: '164/6 vs 158/9' })).toBe('A');
+    expect(resolveEntryWinner({ sport: 'cricket', team1: 'A', team2: 'B', score: '420 - 310' })).toBeNull();
+    expect(resolveEntryWinner({ sport: 'cricket', team1: 'A', team2: 'B', winner: 'A', score: '164/6 vs 158/9' })).toBe('A');
     expect(resolveEntryWinner({ team1: 'A', team2: 'B', score: '2 - 2' })).toBe('Draw');
     expect(resolveEntryWinner({ team1: 'A', team2: 'B', score1: 1, score2: 3 })).toBe('B');
     expect(resolveEntryWinner({ team1: 'A', team2: 'B' })).toBeNull();
@@ -88,5 +91,13 @@ describe('quickMatchScore', () => {
     expect(displayScore(quickMatchScore({ score1: 164, score2: 158, team1Score: { runs: 164, wickets: 6 }, team2Score: { runs: 158, wickets: 9 } }))).toBe('164/6–158/9');
     expect(displayScore(quickMatchScore({ score1: 120, score2: 98, innings: [{ teamId: 'team1', runs: 120 }], team1Score: { runs: 1, wickets: 1 }, team2Score: { runs: 1, wickets: 1 } }))).toBe('120–98');
     expect(displayScore(quickMatchScore({}))).toBe('0–0');
+  });
+
+  it('formatShortDate returns -- for null, undefined, empty, or invalid dates', () => {
+    expect(formatShortDate(null)).toBe('--');
+    expect(formatShortDate(undefined)).toBe('--');
+    expect(formatShortDate('')).toBe('--');
+    expect(formatShortDate('not-a-date')).toBe('--');
+    expect(formatShortDate(at(2026, 5, 18))).toBe('18.05.26');
   });
 });

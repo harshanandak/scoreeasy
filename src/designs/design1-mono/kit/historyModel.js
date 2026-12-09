@@ -108,6 +108,8 @@ export function resolveEntryWinner(entry) {
     if (token === 'tie') return 'Tie';
     return winner;
   }
+  // Cricket totals (e.g. drawn Test matches or DLS) cannot reliably decide a winner without a stored result.
+  if (entry.sport === 'cricket') return null;
   const [first, second] = scoreSides(entry);
   if (!Number.isFinite(first) || !Number.isFinite(second)) return null;
   if (first === second) return 'Draw';
