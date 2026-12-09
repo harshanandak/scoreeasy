@@ -206,7 +206,7 @@ describe('MonoStatistics', () => {
     expect(cells[6].textContent).toMatch(/^\d+%$/);
   });
 
-  it('confirms quick stat deletion and clear-all with undo recovery', async () => {
+  it('confirms quick match deletion and clear-all with undo recovery', async () => {
     seedQuickMatches();
 
     renderStatistics();
@@ -214,7 +214,7 @@ describe('MonoStatistics', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /Delete match Falcons vs Sharks/ })[0]);
 
-    expect(screen.getByText('Delete this quick stat?')).toBeInTheDocument();
+    expect(screen.getByText('Delete this quick match?')).toBeInTheDocument();
     expect(readQuickMatches()).toHaveLength(4);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -229,10 +229,10 @@ describe('MonoStatistics', () => {
     await waitFor(() => {
       expect(readQuickMatches()).toHaveLength(4);
     });
-    expect(screen.getByRole('status')).toHaveTextContent('Quick stat restored.');
+    expect(screen.getByRole('status')).toHaveTextContent('Quick match restored.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all quick stats' }));
-    expect(screen.getByText('Clear all quick stats?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all quick matches' }));
+    expect(screen.getByText('Clear all quick matches?')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
 
@@ -315,6 +315,29 @@ describe('MonoStatistics', () => {
     expect(screen.getByText('Teams').closest('.kit-stat')).toHaveTextContent('6');
     expect(screen.queryByText('Draft A')).not.toBeInTheDocument();
     expect(screen.queryByText('Ghost A')).not.toBeInTheDocument();
+  });
+
+  it('labels the quick-only Overview insights as quick-match scope, not overall', async () => {
+    seedQuickMatches();
+    seedFootballCup();
+
+    renderStatistics();
+
+    expect(await screen.findByText('Falcons 2W / 67%')).toBeInTheDocument();
+    // Performance and Records are computed from quick matches only.
+    expect(screen.getAllByText('Quick matches only')).toHaveLength(2);
+    // The quick-derived Totals rows carry the scope in their label; the tiles stay overall.
+    expect(screen.getByText('Most played sport (quick matches)')).toBeInTheDocument();
+    expect(screen.getByText('Draw rate (quick matches)')).toBeInTheDocument();
+    expect(screen.getByText('Avg margin (quick matches)')).toBeInTheDocument();
+    expect(screen.getByText('Matches').closest('.kit-stat')).toHaveTextContent('5');
+  });
+
+  it('keeps the quick-match delete hit target at thumb size', () => {
+    const css = readFileSync(`${import.meta.dirname}/kit/stats.css`, 'utf8');
+    const rule = css.match(/\.kit-icon-btn \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('width: 48px');
+    expect(rule).toContain('height: 48px');
   });
 
   it('keeps long team names inside the form pills so nothing scrolls sideways at 360px', () => {

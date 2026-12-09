@@ -91,6 +91,7 @@
 .live-rail .kit-live-sets small { display: none; }
 .live-rail > .kit-live-list { flex: 0 0 min(300px, 84%); display: flex; align-self: flex-start; scroll-snap-align: start; }
 .live-rail .kit-live-row { flex: 1; align-content: start; }
+.live-strip-skeleton { min-height: 84px; background: var(--se-color-surface-warm); }
 
 .kit-screen.kit-live-screen { padding-bottom: 40px; }
 .kit-live-screen .kit-top { min-height: 60px; }

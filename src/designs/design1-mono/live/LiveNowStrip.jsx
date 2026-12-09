@@ -37,6 +37,23 @@ LiveNowStripView.propTypes = {
   now: PropTypes.number.isRequired,
 };
 
+// While the feed loads, hold the rail's space (head + one row) so the home does not jump
+// when matches arrive; an empty feed renders nothing at all. The default export only takes
+// this branch while the query is live (a skipped/cloud-off query is also undefined).
+export function LiveNowStripLoading() {
+  return (
+    <section className="live-strip live-strip-loading" aria-label="Live now" aria-busy="true">
+      <div className="kit-sec live-strip-head">
+        <h2><span aria-hidden="true">●</span> Live now</h2>
+      </div>
+      <div className="live-rail" aria-hidden="true">
+        <div className="kit-live-list live-strip-skeleton" />
+      </div>
+      <span className="sr-only" role="status">Loading live matches…</span>
+    </section>
+  );
+}
+
 export default function LiveNowStrip() {
   const { cloudAuthAvailable } = useAuth();
   const matches = useQuery(api.live.listLiveFeed, cloudAuthAvailable ? { limit: STRIP_LIMIT } : 'skip');
@@ -46,6 +63,7 @@ export default function LiveNowStrip() {
     return () => globalThis.clearInterval(timer);
   }, []);
 
+  if (cloudAuthAvailable && matches === undefined) return <LiveNowStripLoading />;
   const registeredMatches = Array.isArray(matches) ? matches.filter((match) => getSportById(match?.sport)) : [];
   return <LiveNowStripView matches={registeredMatches} now={now} />;
 }

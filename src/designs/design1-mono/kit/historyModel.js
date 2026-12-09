@@ -85,11 +85,41 @@ export function displayScore(score) {
   return String(score ?? '--').replace(/\s+(?:-|vs)\s+/gi, '–');
 }
 
+function scoreSides(entry) {
+  if (typeof entry?.score1 === 'number' && typeof entry?.score2 === 'number') return [entry.score1, entry.score2];
+  const text = String(entry?.score || '');
+  const parts = text.split(/\s+(?:-|vs|–|—)\s+/i).map((part) => Number.parseInt(part.trim(), 10));
+  return parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite) ? parts.slice(0, 2) : [];
+}
+
+/**
+ * The one winner resolver every History entry goes through, whatever its source
+ * (quick, tournament, legacy or account): 'Draw'/'Tie' tokens normalize, a team name
+ * passes through, and a missing winner is read off the score — the same fallback the
+ * Stats tab uses — instead of rendering blank. Abandoned entries have no winner.
+ */
+export function resolveEntryWinner(entry) {
+  if (!entry || isAbandoned(entry)) return null;
+  const { team1, team2 } = entry;
+  const winner = typeof entry.winner === 'string' ? entry.winner.trim() : entry.winner;
+  if (winner) {
+    const token = String(winner).trim().toLowerCase();
+    if (token === 'draw') return 'Draw';
+    if (token === 'tie') return 'Tie';
+    return winner;
+  }
+  // Cricket totals (e.g. drawn Test matches or DLS) cannot reliably decide a winner without a stored result.
+  if (entry.sport === 'cricket') return null;
+  const [first, second] = scoreSides(entry);
+  if (!Number.isFinite(first) || !Number.isFinite(second)) return null;
+  if (first === second) return 'Draw';
+  return first > second ? team1 : team2;
+}
+
 /** Which side of an entry won: 'a', 'b' or null (draws, ties and unresolved winners stay plain). */
 export function winnerSide(entry) {
-  if (isAbandoned(entry)) return null;
-  const winner = entry?.winner;
-  if (!winner || ['draw', 'tie'].includes(String(winner).toLowerCase())) return null;
+  const winner = resolveEntryWinner(entry);
+  if (!winner || winner === 'Draw' || winner === 'Tie') return null;
   if (winner === entry.team1 && winner !== entry.team2) return 'a';
   if (winner === entry.team2 && winner !== entry.team1) return 'b';
   return null;

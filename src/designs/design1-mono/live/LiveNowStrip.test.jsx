@@ -54,10 +54,14 @@ describe('LiveNowStrip', () => {
     expect(screen.getByRole('link', { name: /Reds versus Blues/i })).toHaveAttribute('href', '/live/kept');
   });
 
-  it('renders nothing while loading', () => {
+  it('reserves the rail space while loading, distinct from an empty feed', () => {
     mocks.feed = undefined;
     const { container } = render(<MemoryRouter><LiveNowStrip /></MemoryRouter>);
-    expect(container).toBeEmptyDOMElement();
+    const strip = screen.getByRole('region', { name: 'Live now' });
+    expect(strip).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelector('.live-strip-skeleton')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading live matches');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('renders nothing when nothing is live', () => {

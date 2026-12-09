@@ -245,7 +245,9 @@ describe('documented contrast pairs', () => {
 // tournamentSetup.css and setup parts use tokens only (+0).
 // Auth/loading refresh fixes (issue #308), 175 -> 173: MonoOnboarding's bare loading screen becomes
 // <AppLoading />, dropping its #fafafa background and #888 text (-2); nothing is added (+0).
-const BASELINE = 173;
+// Live-now dead-card cleanup (issue #114), 173 -> 170: the pre-Kit .live-card rules in mono.css
+// (fixed 200px card, three #dc2626 literals) are removed; the rail renders KitLiveRow from kit/live.css (-3).
+const BASELINE = 170;
 
 const EXCLUDED_FILES = new Set([
   // Token definitions

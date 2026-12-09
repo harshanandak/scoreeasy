@@ -14,6 +14,7 @@ import { Chevron, EmptyHistoryArt, FilterChip, GoArrow, KitSection, SportBadge }
 import './kit/history.css';
 import './kit/stats.css';
 import { PLAY_HUB_PATH } from '../../utils/appPaths';
+import { formatShortDate } from './kit/dates';
 
 function getMatchDate(match) {
   return new Date(match.completedAt || match.date || match.createdAt || 0);
@@ -317,13 +318,13 @@ export function MonoStatisticsPanel() {
     if (!pendingDelete?.match?.id) return;
     const saved = removeQuickStats([pendingDelete.match], 'delete');
     if (!saved) {
-      setStatsStatus('Could not delete quick stat. Please try again.');
+      setStatsStatus('Could not delete quick match. Please try again.');
       return;
     }
     setRecovery(saved);
     setQuickMatches(loadQuickStatsMatches());
     setPendingDelete(null);
-    setStatsStatus('Quick stat deleted.');
+    setStatsStatus('Quick match deleted.');
   };
 
   const undoQuickStats = (message) => {
@@ -339,13 +340,13 @@ export function MonoStatisticsPanel() {
       return;
     }
     if (!result) {
-      setStatsStatus('Could not restore quick stats. Please try again.');
+      setStatsStatus('Could not restore quick matches. Please try again.');
       return;
     }
     setRecovery(loadQuickStatsRecovery());
     setStatsStatus(message);
   };
-  const undoDeleteQuickMatch = () => undoQuickStats('Quick stat restored.');
+  const undoDeleteQuickMatch = () => undoQuickStats('Quick match restored.');
 
   const requestClearAllQuickMatches = () => {
     setPendingDelete(null);
@@ -360,16 +361,16 @@ export function MonoStatisticsPanel() {
     if (!pendingClear?.quickSnapshot) return;
     const saved = removeQuickStats(pendingClear.quickSnapshot, 'clear');
     if (!saved) {
-      setStatsStatus('Could not clear quick stats. Please try again.');
+      setStatsStatus('Could not clear quick matches. Please try again.');
       return;
     }
     setRecovery(saved);
     setQuickMatches(loadQuickStatsMatches());
     setPendingClear(null);
-    setStatsStatus('Quick stats cleared.');
+    setStatsStatus('Quick matches cleared.');
   };
 
-  const undoClearAllQuickMatches = () => undoQuickStats('Quick stats restored.');
+  const undoClearAllQuickMatches = () => undoQuickStats('Quick matches restored.');
 
   // Calculate totals
   const totalTournaments = Object.values(sportsData).reduce((sum, d) => sum + d.tournaments, 0);
@@ -422,8 +423,9 @@ export function MonoStatisticsPanel() {
             />
           ) : (
             <>
-              {/* Importance tiers: performance first, records second, library totals last. */}
-              <KitSection title="Performance" />
+              {/* Importance tiers: performance first, records second, library totals last. The
+                  insights are computed from quick matches only, so each section says so. */}
+              <KitSection title="Performance" aside={<span>Quick matches only</span>} />
               <div className="kit-insights">
                 <InsightCard label="Top team" value={quickInsights.topTeam} />
                 <InsightCard label="Current streak" value={quickInsights.streak} />
@@ -439,7 +441,7 @@ export function MonoStatisticsPanel() {
                 </section>
               </div>
 
-              <KitSection title="Records" />
+              <KitSection title="Records" aside={<span>Quick matches only</span>} />
               <div className="kit-list">
                 <StatRow label="Head-to-head" value={quickInsights.rivalry} />
                 <StatRow label="Closest match" value={quickInsights.closest} />
@@ -479,9 +481,9 @@ export function MonoStatisticsPanel() {
                 <StatTile label="Teams" value={totalTeams} />
               </div>
               <div className="kit-list" style={{ marginTop: 10 }}>
-                <StatRow label="Most played sport" value={quickInsights.topSport} />
-                <StatRow label="Draw rate" value={quickInsights.drawRate} />
-                <StatRow label="Avg margin" value={quickInsights.averageMargin} />
+                <StatRow label="Most played sport (quick matches)" value={quickInsights.topSport} />
+                <StatRow label="Draw rate (quick matches)" value={quickInsights.drawRate} />
+                <StatRow label="Avg margin (quick matches)" value={quickInsights.averageMargin} />
               </div>
             </>
           )}
@@ -508,7 +510,7 @@ export function MonoStatisticsPanel() {
         <section id="stats-panel-quick" aria-label="Quick matches">
           {pendingDelete && !pendingDelete.deleted && (
             <div className="kit-card kit-confirm" style={{ marginTop: 18 }}>
-              <p>Delete this quick stat?</p>
+              <p>Delete this quick match?</p>
               <p>{getQuickMatchLabel(pendingDelete.match)} will be removed from Statistics and History.</p>
               <div className="kit-btnrow">
                 <button type="button" className="se-ctl" style={{ flex: 1 }} onClick={() => setPendingDelete(null)}>Cancel</button>
@@ -519,7 +521,7 @@ export function MonoStatisticsPanel() {
 
           {pendingClear && !pendingClear.cleared && (
             <div className="kit-card kit-confirm" style={{ marginTop: 18 }}>
-              <p>Clear all quick stats?</p>
+              <p>Clear all quick matches?</p>
               <p>This removes quick matches from Statistics and History. You can undo before leaving this screen.</p>
               <div className="kit-btnrow">
                 <button type="button" className="se-ctl" style={{ flex: 1 }} onClick={() => setPendingClear(null)}>Cancel</button>
@@ -555,7 +557,7 @@ export function MonoStatisticsPanel() {
                       <span className="kit-row-text">
                         <span className="kit-row-title">{qm.team1} vs {qm.team2}</span>
                         <span className="kit-row-sub">
-                          {isAbandoned(qm) ? ABANDONED_LABEL : qm.winner} &middot; {new Date(qm.completedAt || qm.date || qm.createdAt).toLocaleDateString()}
+                          {isAbandoned(qm) ? ABANDONED_LABEL : qm.winner} &middot; {formatShortDate(qm.completedAt || qm.date || qm.createdAt)}
                         </span>
                       </span>
                       <span className={`kit-row-score${score.length > 7 ? ' is-long' : ''}`}>{score}</span>
@@ -575,7 +577,7 @@ export function MonoStatisticsPanel() {
 
               {quickMatches.length > 1 && !pendingClear && (
                 <div className="kit-stats-actions">
-                  <button type="button" className="kit-quiet" onClick={requestClearAllQuickMatches}>Clear all quick stats</button>
+                  <button type="button" className="kit-quiet" onClick={requestClearAllQuickMatches}>Clear all quick matches</button>
                 </div>
               )}
             </>

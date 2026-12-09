@@ -22,7 +22,7 @@ async function openStats() {
 
 function request(kind, id = 'middle') {
   fireEvent.click(screen.getByRole('button', {
-    name: kind === 'delete' ? new RegExp(`^Delete match Team ${id} vs Visitors,`) : 'Clear all quick stats',
+    name: kind === 'delete' ? new RegExp(`^Delete match Team ${id} vs Visitors,`) : 'Clear all quick matches',
   }));
 }
 
@@ -145,7 +145,7 @@ describe('Stats recovery against current storage', () => {
       return removeItem.call(this, key);
     });
     undo('delete');
-    expect(screen.getByRole('status'), 'failed cleanup must not announce successful Undo').not.toHaveTextContent('Quick stat restored.');
+    expect(screen.getByRole('status'), 'failed cleanup must not announce successful Undo').not.toHaveTextContent('Quick match restored.');
     expect(screen.getByRole('status')).toHaveTextContent(/restored.*tidy.*retry/i);
     expect(screen.getByRole('button', { name: 'Undo delete' })).toBeInTheDocument();
     expect(ids()).toEqual(['first', 'middle', 'last']);
