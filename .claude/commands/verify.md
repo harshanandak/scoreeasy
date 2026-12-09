@@ -23,7 +23,7 @@ refused — the primary worktree already holds it. Move to the worktree that has
 `master` instead of switching branches:
 
 ```bash
-MAIN_WT=$(git worktree list --porcelain | awk '/^worktree /{wt=$2} /^branch refs\/heads\/(master|main)$/{print wt; exit}')
+MAIN_WT=$(git worktree list --porcelain | awk '/^worktree /{wt=substr($0, 10)} /^branch refs\/heads\/(master|main)$/{print wt; exit}')
 cd "$MAIN_WT" || { echo "No worktree holds master — stop and tell the user"; exit 1; }
 git pull
 ```

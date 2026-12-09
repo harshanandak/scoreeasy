@@ -26,7 +26,7 @@ Jump to Phase 2 of `/plan` manually:
 5. Identify at least 3 TDD test scenarios
 6. Append findings under `## Technical Research` in the design doc
 
-Then continue with `/plan <slug> --continue` to run Phase 3 (setup + task list).
+Then start the full workflow with a normal `/plan <slug>` entry — do **not** use `--continue`. Per Step 0 of the `/plan` entry gate, `--continue` skips entry steps 1–5, assumes the worktree, `feat/<slug>` branch, and epic already exist, and resumes at **Phase 2** (it is for resuming after a `--strategic` proposal PR merged): it would re-run research and immediately reach Phase 2's mandatory `forge issue comment <id>` with no issue id. A normal entry creates the worktree, branch, and epic first, then runs Phase 1 → Phase 2 (research) → Phase 3 (setup + task list), so fold the findings above into the design doc during that run instead of jumping straight to Phase 3.
 
 ## Integration with Workflow
 

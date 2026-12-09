@@ -75,8 +75,7 @@ reflect the true state of what will be merged.
 bun run type-check
 ```
 - Verify all TypeScript types are valid
-- No `any` types allowed
-- Strict mode enforcement
+- Strict mode enforcement: `tsconfig.json` sets `strict: true`, which bans *implicit* `any` only — it does not ban explicit `any`, and no lint rule does either. Avoiding explicit `any` is the `CODING_STANDARDS.md` review convention, not a type-check gate
 
 ### Step 2: Lint
 ```bash

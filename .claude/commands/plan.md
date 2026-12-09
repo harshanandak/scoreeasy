@@ -371,7 +371,7 @@ Expected output: <what running the test/code produces when done>
 
 **YAGNI filter** (after initial task draft, before saving):
 
-For each task, confirm it maps to a specific requirement, success criterion, or edge case in the design doc. Run `applyYAGNIFilter({ task, designDoc })` for each task.
+For each task, confirm it maps to a specific requirement, success criterion, or edge case in the design doc. Do this comparison manually for each task — there is no helper command behind it.
 
 - Tasks that match → keep as-is.
 - Tasks with no anchor → flagged as "potential scope creep". Present flagged tasks to the user: "These tasks have no anchor in the design doc. Keep (specify which requirement it serves) or remove?"

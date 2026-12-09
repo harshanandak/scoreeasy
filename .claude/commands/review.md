@@ -68,7 +68,7 @@ Greptile provides TWO types of feedback:
 1. **Inline comments** on specific code lines
 2. **Summary** with overall recommendations
 
-**IMPORTANT**: Use the **systematic Greptile resolution process** documented in `.claude/rules/greptile-review-process.md`. This process has been standardized to ensure:
+**IMPORTANT**: Use the **systematic Greptile resolution process** in this Step 3 together with `.claude/scripts/greptile-resolve.sh` — together they are the canonical process (there is no separate rules document). This process has been standardized to ensure:
 - All threads are replied to directly (not as separate PR comments)
 - All threads are marked as resolved after fixing
 - No manual tracking overhead for maintainers
@@ -138,7 +138,7 @@ bash .claude/scripts/greptile-resolve.sh stats <pr-number>
 ```
 Should show: "✓ All Greptile threads resolved!"
 
-**See complete process**: `.claude/rules/greptile-review-process.md`
+**Canonical process**: this Step 3 plus `.claude/scripts/greptile-resolve.sh` — there is no separate rules document.
 
 #### 3B. Check Greptile Summary
 ```bash
@@ -229,7 +229,7 @@ git push
 For **Greptile inline comments** (Use Systematic Script):
 ```bash
 # Use the standardized Greptile resolution script
-# See .claude/rules/greptile-review-process.md for complete process
+# Canonical process: Step 3 above plus .claude/scripts/greptile-resolve.sh
 
 # For valid comments (fixed):
 bash .claude/scripts/greptile-resolve.sh reply-and-resolve <pr-number> <comment-id> <thread-id> \
@@ -268,9 +268,10 @@ All critical and high-priority items resolved."
 
 For **SonarCloud issues** (via sonarcloud skill):
 ```bash
-# For critical/blocker issues: Fix immediately
-# For security vulnerabilities: Fix immediately
-# For code smells: Fix if valid, justify if not
+# Route every finding through the four-class test in Step 4 first: secrets,
+# injection, a broken build, or documentation asserting something the code
+# does not do are fixed here; everything else — whatever Sonar labelled it,
+# including Blocker/Critical code smells — is filed as a follow-up issue.
 
 # After fixes, SonarCloud will re-analyze on next push
 ```
@@ -298,8 +299,8 @@ Greptile:
 - Summary: [key recommendations addressed]
 
 SonarCloud:
-- Fixed: [security vulnerabilities and critical issues]
-- Justified: [code smells that are intentional]
+- Fixed here: [findings in the four classes only — secrets, injection, a broken build, false documentation]
+- Filed: [every other finding, with follow-up issue ids]
 
 Other CI/CD:
 - Fixed: [any other tool failures]
@@ -432,10 +433,11 @@ Stage 7: /verify     → Post-merge CI check on main
   - Get quality metrics
   - Identify security hotspots
   - Track code coverage changes
-- **Prioritization**:
-  - Blocker/Critical: Must fix
-  - Major: Should fix if valid
-  - Minor/Info: Optional
+- **Prioritization**: severity ranks urgency, it does not decide who fixes
+  it when. Route every finding through the four-class test in Step 4 —
+  secrets, injection, a broken build, or documentation asserting something
+  the code does not do are fixed here; everything else is filed, whatever
+  severity Sonar assigned it.
 
 ### GitHub Actions
 - **What it is**: CI/CD automation platform
