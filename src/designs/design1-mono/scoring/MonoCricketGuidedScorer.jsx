@@ -70,6 +70,51 @@ export function CricketOpposition({ name, score, overs }) {
   );
 }
 
+// Finalized Kit Craft aggregate hero (final-cricket.png), shared by the
+// limited-overs tournament, Super Over and Test scorers so they render the
+// same crb hero as quick match: score + overs figure, CRR, optional chase bar.
+export function CricketAggregateHero({ team, inning, runs, wickets, overs, rate, tags, children, animationKey, scoreClassName }) {
+  return (
+    <section className="cricket-hero cricket-aggregate-hero mono-scorer-main-score" aria-label="Batting innings">
+      <div className="cricket-who">
+        <p><span>{team} batting</span>{inning && <span> · Innings {inning}</span>}</p>
+        {tags}
+      </div>
+      <div className="ck-hero-top">
+        <div className="ck-hero-figure">
+          <span key={animationKey} className={`ck-hero-score mono-score ${scoreClassName || ''}${animationKey == null ? '' : ' mono-score-animate'}`} data-testid="hero-score">
+            <span>{runs}</span><span className="wk">/{wickets}</span>
+            <span className="ck-hero-ov">({overs})</span>
+          </span>
+        </div>
+        <span className="ck-hero-crr">{rate}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// "This over" strip inside .cricket-facts: caption + N runs, ball pips and
+// the remaining empty legal-ball slots (derived by summariseOver).
+export function CricketOverStrip({ overNumber, runs, pips, emptySlots, ballsLabel = false }) {
+  return (
+    <div className="ck-over-row">
+      <div className="ck-over-caption"><strong>{ballsLabel ? 'Recent balls' : `Over ${overNumber}`}</strong><small>{runs} {runs === 1 ? 'run' : 'runs'}</small></div>
+      <div className="mono-over-strip" role="group" aria-label="Over deliveries">
+        {pips.map((p, i) => (
+          <span key={`${i}-${p.label}`}
+            className={`mono-over-pip${p.kind === 'four' ? ' mono-over-pip-four' : p.kind === 'six' ? ' mono-over-pip-six' : p.kind === 'wicket' ? ' mono-over-pip-wicket' : ''}`}>
+            {p.label}
+          </span>
+        ))}
+        {Array.from({ length: emptySlots }).map((_, i) => (
+          <span key={`e${i}`} className="mono-over-pip mono-over-pip-empty" aria-hidden="true" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // C3/C4 Guided cricket scorer. Pure component: the live innings is engine state
 // held in React; EVERY stat is derived from deriveInnings/deriveChase — nothing is
 // hand-counted. No routing / localStorage / Convex in this slice.

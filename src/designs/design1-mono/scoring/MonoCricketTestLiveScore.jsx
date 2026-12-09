@@ -1,4 +1,5 @@
-import { CricketHero, CricketOpposition } from './MonoCricketGuidedScorer';
+import { CricketAggregateHero, CricketOpposition, CricketOverStrip } from './MonoCricketGuidedScorer';
+import { summariseOver } from '../../../utils/cricketOverSummary';
 import { EARLY_FINISH_MESSAGE } from '../../../utils/matchOutcome';
 import { BoardBar, BoardHeader, BoardOptionsSheet, BoardSheetGroup } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
@@ -35,6 +36,31 @@ const triggerHaptic = (pattern) => {
 
 const ORDINALS = ['1st', '2nd', '3rd', '4th'];
 
+// Legacy drafts saved history snapshots but no per-ball log. Rebuild an
+// approximate ball log from snapshot transitions (snapshot i is the state
+// BEFORE ball i+1) so the this-over strip survives a reload; new scoring
+// appends exact entries.
+function deriveTestBallLog(history, innings, currentInningsIndex) {
+  const entries = [];
+  const states = [...(history || []).map((h) => ({ innings: h.innings, currentInningsIndex: h.currentInningsIndex })),
+    { innings, currentInningsIndex }];
+  for (let i = 0; i < (history || []).length; i++) {
+    const before = states[i];
+    const idx = before.currentInningsIndex;
+    const b = before.innings?.[idx];
+    const a = states[i + 1].innings?.[idx];
+    if (!b || !a) continue;
+    const dRuns = a.runs - b.runs;
+    const dBalls = a.balls - b.balls;
+    const dWkts = (a.wickets || 0) - (b.wickets || 0);
+    const base = { inningsIndex: idx, teamId: b.teamId };
+    if (dWkts > 0) entries.push({ type: 'wicket', value: 0, ...base });
+    else if (dBalls === 0 && dRuns > 0) entries.push({ type: 'extra', extraType: 'wide', value: dRuns, ...base });
+    else if (dBalls > 0) entries.push({ type: 'runs', value: dRuns, ...base });
+  }
+  return entries;
+}
+
 export default function MonoCricketTestLiveScore({ storageMode }) {
   const navigate = useNavigate();
   const completeProtectedScoring = useScoringCompletion();
@@ -65,6 +91,9 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   const matchComplete = Boolean(terminalSnapshot);
   const matchResult = terminalSnapshot?.result;
   const [history, setHistory] = useState([]);
+  // Per-ball log for the this-over strip; persisted in the draft and carried
+  // inside each history snapshot so Undo restores the exact strip.
+  const [ballLog, setBallLog] = useState([]);
   const [hasChanges, setHasChanges] = useState(false);
 
   // Live broadcast (dkt/b0z/6fj/87d): mirror each ball/undo to the public watch
@@ -164,6 +193,9 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     setCurrentInningsIndex(restoredIndex);
     setFollowOnEnforced(restoredFollowOn);
     setHistory(draft?.history || []);
+    setBallLog(Array.isArray(draft?.ballLog)
+      ? draft.ballLog
+      : deriveTestBallLog(draft?.history || [], restored, restoredIndex));
     if (committed && isQuickMatch) completion.leave(finishScoring);
   }, [id, matchId, sport, storageMode]);
 
@@ -262,8 +294,13 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       innings: structuredClone(innings),
       currentInningsIndex,
       followOnEnforced,
+      ballLog: structuredClone(ballLog),
     }].slice(-100));
     setHasChanges(true);
+  };
+
+  const recordBall = (entry) => {
+    setBallLog(prev => [...prev, entry]);
   };
 
   // Advance to next innings
@@ -314,6 +351,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     broadcastIntentRef.current = { kind: 'point', team: innings[currentInningsIndex]?.teamId === team2Id ? 'B' : 'A', value: runs, at: Date.now() };
 
     saveSnapshot();
+    recordBall({ type: 'runs', value: runs, inningsIndex: currentInningsIndex, teamId: innings[currentInningsIndex]?.teamId });
 
     commitInnings(prev => {
       const updated = [...prev];
@@ -337,6 +375,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     // A wicket scores 0 runs on the ball.
     broadcastIntentRef.current = { kind: 'point', team: innings[currentInningsIndex]?.teamId === team2Id ? 'B' : 'A', value: 0, at: Date.now() };
     saveSnapshot();
+    recordBall({ type: 'wicket', value: 0, inningsIndex: currentInningsIndex, teamId: innings[currentInningsIndex]?.teamId });
 
     commitInnings(prev => {
       const updated = [...prev];
@@ -363,6 +402,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     // An extra adds 1 run on the ball.
     broadcastIntentRef.current = { kind: 'point', team: innings[currentInningsIndex]?.teamId === team2Id ? 'B' : 'A', value: 1, at: Date.now() };
     saveSnapshot();
+    recordBall({ type: 'extra', extraType: type, value: 1, inningsIndex: currentInningsIndex, teamId: innings[currentInningsIndex]?.teamId });
 
     // Byes and leg byes are legal deliveries — they consume a ball;
     // wides and no balls do not.
@@ -426,6 +466,8 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
     commitInnings(last.innings);
     setCurrentInningsIndex(last.currentInningsIndex);
     setFollowOnEnforced(last.followOnEnforced);
+    if (Array.isArray(last.ballLog)) setBallLog(last.ballLog);
+    else setBallLog(prev => prev.slice(0, -1));
     setHistory(prev => prev.slice(0, -1));
   };
 
@@ -439,6 +481,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       currentInningsIndex,
       followOnEnforced,
       history: structuredClone(history.slice(-50)),
+      ballLog: structuredClone(ballLog),
       savedAt: new Date().toISOString(),
     };
 
@@ -629,6 +672,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       currentInningsIndex: settled.currentInningsIndex,
       followOnEnforced: settled.followOnEnforced,
       history: structuredClone(history.slice(-50)),
+      ballLog: structuredClone(ballLog),
       result: terminalSnapshot?.result,
       savedAt: new Date().toISOString(),
     };
@@ -641,7 +685,7 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
       }));
       saveSportTournament(storageKey, updatedTournament);
     }
-  }, [innings, currentInningsIndex, followOnEnforced, terminalSnapshot, scoringStarted]);
+  }, [innings, currentInningsIndex, followOnEnforced, terminalSnapshot, scoringStarted, ballLog]);
 
   const confirmPendingPrompt = () => {
     const promptType = scoringPrompt.pendingPrompt?.type;
@@ -811,6 +855,10 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   const chaseTarget = currentInningsIndex === 3
     ? getTeamTotal(oppositionId) - (getTeamTotal(currentInning.teamId) - currentInning.runs) + 1
     : null;
+  const overSummary = summariseOver(ballLog.filter((e) => e.inningsIndex === currentInningsIndex));
+  const displayOverNumber = currentInning.balls > 0 && currentInning.balls % 6 === 0
+    ? currentInning.balls / 6
+    : Math.floor(currentInning.balls / 6) + 1;
 
   return (
     <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={currentInning.teamId === team2Id ? 'b' : 'a'} style={colourStyle}>
@@ -842,22 +890,24 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
         </BoardOptionsSheet>
 
 
-        <CricketHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
+        <CricketAggregateHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
           scoreClassName="mono-scorer-score-value"
-          wickets={currentInning.wickets} overs={`(${ballsToOvers(currentInning.balls)} ov)`} inlineOvers
-          rate={`RR ${currentInning.balls > 0 ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2) : '0.00'}`}>
+          wickets={currentInning.wickets} overs={`${ballsToOvers(currentInning.balls)} ov`}
+          rate={`CRR ${currentInning.balls > 0 ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2) : '0.00'}`}>
           {contextLine && (
-            <p className="ck-hero-chase">
+            <div className="ck-hero-chase">
               <span>{contextLine}</span>
               {chaseTarget > 0 && <span className="ck-target">Target {chaseTarget}</span>}
-            </p>
+            </div>
           )}
-        </CricketHero>
+        </CricketAggregateHero>
 
         <section className="cricket-facts" aria-label="Innings facts">
           <CricketOpposition name={getTeamName(oppositionId)}
             score={oppositionScore}
             overs={oppositionOvers} />
+          <CricketOverStrip overNumber={displayOverNumber} runs={overSummary.runs} pips={overSummary.pips}
+            emptySlots={Math.max(0, 6 - overSummary.legalInOver)} />
           <div className="ck-scorecard">
             <button type="button" onClick={() => setShowCard(v => !v)}
               aria-expanded={showCard} className="se-ctl ck-scorecard-toggle">

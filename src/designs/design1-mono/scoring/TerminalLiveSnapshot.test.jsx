@@ -77,7 +77,7 @@ const cases = [
     } }, expected: { pointsA: 10, pointsB: 4, currentUnit: 2 } },
   ...['test-tournament', 'test-quick'].map(mode => ({ name: mode, mode, sport: 'cricket', Component: MonoCricketTestLiveScore,
     quick: mode === 'test-quick', tap: '2 runs', auto: true, expected: { pointsA: 1, pointsB: 2, currentUnit: 4 } })),
-  { name: 'tournament flat goals winning point', sport: 'football', Component: MonoGoalsLiveScore, tap: 'Add 1 point to Alpha', auto: true,
+  { name: 'tournament flat goals winning point', sport: 'football', Component: MonoGoalsLiveScore, tap: 'Add 1 to Alpha', auto: true,
     format: { mode: 'points', target: 4 }, draft: { score1: 3, score2: 0 }, expected: { pointsA: 4, pointsB: 0 } },
 ];
 

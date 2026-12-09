@@ -106,7 +106,7 @@ export default function TeamGoalsBoard({
         </BoardSheetGroup>}
         <BoardSheetGroup>
           <button type="button" className="sb-row" onClick={() => closeAnd(onSwap)}>Swap sides</button>
-          {halves.map((h) => <button type="button" key={h.team} className="sb-row" aria-label={`Subtract one from ${h.name}`} onClick={() => closeAnd(() => onCorrect(h.team))}>
+          {halves.map((h) => <button type="button" key={h.team} className="sb-row" disabled={h.correctionDisabled} aria-label={`Subtract one from ${h.name}`} onClick={() => closeAnd(() => onCorrect(h.team))}>
             <span>Correct {h.name}</span><span className="sb-row-aside">−1</span>
           </button>)}
         </BoardSheetGroup>
@@ -120,7 +120,7 @@ TeamGoalsBoard.propTypes = {
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,
   colourStyle: PropTypes.object.isRequired,
-  halves: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.oneOf(['a', 'b']).isRequired, team: PropTypes.number.isRequired, name: PropTypes.string.isRequired, score: PropTypes.number.isRequired })).isRequired,
+  halves: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.oneOf(['a', 'b']).isRequired, team: PropTypes.number.isRequired, name: PropTypes.string.isRequired, score: PropTypes.number.isRequired, correctionDisabled: PropTypes.bool })).isRequired,
   clock: PropTypes.string.isRequired,
   clockLabel: PropTypes.string.isRequired,
   status: PropTypes.string,

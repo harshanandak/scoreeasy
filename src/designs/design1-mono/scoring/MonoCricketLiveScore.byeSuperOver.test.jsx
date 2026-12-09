@@ -62,7 +62,7 @@ beforeEach(() => {
 async function renderScorer() {
   const utils = render(<MonoCricketLiveScore />);
   await screen.findByRole('button', { name: 'Wide (+1)' });
-  const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent;
+  const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent.match(/^\d+\/\d+/)?.[0];
   const overs = () => utils.container.querySelector('.mono-scorer-main-score')?.textContent;
   return { ...utils, runs, overs };
 }
@@ -125,8 +125,8 @@ describe('Super Over undo (#107)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(runs()).toBe('1/0');
-    // Button disappears once the trail is exhausted.
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    // Kit BoardBar keeps Undo visible but disabled once the trail is exhausted.
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 });
 

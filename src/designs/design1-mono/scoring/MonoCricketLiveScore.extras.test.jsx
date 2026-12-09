@@ -59,7 +59,7 @@ async function renderScorer() {
   // Wait for the load effect to mount the live scorer controls.
   await screen.findByRole('button', { name: 'No Ball (+1)' });
   const main = () => utils.container.querySelector('.mono-scorer-main-score');
-  const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent;
+  const runs = () => utils.container.querySelector('.mono-scorer-score-value')?.textContent.match(/^\d+\/\d+/)?.[0];
   return { ...utils, main, runs };
 }
 

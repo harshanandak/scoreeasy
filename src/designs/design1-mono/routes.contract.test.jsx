@@ -382,7 +382,7 @@ describe('route contracts: goals completion (RA-1/RA-2)', () => {
     await settleRoute();
     fireEvent.click(screen.getByRole('button', { name: 'Probe scorer' }));
     await settleRoute();
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Red' }));
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
     await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100/match/m1/result'));
     const finished = JSON.parse(localStorage.getItem(matchStorageKey('se_football')));
@@ -397,11 +397,11 @@ describe('route contracts: goals completion (RA-1/RA-2)', () => {
     });
     await settleRoute();
     await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100/match/m1/result'));
-    const score = screen.queryByRole('button', { name: 'Add 1 point to Red' });
+    const score = screen.queryByRole('button', { name: 'Add 1 to Red' });
     if (score) fireEvent.click(score);
     fireEvent.keyDown(globalThis, { key: 'q' });
     expect(JSON.parse(localStorage.getItem(matchStorageKey('se_football')))).toEqual(finished);
-    expect(screen.queryByRole('button', { name: 'Add 1 point to Red' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add 1 to Red' })).not.toBeInTheDocument();
   });
 
   it('reuses the unwound tournament entry so one Back leaves it', async () => {
@@ -413,7 +413,7 @@ describe('route contracts: goals completion (RA-1/RA-2)', () => {
     await settleRoute();
     fireEvent.click(screen.getByRole('button', { name: 'Probe scorer' }));
     await settleRoute();
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Red' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Red' }));
     fireEvent.click(screen.getByRole('button', { name: 'Finish' })); confirmEarlyFinish();
     await waitFor(() => expect(currentRoute()).toBe('/football/tournament/100/match/m1/result'));
     await pressProbeBack();
@@ -983,7 +983,14 @@ describe('navigation decisions (2026-10-21)', () => {
     const path = `/${sport}/tournament/100/match/m1/score`;
     const view = renderApp([path]);
     await settleRoute();
-    fireEvent.click(screen.getByRole('button', { name: goals ? 'Add 1 point to Red' : sport === 'volleyball' ? 'Add point for Red' : /^Red: / }));
+    if (sport === 'basketball') {
+      fireEvent.click(screen.getByRole('button', { name: 'Choose points for Red' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
+    } else if (sport === 'kabaddi') {
+      fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: goals ? 'Add 1 to Red' : 'Add point for Red' }));
+    }
     await waitFor(() => expect(nativeBack.install).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
     const saved = JSON.parse(localStorage.getItem(matchStorageKey(`se_${sport}`)))[0].matches[0].draftState;
@@ -1096,12 +1103,10 @@ describe('navigation decisions (2026-10-21)', () => {
     await settleRoute();
     expectBoardDock(true);
     expect(nativeBack.install).not.toHaveBeenCalled();
-    const score = goals
-      ? (mode === 'quick' ? 'Add 1 to Red' : 'Add 1 point to Red')
-      : (mode === 'quick' || sport === 'volleyball' ? 'Add point for Red' : /^Red: /);
-    if (mode === 'quick' && sport === 'kabaddi') {
+    const score = goals ? 'Add 1 to Red' : 'Add point for Red';
+    if (sport === 'kabaddi') {
       fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
-    } else if (mode === 'quick' && sport === 'basketball') {
+    } else if (sport === 'basketball') {
       fireEvent.click(screen.getByRole('button', { name: 'Choose points for Red' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Red' }));
     } else fireEvent.click(screen.getByRole('button', { name: score }));

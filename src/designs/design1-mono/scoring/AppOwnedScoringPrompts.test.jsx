@@ -270,6 +270,16 @@ describe('app-owned scoring prompts', () => {
         expect(shellCss).toContain('var(--se-safe-bottom)');
         continue;
       }
+      if (componentFile === 'MonoGoalsLiveScore.jsx') {
+        // Kit Craft: every tournament goals mode renders the shared board;
+        // the thumb bar lives in TeamGoalsBoard (BoardBar + options sheet).
+        expect(source, componentFile).toContain('<TeamGoalsBoard');
+        expect(source, componentFile).toContain('colourStyle={colourStyle}');
+        const boardSource = readFileSync(`${import.meta.dirname}/TeamGoalsBoard.jsx`, 'utf8');
+        expect(boardSource).toContain('<BoardBar');
+        expect(boardSource).toContain('tgb-score');
+        continue;
+      }
       expect(source, componentFile).toContain('mono-scorer-screen');
       expect(source, componentFile).toContain('mono-scorer-score-value');
       // Cricket now uses the shared thumb bar, including its Undo action and
@@ -309,18 +319,20 @@ describe('app-owned scoring prompts', () => {
     expect(sourceByComponent['MonoCricketTestLiveScore.jsx']).toContain('mono-cricket-out-line');
     expect(quickMatchSource).not.toContain('autoFocus');
 
-    // Goals scorer (football / basketball / kabaddi):
-    // - quick-button sports show an informational score DISPLAY, not a disabled
-    //   <button> control (I-049): the display half carries mono-arena-half-display
-    //   and its score aria-label, and is no longer a disabled button.
+    // Goals scorer (football / basketball / hockey / kabaddi): every mode
+    // renders the shared Kit Craft TeamGoalsBoard. Quick-button sports use
+    // the board's inline action row / basketball points picker, and scoring
+    // locks through the board's scoringLocked prop instead of ad-hoc
+    // disabled/opacity hacks on the old arena buttons.
     const goalsSource = sourceByComponent['MonoGoalsLiveScore.jsx'];
-    expect(goalsSource).toContain('mono-arena-half-display');
-    expect(goalsSource).toContain('score: ${leftScore}');
+    expect(goalsSource).toContain('<TeamGoalsBoard');
+    expect(goalsSource).toContain('onCorrect={correctScore}');
+    expect(goalsSource).not.toContain('mono-arena-half-display');
     expect(goalsSource).not.toMatch(/disabled=\{quickButtons \? true/);
-    // - the quick-value buttons share one finished, uniform affordance class
-    //   (I-051, I-052) instead of the old ad-hoc sizing + inline opacity hack.
-    expect(goalsSource).toContain('mono-btn mono-arena-action');
-    expect(goalsSource).not.toContain('mono-btn text-sm py-2');
+    const goalsBoardSource = readFileSync(`${import.meta.dirname}/TeamGoalsBoard.jsx`, 'utf8');
+    expect(goalsBoardSource).toContain('tgb-actions');
+    expect(goalsBoardSource).toContain('Choose points for');
+    expect(goalsBoardSource).not.toContain('mono-btn text-sm py-2');
     expect(goalsSource).not.toMatch(/opacity: isTimeUp \|\| scoringPrompt\.isInteractionLocked \? 0\.4/);
   });
 

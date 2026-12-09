@@ -2,6 +2,7 @@ import { createPeriodMatch, applyPeriodAction, undoPeriodAction, periodTotals, p
 import { useGoalsPeriodClock } from '../../hooks/useGoalsPeriodClock';
 import GoalsPeriodControls from './scoring/GoalsPeriodControls';
 import { getQuickCricketTransition } from '../../utils/cricketCalculations';
+import { summariseOver } from '../../utils/cricketOverSummary';
 import { recordMatchOutcome, EARLY_FINISH_MESSAGE } from '../../utils/matchOutcome';
 import { isSetsMatchDecided } from '../../utils/quickMatchSets';
 import { isGoalsMatchDecided } from '../../utils/goalsScoring';
@@ -322,48 +323,7 @@ ScoringNotice.propTypes = {
 // CrickHeroes-style "this over" summary, derived from the existing per-delivery log (no new storage).
 function cricketOverSummary(history, innings, battingTeam) {
   const inn = history.filter((h) => h.innings === innings && h.battingTeam === battingTeam);
-  const extraLabel = { wide: 'Wd', noBall: 'Nb', bye: 'B', legBye: 'Lb' };
-  let cur = [];
-  let last = [];
-  let curRuns = 0;
-  let lastRuns = 0;
-  let legal = 0;
-  let completedOvers = 0;
-  for (const d of inn) {
-    let pip;
-    let runs = 0;
-    if (d.type === 'wicket') {
-      pip = { label: 'W', kind: 'wicket' };
-    } else if (d.type === 'extra') {
-      pip = { label: extraLabel[d.extraType] || 'Ex', kind: 'extra' };
-      runs = typeof d.value === 'number' ? d.value : 1;
-    } else {
-      runs = Number(d.value) || 0;
-      pip = { label: String(runs), kind: runs === 4 ? 'four' : runs === 6 ? 'six' : 'run' };
-    }
-    cur.push(pip);
-    curRuns += runs;
-    const isLegal = d.type === 'runs' || d.type === 'wicket' || (d.type === 'extra' && (d.extraType === 'bye' || d.extraType === 'legBye'));
-    if (isLegal) {
-      legal += 1;
-      if (legal === 6) {
-        last = cur;
-        lastRuns = curRuns;
-        cur = [];
-        curRuns = 0;
-        legal = 0;
-        completedOvers += 1;
-      }
-    }
-  }
-  const showingCompleted = cur.length === 0 && last.length > 0;
-  return {
-    pips: showingCompleted ? last : cur,
-    runs: showingCompleted ? lastRuns : curRuns,
-    overNumber: showingCompleted ? completedOvers : completedOvers + 1,
-    legalInOver: showingCompleted ? 6 : legal,
-    lastEntry: inn.length > 0 ? inn[inn.length - 1] : null,
-  };
+  return summariseOver(inn);
 }
 
 function getWinnerName(score1, score2, team1Name, team2Name, tiedName = 'Tie') {
@@ -2802,7 +2762,7 @@ export default function MonoQuickMatch() {
           <TeamGoalsBoard
             sportConfig={sportConfig}
             title={`${team1Name} v ${team2Name}`}
-            subtitle={`${isTimedMode ? `${goalsPeriodLabel} · ` : ''}${goalsDrawAllowed ? 'Draws allowed' : 'No draws'}`}
+            subtitle={`${isTimedMode ? `${goalsPeriodLabel} · ` : ''}${isPointsMode && format.target ? `First to ${format.target} · ` : ''}${goalsDrawAllowed ? 'Draws allowed' : 'No draws'}`}
             colourStyle={teamColourStyle} halves={halves}
             clock={timerDisplay} clockLabel={isTimedMode ? 'Time remaining' : 'Time elapsed'}
             status={status} isTimeUp={!periodState && isTimeUp} scoringLocked={scoringLocked}

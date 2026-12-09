@@ -63,8 +63,9 @@ try {
 const { default: MonoSetsLiveScore } = await import('./MonoSetsLiveScore.jsx');
 
 function arenaButtons() {
-  return screen.getAllByRole('button').filter((b) => /points\./.test(b.getAttribute('aria-label') || ''));
+  return ['Alpha', 'Beta'].map((name) => screen.getByRole('button', { name: `Add point for ${name}` }));
 }
+const bigScore = (button) => button.querySelector('.tsb-big')?.textContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -83,7 +84,7 @@ afterEach(() => {
 
 async function renderScorer() {
   await act(async () => { render(<MonoSetsLiveScore />); });
-  expect(screen.getByText(/points to win/)).toBeTruthy();
+  expect(screen.getAllByText(/points to win/).length).toBeGreaterThan(0);
 }
 
 describe('MonoSetsLiveScore — stability audit 2026-10-21', () => {
@@ -103,7 +104,7 @@ describe('MonoSetsLiveScore — stability audit 2026-10-21', () => {
     await renderScorer();
     const [left] = arenaButtons();
     // Guard: the draft really restored 29-29, so a failure below is the cap bug.
-    expect(left.getAttribute('aria-label')).toMatch(/: 29 points\./);
+    expect(bigScore(left)).toBe('29');
     await act(async () => { fireEvent.click(left); });
     expect(screen.getByText(/wins Set 1!/)).toBeTruthy();
   });
@@ -116,7 +117,7 @@ describe('MonoSetsLiveScore — stability audit 2026-10-21', () => {
     // before undo, then flush undo's effects before inspecting persistence.
     await act(async () => { fireEvent.click(left); });
     expect(h.saveSpy.mock.calls.at(-1)?.[1].matches[0].draftState.sets[0].score1).toBe(1);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^undo$/i })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo last action' })); });
     const lastSaved = h.saveSpy.mock.calls.at(-1)?.[1];
     const savedMatch = lastSaved?.matches?.find((m) => m.id === 'm1');
     const savedSets = savedMatch?.draftState?.sets;
@@ -131,13 +132,13 @@ describe('MonoSetsLiveScore — stability audit 2026-10-21', () => {
     await renderScorer();
     const [left, right] = arenaButtons();
     await act(async () => { fireEvent.click(left); });
-    expect(arenaButtons()[0].getAttribute('aria-label')).toMatch(/: 1 points?\./);
+    expect(bigScore(arenaButtons()[0])).toBe('1');
     // A real 60 ms timeout can resume after >=150 ms under load, bypassing
     // the shared Date.now() guard and hiding SA-11. Model the fast cross-team
     // case exactly; both taps must score once the actual guard is fixed.
     await act(async () => { await vi.advanceTimersByTimeAsync(60); });
     await act(async () => { fireEvent.click(right); });
     const [, rightAfter] = arenaButtons();
-    expect(rightAfter.getAttribute('aria-label')).toMatch(/: 1 points?\./);
+    expect(bigScore(rightAfter)).toBe('1');
   });
 });

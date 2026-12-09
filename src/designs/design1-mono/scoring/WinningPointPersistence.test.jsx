@@ -38,6 +38,18 @@ function mount(sport, Scorer, quick = false) {
 const tennisSet = overrides => ({ games1: 0, games2: 0, points1: 0, points2: 0, isDeuce: false,
   advantage: null, isTiebreak: false, tiebreakPoints1: 0, tiebreakPoints2: 0, completed: false, ...overrides });
 
+
+function scoreAlpha(sport) {
+  if (sport === 'basketball') {
+    fireEvent.click(screen.getByRole('button', { name: 'Choose points for Alpha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Alpha' }));
+  } else if (sport === 'kabaddi') {
+    fireEvent.click(screen.getByRole('button', { name: 'Add +1 for Alpha' }));
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Alpha' }));
+  }
+}
+
 describe('SA-04 winning point survives leaving the scorer before Finish', () => {
   it.each(['quick', 'tournament'])('tennis %s restores the winning point and can undo it after reload', mode => {
     const sets = [tennisSet({ games1: 5, games2: 4, points1: 3 })];
@@ -65,7 +77,7 @@ describe('SA-04 winning point survives leaving the scorer before Finish', () => 
       history: [], servingTeam: 1, scoringMode: 'rally',
     });
     const first = mount(sport, MonoSetsLiveScore);
-    fireEvent.click(screen.getByRole('button', { name: sport === 'volleyball' ? 'Add point for Alpha' : /^Alpha:/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add point for Alpha' }));
     expect(stored(sport).draftState.sets[0]).toMatchObject({ score1: target, completed: true });
     first.unmount(); mount(sport, MonoSetsLiveScore);
     expect(stored(sport).draftState.sets[0]).toMatchObject({ score1: target, completed: true });
@@ -76,7 +88,7 @@ describe('SA-04 winning point survives leaving the scorer before Finish', () => 
   it.each(['football', 'basketball', 'hockey', 'kabaddi'])('%s retains the last score across reload', sport => {
     seed(sport, {}, { score1: 2, score2: 1, history: [] });
     const first = mount(sport, MonoGoalsLiveScore);
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Alpha' }));
+    scoreAlpha(sport);
     expect(stored(sport).draftState.score1).toBe(3);
     first.unmount(); mount(sport, MonoGoalsLiveScore);
     expect(stored(sport).draftState.score1).toBe(3);
@@ -87,7 +99,7 @@ describe('SA-04 winning point survives leaving the scorer before Finish', () => 
   it.each(['football', 'basketball', 'hockey', 'kabaddi'])('%s retains its target-winning score across reload', sport => {
     seed(sport, { mode: 'points', target: 3 }, { score1: 2, score2: 1, history: [] });
     const first = mount(sport, MonoGoalsLiveScore);
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 point to Alpha' }));
+    scoreAlpha(sport);
     expect(stored(sport)).toMatchObject({ status: 'completed', score1: 3, score2: 1, winner: 'A' });
     first.unmount(); mount(sport, MonoGoalsLiveScore);
     expect(stored(sport)).toMatchObject({ status: 'completed', score1: 3, score2: 1, winner: 'A' });
@@ -130,16 +142,16 @@ describe('SA-04 winning point survives leaving the scorer before Finish', () => 
     fireEvent.click(screen.getByRole('button', { name: 'None' }));
     for (let i = 0; i < 6; i++) {
       act(() => { vi.advanceTimersByTime(160); });
-      fireEvent.click(screen.getByRole('button', { name: '0', exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: '0 runs' }));
     }
     act(() => { vi.advanceTimersByTime(300); });
     expect(screen.getByText('Beta batting')).toBeInTheDocument();
     for (let i = 0; i < 5; i++) {
       act(() => { vi.advanceTimersByTime(160); });
-      fireEvent.click(screen.getByRole('button', { name: '0', exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: '0 runs' }));
     }
     act(() => { vi.advanceTimersByTime(160); });
-    fireEvent.click(screen.getByRole('button', { name: '2', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: '2 runs' }));
     expect(stored('cricket').draftState.superOver.team2).toMatchObject({ runs: 2, balls: 6 });
     // Reload before the delayed result transition. The terminal ball must still finish.
     view.unmount(); mount('cricket', MonoCricketLiveScore);
