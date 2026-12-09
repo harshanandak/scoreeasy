@@ -9,7 +9,9 @@
     var ui = SE.ui;
     var live = SE.liveMatches();
     var sched = SE.store.get().scheduled;
-    var hero = sched.filter(function (g) { return g.when; })[0];
+    var heroIdx = -1;
+    sched.forEach(function (g, i) { if (heroIdx === -1 && g.when) heroIdx = i; });
+    var hero = heroIdx >= 0 ? sched[heroIdx] : null;
     var rest = sched.filter(function (g) { return g !== hero; });
 
     function sportMark(key, size) {
@@ -42,13 +44,14 @@
               h('span', { style: 'font-family:var(--fl-data);font-size:10px;color:var(--fl-amber);font-weight:600' }, hero.when.toUpperCase())
             ),
             h('div', { style: 'display:flex;gap:8px' },
-              h('span', { class: 'fl-primary', style: 'flex:1;padding:11px 0;font-size:13px', onclick: function () { SE.nav('#/setup/' + hero.sport); } }, 'Start now'),
+              h('span', { class: 'fl-primary', style: 'flex:1;padding:11px 0;font-size:13px', onclick: function () { SE.nav('#/setup/' + hero.sport + '/' + heroIdx); } }, 'Start now'),
               h('span', { class: 'fl-primary ghost', style: 'width:84px;padding:11px 0;font-size:13px', onclick: function () { SE.nav('#/schedule'); } }, 'Edit')
             )
           );
         })() : null,
 
         rest.map(function (g) {
+          var gIdx = sched.indexOf(g);
           var def = SE.sports[g.sport] || { label: g.sport };
           return h('div', { class: 'fl-card', style: 'padding:12px 14px;display:flex;align-items:center;gap:11px' },
             sportMark(g.sport, 24),
@@ -56,7 +59,7 @@
               h('div', { style: 'font-size:13px;font-weight:700;letter-spacing:-.01em' }, g.title),
               h('div', { style: 'font-size:11px;color:var(--fl-ink-faint)' }, g.when ? g.when : 'No fixed time — start when ready')
             ),
-            h('span', { class: 'fl-btn', style: 'flex:none;padding:8px 14px', onclick: function () { SE.nav('#/setup/' + g.sport); } }, 'Start')
+            h('span', { class: 'fl-btn', style: 'flex:none;padding:8px 14px', onclick: function () { SE.nav('#/setup/' + g.sport + '/' + gIdx); } }, 'Start')
           );
         }),
 
@@ -125,8 +128,21 @@
     var ui = SE.ui;
     var def = SE.sports[args[0]];
     if (!def) return SE.nav('#/pick');
+    // Optional second arg: index into store.scheduled. A scheduled rematch carries
+    // its team order + config, so setup seeds from that entry (editable here)
+    // instead of sample teams + defaultConfig. Legacy entries without teams/config
+    // fall back to the defaults.
+    var seeded = null;
+    if (args[1] != null && args[1] !== '') {
+      var seedIdx = parseInt(args[1], 10);
+      var entry = seedIdx >= 0 ? SE.store.get().scheduled[seedIdx] : null;
+      if (entry && entry.sport === def.key) seeded = entry;
+    }
     var cfg = JSON.parse(JSON.stringify(def.defaultConfig || {}));
-    var names = [def.sampleTeams ? def.sampleTeams[0] : 'Team A', def.sampleTeams ? def.sampleTeams[1] : 'Team B'];
+    if (seeded && seeded.config) Object.assign(cfg, JSON.parse(JSON.stringify(seeded.config)));
+    var names = seeded && seeded.teams && seeded.teams.length >= 2
+      ? [seeded.teams[0].name, seeded.teams[1].name]
+      : [def.sampleTeams ? def.sampleTeams[0] : 'Team A', def.sampleTeams ? def.sampleTeams[1] : 'Team B'];
 
     var PILL_OFF = 'flex:1;height:34px;border-radius:10px;border:1px solid var(--fl-line-2);background:transparent;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.08em;color:var(--fl-ink-dim);cursor:pointer';
     var PILL_ON = 'flex:1;height:34px;border-radius:10px;border:1px solid var(--fl-amber);background:rgba(255,195,0,.1);display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.08em;font-weight:600;color:var(--fl-amber);cursor:pointer';

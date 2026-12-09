@@ -116,15 +116,8 @@
         else result = { summary: teams[1].name + ' won ' + s1 + '–' + s0, winnerIndex: 1 };
         api.end(result);
       }
-      // "🟨 Card" pill has no per-team target in the fragment (only one pill) —
-      // card whichever side is currently most involved, defaulting to team 0.
-      function lastActiveTeam() {
-        for (var i = match.events.length - 1; i >= 0; i--) {
-          var ev = match.events[i];
-          if (ev.action === 'goal' || ev.action === 'card') return ev.payload.team;
-        }
-        return 0;
-      }
+      // The card side is always the scorer's explicit choice: one pill per team,
+      // never inferred from the last goal/card (which can be the other side).
 
       // fragment 5b's keyframe (geP: the live pulse dot next to the clock)
       var kf = h('style', { html: '@keyframes geP{0%,100%{opacity:1}50%{opacity:.35}}' });
@@ -150,11 +143,13 @@
         );
       }
 
-      function pill(label, onclick) {
-        return h('div', {
-          style: 'flex:1;height:36px;border-radius:12px;border:1.5px solid #e4e9e5;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;color:#46554d;cursor:pointer;user-select:none',
+      function pill(label, onclick, cardTeam) {
+        var attrs = {
+          style: 'flex:1;min-width:0;height:36px;border-radius:12px;border:1.5px solid #e4e9e5;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;color:#46554d;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
           onclick: onclick,
-        }, label);
+        };
+        if (cardTeam != null) attrs['data-card-team'] = String(cardTeam);
+        return h('div', attrs, label);
       }
 
       var clockNum = h('span', { style: 'font-family:\'DM Mono\',monospace;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums' }, SE.fmtClock(elapsedSecondsOf(snap)));
@@ -198,9 +193,12 @@
           h('span', { style: 'flex:1' }),
           h('span', { style: 'color:#12936a;font-weight:700;flex:none;cursor:pointer', onclick: function () { api.nav('#/watch/' + match.id); } }, 'all ›')
         ) : null,
-        // action pills: Card · Swap · +1'
+        // action pills: explicit card side (one pill per team) · Swap · +1'
         h('div', { style: 'flex:none;display:flex;gap:7px;padding:8px 13px 0' },
-          pill('🟨 Card', function () { addCard(lastActiveTeam(), 'yellow'); }),
+          pill('🟨 ' + teams[0].name, function () { addCard(0, 'yellow'); }, 0),
+          pill('🟨 ' + teams[1].name, function () { addCard(1, 'yellow'); }, 1)
+        ),
+        h('div', { style: 'flex:none;display:flex;gap:7px;padding:7px 13px 0' },
           pill('⇄ Swap', function () { api.dispatch('swapEnds'); }),
           pill("+1'", function () { api.dispatch('addedTime'); })
         ),
