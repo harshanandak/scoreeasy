@@ -290,7 +290,6 @@ There is no pre-push hook. GitHub CI runs the tests and build.
 Developer tooling uses the developer's own PATH for `git` and `bun`. SonarCloud
 uses automatic analysis (`.sonarcloud.properties`), which excludes `scripts/**`:
 developer tooling runs from the dev's own PATH; Sonar covers shipped app code.
-`sonar-project.properties` applies only to CI-based Sonar analysis.
 
 **Required CI `verify` check** (`.github/workflows/ci.yml`) is the full-suite gate.
 It runs the build, all tests, lint, and type-check on every PR.
