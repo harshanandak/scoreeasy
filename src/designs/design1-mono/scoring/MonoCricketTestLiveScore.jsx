@@ -16,7 +16,7 @@ import { enqueueQuickMatchSave } from '../../../hooks/useMatchSync';
 import MatchSyncStatus from '../components/MatchSyncStatus';
 import TournamentMatchSyncStatus from '../components/TournamentMatchSyncStatus';
 import { loadSportTournaments, saveSportTournament, loadQuickMatch, saveQuickMatch, deleteQuickMatch } from '../../../utils/storage';
-import { ballsToOvers, getMaxWickets, canEnforceFollowOn, getTestMatchCompletion, isTestInningsComplete } from '../../../utils/cricketCalculations';
+import { ballsToOvers, calculateRunRate, getMaxWickets, canEnforceFollowOn, getTestMatchCompletion, isTestInningsComplete } from '../../../utils/cricketCalculations';
 import { migrateCricketFormat } from '../../../utils/formatMigration';
 import { getSportById } from '../../../models/sportRegistry';
 import { updateMatchInTournament } from '../../../utils/knockoutManager';
@@ -203,6 +203,9 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
   // Derived values
   const maxWickets = format ? getMaxWickets(format) : 10;
   const currentInning = innings[currentInningsIndex];
+  const currentRunRate = currentInning?.balls > 0
+    ? calculateRunRate(currentInning.runs, currentInning.balls).toFixed(2)
+    : '0.00';
 
   // Team name helper
   const getTeamName = (teamId) => {
@@ -920,7 +923,16 @@ export default function MonoCricketTestLiveScore({ storageMode }) {
         <CricketAggregateHero team={battingTeamName} inning={currentInningsIndex + 1} runs={currentInning.runs}
           scoreClassName="mono-scorer-score-value"
           wickets={currentInning.wickets} overs={<><b>{ballsToOvers(currentInning.balls)}</b> ov</>}>
-          {contextLine && (
+          {currentInningsIndex === 0 ? (
+            <div className="ck-hero-chase" data-testid="innings1-pace">
+              <span>CRR <b>{currentRunRate}</b></span>
+            </div>
+          ) : currentInningsIndex === 1 || currentInningsIndex === 2 ? (
+            <div className="ck-hero-chase">
+              <span>{contextLine}</span>
+              <span>· CRR <b>{currentRunRate}</b></span>
+            </div>
+          ) : contextLine && (
             <div className="ck-hero-chase">
               <span>{contextLine}</span>
               {chaseTarget > 0 && <span className="ck-target">Target {chaseTarget}</span>}

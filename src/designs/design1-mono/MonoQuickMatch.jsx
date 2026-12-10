@@ -29,7 +29,7 @@ import PropTypes from 'prop-types';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
-import { OVERS_PRESETS, CRICKET_FORMATS, buildCricketFormat, ballsToOvers, calculateRunRate, getPowerplayPhase, getCricketFormat } from '../../utils/cricketCalculations';
+import { OVERS_PRESETS, CRICKET_FORMATS, buildCricketFormat, ballsToOvers, calculateRunRate, calculateProjectedScore, getPowerplayPhase, getCricketFormat } from '../../utils/cricketCalculations';
 import BackArrow from './components/BackArrow';
 import { validateSingleSetScore } from '../../utils/volleyballCalculations';
 import { clearData, saveData, loadData, loadQuickMatch, saveQuickMatch } from '../../utils/storage';
@@ -2544,9 +2544,11 @@ export default function MonoQuickMatch() {
       const overRuns = overSummary.runs;
       const overEmptySlots = Math.max(0, 6 - overSummary.legalInOver);
       const runsNeeded = target !== null ? Math.max(0, target + 1 - currentScore.runs) : null;
-      const ballsLeft = target !== null && totalBalls !== Infinity
+      const inningsBallsLeft = Number.isFinite(totalBalls) && totalBalls > 0
         ? Math.max(0, totalBalls - currentScore.balls)
         : null;
+      const ballsLeft = target !== null ? inningsBallsLeft : null;
+      const projectedScore = calculateProjectedScore(currentScore.runs, currentScore.balls, totalBalls);
       const lastEntry = overSummary.lastEntry;
       const lastBallLabel = !lastEntry
         ? null
@@ -2619,7 +2621,7 @@ export default function MonoQuickMatch() {
                   </span>
                 </div>
               </div>
-              {target !== null && (
+              {target !== null ? (
                 <div className="ck-hero-chase" data-testid="chase-need">
                   <span>
                     NEED <b className="need">{runsNeeded}</b> OFF <b>{ballsLeft === null ? '–' : ballsLeft}</b>
@@ -2628,6 +2630,18 @@ export default function MonoQuickMatch() {
                     <span>RRR <b>{calculateRunRate(runsNeeded, ballsLeft).toFixed(2)}</b></span>
                   )}
                   <span className="ck-target">Target {target + 1}</span>
+                </div>
+              ) : (
+                <div className="ck-hero-chase" data-testid="innings1-pace">
+                  <span>CRR <b>{calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2)}</b></span>
+                  {inningsBallsLeft !== null && (showOvers ? (
+                    <span>· <b>{ballsToOvers(inningsBallsLeft)}</b> ov left</span>
+                  ) : (
+                    <span>· <b>{inningsBallsLeft}</b> {inningsBallsLeft === 1 ? 'ball' : 'balls'} left</span>
+                  ))}
+                  {inningsBallsLeft !== null && (
+                    <span className="ck-target">Proj {projectedScore == null ? '—' : projectedScore}</span>
+                  )}
                 </div>
               )}
             </section>
