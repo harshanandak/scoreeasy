@@ -36,6 +36,39 @@ function mount(test = false, amend = () => {}) {
   return render(<MemoryRouter initialEntries={['/cricket/tournament/100/match/m1/score']}><Routes><Route path="/:sport/tournament/:id/match/:matchId/score" element={test ? <Test /> : <Limited />} /></Routes></MemoryRouter>);
 }
 
+function writeLegacyTeam2Sequence(match, team2States, freeHits = []) {
+  const states = team2States.map((team2, index) => ({
+    timestamp: 1000 + index,
+    scores: {
+      ...match.draftState.scores,
+      team2: { ...match.draftState.scores.team2, ...team2 },
+    },
+    battingTeam: 2,
+    innings: 2,
+    freeHit: freeHits[index] || false,
+  }));
+  match.draftState.history = states.slice(0, -1).map((state) => structuredClone(state));
+  match.draftState.scores = structuredClone(states.at(-1).scores);
+  match.draftState.freeHit = states.at(-1).freeHit;
+  delete match.draftState.ballLog;
+  delete match.draftState.pendingExtra;
+}
+
+async function readAutosavedBallLog() {
+  let draft;
+  await vi.waitFor(() => {
+    draft = loadSportTournaments('se_cricket')[0].matches[0].draftState;
+    expect(Array.isArray(draft.ballLog)).toBe(true);
+  });
+  return draft.ballLog;
+}
+
+function overPipLabels() {
+  return Array.from(screen.getByRole('group', { name: 'Over deliveries' })
+    .querySelectorAll('.mono-over-pip:not(.mono-over-pip-empty)'))
+    .map((pip) => pip.textContent);
+}
+
 beforeEach(() => { localStorage.clear(); });
 
 describe('aggregate cricket boards', () => {
@@ -72,6 +105,73 @@ describe('aggregate cricket boards', () => {
     expect(screen.getByText('Target 165')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Batting innings' })).toHaveTextContent('NEED 85');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  });
+
+  it('coalesces a legacy wide followed by off-ball runs into one extra entry', async () => {
+    mount(false, match => {
+      writeLegacyTeam2Sequence(match, [
+        { runs: 80, balls: 75, wickets: 0 },
+        { runs: 81, balls: 75, wickets: 0 },
+        { runs: 83, balls: 75, wickets: 0 },
+      ]);
+    });
+    await screen.findByText('Beta batting');
+
+    expect(await readAutosavedBallLog()).toEqual([
+      { type: 'extra', extraType: 'wide', value: 3, innings: 2, battingTeam: 2 },
+    ]);
+    expect(overPipLabels()).toEqual(['Wd']);
+  });
+
+  it('coalesces a legacy no-ball followed by off-ball runs into one extra entry', async () => {
+    mount(false, match => {
+      match.format.freeHit = true;
+      writeLegacyTeam2Sequence(match, [
+        { runs: 80, balls: 75, wickets: 0 },
+        { runs: 81, balls: 75, wickets: 0 },
+        { runs: 83, balls: 75, wickets: 0 },
+      ], [false, true, true]);
+    });
+    await screen.findByText('Beta batting');
+
+    expect(await readAutosavedBallLog()).toEqual([
+      expect.objectContaining({ type: 'extra', value: 3, innings: 2, battingTeam: 2 }),
+    ]);
+    expect(overPipLabels()).toHaveLength(1);
+  });
+
+  it('keeps genuinely consecutive legacy wides as separate entries', async () => {
+    mount(false, match => {
+      writeLegacyTeam2Sequence(match, [
+        { runs: 80, balls: 75, wickets: 0 },
+        { runs: 81, balls: 75, wickets: 0 },
+        { runs: 82, balls: 75, wickets: 0 },
+      ]);
+    });
+    await screen.findByText('Beta batting');
+
+    expect(await readAutosavedBallLog()).toEqual([
+      { type: 'extra', extraType: 'wide', value: 1, innings: 2, battingTeam: 2 },
+      { type: 'extra', extraType: 'wide', value: 1, innings: 2, battingTeam: 2 },
+    ]);
+    expect(overPipLabels()).toEqual(['Wd', 'Wd']);
+  });
+
+  it('keeps deriving legacy legal runs and wickets unchanged', async () => {
+    mount(false, match => {
+      writeLegacyTeam2Sequence(match, [
+        { runs: 80, balls: 75, wickets: 0 },
+        { runs: 82, balls: 76, wickets: 0 },
+        { runs: 82, balls: 77, wickets: 1 },
+      ]);
+    });
+    await screen.findByText('Beta batting');
+
+    expect(await readAutosavedBallLog()).toEqual([
+      { type: 'runs', value: 2, innings: 2, battingTeam: 2 },
+      { type: 'wicket', value: 0, innings: 2, battingTeam: 2 },
+    ]);
+    expect(overPipLabels()).toEqual(['2', 'W']);
   });
 
   it('shows tournament innings 1 pace, overs left and projection from ball one', async () => {

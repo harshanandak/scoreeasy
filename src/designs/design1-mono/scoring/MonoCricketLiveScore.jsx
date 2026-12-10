@@ -58,7 +58,27 @@ function deriveBallLog(history, scores, battingTeam, innings) {
     else if (dBalls === 0 && dRuns > 0) entries.push({ type: 'extra', extraType: 'wide', value: dRuns, ...base });
     else if (dBalls > 0) entries.push({ type: 'runs', value: dRuns, ...base });
   }
-  return entries;
+
+  // Legacy snapshots did not store pendingExtra, and freeHit is unchanged
+  // while resolving the extra, so a zero-ball +1 after a zero-ball +1 may be
+  // either a separate wide/no-ball or 1 run off that delivery. Coalesce only
+  // a 2+ run follow-up: this scorer's wide/no-ball penalty itself is always
+  // +1, so +2 cannot be another single penalty.
+  const coalesced = [];
+  for (const entry of entries) {
+    const previous = coalesced[coalesced.length - 1];
+    if (
+      previous?.type === 'extra' && previous.value === 1
+      && entry.type === 'extra' && entry.value > 1
+      && previous.innings === entry.innings
+      && previous.battingTeam === entry.battingTeam
+    ) {
+      coalesced[coalesced.length - 1] = { ...previous, value: previous.value + entry.value };
+    } else {
+      coalesced.push(entry);
+    }
+  }
+  return coalesced;
 }
 
 function deriveSuperOverBallLog(history, superOver) {
