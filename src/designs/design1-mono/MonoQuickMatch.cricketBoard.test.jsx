@@ -51,6 +51,33 @@ beforeEach(() => {
   };
 });
 
+it('shows innings 1 pace, overs left and projection from ball one', async () => {
+  render(<MonoQuickMatch />);
+  await screen.findByRole('button', { name: 'Four runs' });
+  const pace = () => screen.getByTestId('innings1-pace');
+  expect(pace()).toHaveTextContent('CRR 0.00');
+  expect(pace()).toHaveTextContent('20 ov left');
+  expect(pace()).toHaveTextContent('Proj —');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
+  expect(pace()).toHaveTextContent('CRR 24.00');
+  expect(pace()).toHaveTextContent('19.5 ov left');
+  expect(pace()).toHaveTextContent('Proj 480');
+});
+
+it('shows ball-count pace when the quick format has no over cap', async () => {
+  state.draft.format = { ...state.draft.format, trackOvers: false, overs: null, maxBalls: 100 };
+  render(<MonoQuickMatch />);
+  await screen.findByRole('button', { name: 'Four runs' });
+  const pace = () => screen.getByTestId('innings1-pace');
+  expect(pace()).toHaveTextContent('100 balls left');
+  expect(pace()).toHaveTextContent('Proj —');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
+  expect(pace()).toHaveTextContent('99 balls left');
+  expect(pace()).toHaveTextContent('Proj 400');
+});
+
 it('restores picked cricket colours, saves the same score, refreshes, and undoes from the thumb bar', async () => {
   const first = render(<MonoQuickMatch />);
   fireEvent.click(await screen.findByRole('button', { name: 'Four runs' }));
@@ -130,4 +157,9 @@ it('does not bleed innings 1 last ball into the start of innings 2', async () =>
   render(<MonoQuickMatch />);
   await screen.findByRole('button', { name: 'Four runs' });
   expect(document.querySelector('.sb-progress')).not.toHaveTextContent('Last ball 6');
+  expect(screen.queryByTestId('innings1-pace')).not.toBeInTheDocument();
+  const chase = screen.getByTestId('chase-need');
+  expect(chase).toHaveTextContent('NEED 146 OFF 120');
+  expect(chase).toHaveTextContent('RRR 7.30');
+  expect(chase).toHaveTextContent('Target 146');
 });

@@ -33,7 +33,7 @@ import MonoSheet from '../components/MonoSheet.jsx';
 import { BoardHeader } from './BoardShell';
 import { useTeamColours } from './useTeamColours';
 import { sportIdentity, sportIdentityVars } from '../../../lib/sportIdentity';
-import { getPowerplayPhase } from '../../../utils/cricketCalculations';
+import { getPowerplayPhase, calculateProjectedScore } from '../../../utils/cricketCalculations';
 import { resolveGuidedRules, guidedCompletionReason } from '../../../utils/cricketRules';
 import './cricketBoard.css';
 
@@ -527,10 +527,14 @@ export default function MonoCricketGuidedScorer({
   const hasTarget = innings.target != null;
   // Overs remaining in the innings (only meaningful when NOT chasing — the hero
   // already shows OFF <ballsLeft> for a chase).
-  const totalBalls = fmt.maxLegalBalls || 0;
-  const oversLeft = totalBalls > 0
-    ? oversString(Math.max(0, totalBalls - der.legalBalls), bpo)
+  const totalBalls = Number.isFinite(fmt.maxLegalBalls) ? fmt.maxLegalBalls : 0;
+  const inningsBallsLeft = totalBalls > 0
+    ? Math.max(0, totalBalls - der.legalBalls)
     : null;
+  const oversLeft = inningsBallsLeft !== null
+    ? oversString(inningsBallsLeft, bpo)
+    : null;
+  const projectedScore = calculateProjectedScore(der.runs, der.legalBalls, totalBalls);
   const restore = deriveInnings(undoInnings(innings), fmt);
   const canUndo = innings.deliveries.length > 0 && !completion.locked;
   const undoHint = canUndo
@@ -561,7 +565,19 @@ export default function MonoCricketGuidedScorer({
               <span>RRR <b>{chase.RRR.toFixed(2)}</b></span>
               <span className="ck-target">Target {innings.target}</span>
             </div>
-          ) : null}
+          ) : (
+            <div className="ck-hero-chase" data-testid="innings1-pace">
+              <span>CRR <b>{chase.CRR.toFixed(2)}</b></span>
+              {inningsBallsLeft !== null && (fmt.oversPerInnings ? (
+                <span>· <b>{oversLeft}</b> ov left</span>
+              ) : (
+                <span>· <b>{inningsBallsLeft}</b> {inningsBallsLeft === 1 ? 'ball' : 'balls'} left</span>
+              ))}
+              {inningsBallsLeft !== null && (
+                <span className="ck-target">Proj {projectedScore == null ? '—' : projectedScore}</span>
+              )}
+            </div>
+          )}
         </CricketHero>
 
         {mode === 'power' ? (

@@ -79,7 +79,7 @@ describe('MonoCricketGuidedScorer — C5 enrichments', () => {
     renderScorer({ format: makeFormat({ oversPerInnings: 20 }) });
     fireEvent.click(screen.getByRole('button', { name: 'Single' }));
     // 20 overs − 1 ball = 19.5 left.
-    expect(screen.getByText(/ov left/i)).toHaveTextContent('19.5 ov left');
+    expect(screen.getByText('Over 0.1 · 19.5 ov left')).toHaveClass('sr-only');
   });
 
   it('last-man-stands renders a single batter card with a LAST MAN indicator', () => {

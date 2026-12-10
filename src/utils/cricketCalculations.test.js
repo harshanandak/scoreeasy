@@ -2,6 +2,7 @@ import {
   ballsToOvers,
   oversToDecimal,
   calculateRunRate,
+  calculateProjectedScore,
   calculateNRR,
   getMatchWinner,
   getLimitedOversResult,
@@ -71,6 +72,29 @@ describe('calculateRunRate', () => {
   it('handles single ball', () => {
     // 4 runs in 1 ball => (4*6)/1 = 24 rpo
     expect(calculateRunRate(4, 1)).toBe(24);
+  });
+});
+
+describe('calculateProjectedScore', () => {
+  it('returns null before a legal ball', () => {
+    expect(calculateProjectedScore(0, 0, 120)).toBeNull();
+  });
+
+  it.each([Infinity, null, 0])('returns null without a finite positive ball cap (%s)', (totalBalls) => {
+    expect(calculateProjectedScore(80, 60, totalBalls)).toBeNull();
+  });
+
+  it('projects the score at the current rate mid-innings', () => {
+    expect(calculateProjectedScore(120, 96, 120)).toBe(150);
+    expect(calculateProjectedScore(4, 1, 120)).toBe(480);
+  });
+
+  it('equals the score when the innings uses every legal ball', () => {
+    expect(calculateProjectedScore(147, 120, 120)).toBe(147);
+  });
+
+  it('uses the ball cap directly for non-six-ball formats', () => {
+    expect(calculateProjectedScore(50, 25, 100)).toBe(200);
   });
 });
 

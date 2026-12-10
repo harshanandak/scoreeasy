@@ -25,6 +25,39 @@ describe('cricket team-colour board', () => {
     expect(within(screen.getByRole('group', { name: 'Runs' })).getAllByRole('button').map(key => key.textContent)).toEqual(['0', '1', '2', '3', '4', '6']);
   });
 
+  it('shows innings 1 pace, overs left and projection from ball one', () => {
+    board();
+    const pace = () => screen.getByTestId('innings1-pace');
+    expect(pace()).toHaveTextContent('CRR 0.00');
+    expect(pace()).toHaveTextContent('20 ov left');
+    expect(pace()).toHaveTextContent('Proj —');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Four' }));
+    expect(pace()).toHaveTextContent('CRR 24.00');
+    expect(pace()).toHaveTextContent('19.5 ov left');
+    expect(pace()).toHaveTextContent('Proj 480');
+  });
+
+  it('shows ball-count pace when the guided format has no over cap', () => {
+    board({ format: { ...format, trackOvers: false, oversPerInnings: null, ballsPerOver: 5, maxBalls: 100 } });
+    const pace = () => screen.getByTestId('innings1-pace');
+    expect(pace()).toHaveTextContent('100 balls left');
+    expect(pace()).toHaveTextContent('Proj —');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Four' }));
+    expect(pace()).toHaveTextContent('99 balls left');
+    expect(pace()).toHaveTextContent('Proj 400');
+  });
+
+  it('keeps the innings 2 chase row unchanged', () => {
+    board({ target: 165 });
+    expect(screen.queryByTestId('innings1-pace')).not.toBeInTheDocument();
+    const chase = screen.getByTestId('chase-need');
+    expect(chase).toHaveTextContent('NEED 165 OFF 120');
+    expect(chase).toHaveTextContent('RRR 8.25');
+    expect(chase).toHaveTextContent('Target 165');
+  });
+
   it('keeps the completed partnership out of the new pair’s figures', () => {
     board({ squad: { batting: ['Anya'] } });
     fireEvent.click(screen.getByRole('button', { name: 'Four' }));

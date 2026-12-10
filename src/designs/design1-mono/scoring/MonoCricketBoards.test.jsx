@@ -74,10 +74,128 @@ describe('aggregate cricket boards', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   });
 
+  it('shows tournament innings 1 pace, overs left and projection from ball one', async () => {
+    mount(false, match => {
+      match.draftState.innings = 1;
+      match.draftState.battingTeam = 1;
+      match.draftState.scores.team1 = { runs: 0, balls: 0, wickets: 0, allOut: false };
+      match.draftState.scores.team2 = { runs: 0, balls: 0, wickets: 0, allOut: false };
+      match.draftState.history = [];
+      match.draftState.ballLog = [];
+    });
+    await screen.findByText('Alpha batting');
+    const pace = () => screen.getByTestId('innings1-pace');
+    expect(pace()).toHaveTextContent('CRR 0.00');
+    expect(pace()).toHaveTextContent('20 ov left');
+    expect(pace()).toHaveTextContent('Proj —');
+    expect(screen.queryByTestId('chase-need')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
+    expect(pace()).toHaveTextContent('CRR 24.00');
+    expect(pace()).toHaveTextContent('19.5 ov left');
+    expect(pace()).toHaveTextContent('Proj 480');
+  });
+
+  it('shows tournament ball-count pace when the format has no over cap', async () => {
+    mount(false, match => {
+      match.format = { ...match.format, trackOvers: false, overs: null, maxBalls: 100 };
+      match.draftState.innings = 1;
+      match.draftState.battingTeam = 1;
+      match.draftState.scores.team1 = { runs: 0, balls: 0, wickets: 0, allOut: false };
+      match.draftState.scores.team2 = { runs: 0, balls: 0, wickets: 0, allOut: false };
+    });
+    await screen.findByText('Alpha batting');
+    const pace = () => screen.getByTestId('innings1-pace');
+    expect(pace()).toHaveTextContent('100 balls left');
+    expect(pace()).toHaveTextContent('Proj —');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
+    expect(pace()).toHaveTextContent('99 balls left');
+    expect(pace()).toHaveTextContent('Proj 400');
+  });
+
+  it('keeps the tournament innings 2 chase row unchanged', async () => {
+    mount();
+    await screen.findByText('Beta batting');
+    expect(screen.queryByTestId('innings1-pace')).not.toBeInTheDocument();
+    const chase = screen.getByTestId('chase-need');
+    expect(chase).toHaveTextContent('NEED 85 OFF 45');
+    expect(chase).toHaveTextContent('RRR 11.33');
+    expect(chase).toHaveTextContent('Target 165');
+  });
+
+  it('shows Test innings 1 CRR without overs-left or projection noise', async () => {
+    mount(true, match => {
+      match.draftState.currentInningsIndex = 0;
+      match.draftState.innings = [
+        { teamId: 'A', runs: 0, balls: 0, wickets: 0, allOut: false, declared: false },
+        { teamId: 'B', runs: 0, balls: 0, wickets: 0, allOut: false, declared: false },
+        { teamId: 'A', runs: 0, balls: 0, wickets: 0, allOut: false, declared: false },
+        { teamId: 'B', runs: 0, balls: 0, wickets: 0, allOut: false, declared: false },
+      ];
+    });
+    await screen.findByText('Alpha batting');
+    const pace = () => screen.getByTestId('innings1-pace');
+    expect(pace()).toHaveTextContent('CRR 0.00');
+    expect(pace()).not.toHaveTextContent('ov left');
+    expect(pace()).not.toHaveTextContent('Proj');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Four runs' }));
+    expect(pace()).toHaveTextContent('CRR 24.00');
+  });
+
+  it('adds CRR beside the Test innings 2 lead or trail line', async () => {
+    mount(true, match => {
+      match.draftState.currentInningsIndex = 1;
+      match.draftState.innings = [
+        { teamId: 'A', runs: 200, balls: 300, wickets: 10, allOut: true, declared: false },
+        { teamId: 'B', runs: 80, balls: 240, wickets: 4, allOut: false, declared: false },
+        { teamId: 'A', runs: 0, balls: 0, wickets: 0, allOut: false, declared: false },
+        { teamId: 'B', runs: 0, balls: 0, wickets: 0, allOut: false, declared: false },
+      ];
+    });
+    await screen.findByText('Beta batting');
+    const context = screen.getByText('Trail by 120 runs');
+    expect(context.closest('.ck-hero-chase')).toHaveTextContent('· CRR 2.00');
+  });
+
+  it('shows Super Over innings 1 balls left without rate noise', async () => {
+    mount(false, match => {
+      match.draftState.superOverPhase = 'team1_batting';
+      match.draftState.superOver = {
+        team1: { runs: 3, balls: 2, wickets: 0 },
+        team2: { runs: 0, balls: 0, wickets: 0 },
+      };
+      match.draftState.superOverHistory = [];
+    });
+    await screen.findByRole('button', { name: 'Extras' });
+    expect(screen.getByTestId('innings1-pace')).toHaveTextContent('4 balls left');
+    expect(screen.getByTestId('innings1-pace')).not.toHaveTextContent('CRR');
+    expect(screen.queryByTestId('chase-need')).not.toBeInTheDocument();
+  });
+
+  it('keeps the Super Over innings 2 chase row unchanged', async () => {
+    mount(false, match => {
+      match.draftState.superOverPhase = 'team2_batting';
+      match.draftState.superOver = {
+        team1: { runs: 8, balls: 6, wickets: 1 },
+        team2: { runs: 2, balls: 1, wickets: 0 },
+      };
+      match.draftState.superOverHistory = [];
+    });
+    await screen.findByRole('button', { name: 'Extras' });
+    expect(screen.queryByTestId('innings1-pace')).not.toBeInTheDocument();
+    const chase = screen.getByTestId('chase-need');
+    expect(chase).toHaveTextContent('NEED 7 OFF 5');
+    expect(chase).toHaveTextContent('RRR 8.40');
+    expect(chase).toHaveTextContent('Target 9');
+  });
+
   it.each([{ first: 200, second: 150, label: 'Lead by 70 runs' }, { first: 100, second: 200, label: 'Trail by 80 runs' }])('renders Test innings and $label without a lead colour', async ({ first, second, label }) => {
     mount(true, match => { match.draftState.innings[0].runs = first; match.draftState.innings[1].runs = second; });
     await screen.findAllByText('3rd Innings');
     expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText(label).closest('.ck-hero-chase')).toHaveTextContent('· CRR 40.00');
     fireEvent.click(screen.getByRole('button', { name: 'Match options' }));
     expect(screen.getByRole('menuitem', { name: 'Declare innings' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'End as draw' })).toBeInTheDocument();

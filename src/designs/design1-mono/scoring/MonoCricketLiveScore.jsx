@@ -13,7 +13,7 @@ import { useMatchCompletion } from '../../../hooks/useMatchCompletion';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { loadSportTournaments, saveSportTournament } from '../../../utils/storage';
-import { ballsToOvers, calculateRunRate, getPowerplayPhase, getMaxWickets, getTotalBalls, getCricketFormat, getLimitedOversResult, getNextSuperOverPhase } from '../../../utils/cricketCalculations';
+import { ballsToOvers, calculateRunRate, calculateProjectedScore, getPowerplayPhase, getMaxWickets, getTotalBalls, getCricketFormat, getLimitedOversResult, getNextSuperOverPhase } from '../../../utils/cricketCalculations';
 import { migrateCricketFormat } from '../../../utils/formatMigration';
 import { getSportById } from '../../../models/sportRegistry';
 import { updateMatchInTournament } from '../../../utils/knockoutManager';
@@ -981,7 +981,7 @@ export default function MonoCricketLiveScore() {
     const soDone = soScore.balls >= 6 || soScore.wickets >= 2;
     const soOverSummary = summariseOver(superOverBallLog.filter((e) => e.phase === superOverPhase));
     const soRunsNeeded = soTarget !== null ? Math.max(0, soTarget + 1 - soScore.runs) : null;
-    const soBallsLeft = soTarget !== null ? Math.max(0, 6 - soScore.balls) : null;
+    const soBallsLeft = Math.max(0, 6 - soScore.balls);
 
     return (
       <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={superOverPhase === 'team2_batting' ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
@@ -1016,7 +1016,11 @@ export default function MonoCricketLiveScore() {
           <CricketAggregateHero team={soName} runs={soScore.runs} wickets={soScore.wickets}
             scoreClassName="mono-scorer-score-value"
             overs={<><b>{soScore.balls}/6</b> balls</>}>
-            {soTarget !== null && (
+            {superOverPhase === 'team1_batting' ? (
+              <div className="ck-hero-chase" data-testid="innings1-pace">
+                <span><b>{soBallsLeft}</b> {soBallsLeft === 1 ? 'ball' : 'balls'} left</span>
+              </div>
+            ) : soTarget !== null && (
               <div className="ck-hero-chase" data-testid="chase-need">
                 <span>NEED <b className="need">{soRunsNeeded}</b> OFF <b>{soBallsLeft}</b></span>
                 {soBallsLeft > 0 && (
@@ -1113,9 +1117,11 @@ export default function MonoCricketLiveScore() {
 
   const overSummary = summariseOver(ballLog.filter((e) => e.innings === innings && e.battingTeam === battingTeam));
   const runsNeeded = target !== null ? Math.max(0, target + 1 - currentScore.runs) : null;
-  const ballsLeft = target !== null && totalBalls !== Infinity
+  const inningsBallsLeft = Number.isFinite(totalBalls) && totalBalls > 0
     ? Math.max(0, totalBalls - currentScore.balls)
     : null;
+  const ballsLeft = target !== null ? inningsBallsLeft : null;
+  const projectedScore = calculateProjectedScore(currentScore.runs, currentScore.balls, totalBalls);
 
   return (
     <div className="mono-scorer-screen cricket-board" data-cricket-board="" data-batting={battingTeam === 2 ? 'b' : 'a'} style={{ ...colourStyle, ...sportIdentityVars('cricket') }}>
@@ -1182,13 +1188,25 @@ export default function MonoCricketLiveScore() {
             {isLastMan && <span className="ck-lastman">Last Man Batting</span>}
             {freeHit && <span className="ck-freehit">FREE HIT · Run Out Only</span>}
           </>}>
-          {target !== null && (
+          {target !== null ? (
             <div className="ck-hero-chase" data-testid="chase-need">
               <span>NEED <b className="need">{runsNeeded}</b> OFF <b>{ballsLeft === null ? '\u2013' : ballsLeft}</b></span>
               {ballsLeft !== null && ballsLeft > 0 && (
                 <span>RRR <b>{calculateRunRate(runsNeeded, ballsLeft).toFixed(2)}</b></span>
               )}
               <span className="ck-target">Target {target + 1}</span>
+            </div>
+          ) : (
+            <div className="ck-hero-chase" data-testid="innings1-pace">
+              <span>CRR <b>{calculateRunRate(currentScore.runs, currentScore.balls).toFixed(2)}</b></span>
+              {inningsBallsLeft !== null && (showOvers ? (
+                <span>· <b>{ballsToOvers(inningsBallsLeft)}</b> ov left</span>
+              ) : (
+                <span>· <b>{inningsBallsLeft}</b> {inningsBallsLeft === 1 ? 'ball' : 'balls'} left</span>
+              ))}
+              {inningsBallsLeft !== null && (
+                <span className="ck-target">Proj {projectedScore == null ? '—' : projectedScore}</span>
+              )}
             </div>
           )}
         </CricketAggregateHero>

@@ -120,6 +120,11 @@ export function calculateRunRate(runs, balls) {
   return (runs * 6) / balls;
 }
 
+export function calculateProjectedScore(runs, legalBalls, totalBalls) {
+  if (legalBalls <= 0 || !Number.isFinite(totalBalls) || totalBalls <= 0) return null;
+  return Math.round((runs / legalBalls) * totalBalls);
+}
+
 export function calculateNRR(runsScored, ballsFaced, runsConceded, ballsBowled) {
   if (ballsFaced === 0 || ballsBowled === 0) return 0;
   const runRate = (runsScored * 6) / ballsFaced;
